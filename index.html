@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>은혜의 하핑 비서실</title>
+<meta name="theme-color" content="#FDF9F2">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="하핑 비서실">
+<meta name="description" content="은혜님의 앱들을 한 곳에서 여는 하핑 비서실">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png?v=cheese1">
+<link rel="icon" href="icon-192.png?v=cheese1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=2">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">은혜의 하핑 비서실 <span class="spark">🤍</span></div>
+  <div class="sub" id="todayLine">하핑이가 오늘도 챙길게요</div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="비서실 메뉴">
+  <button class="tab on" role="tab" data-tab="map" aria-selected="true">
+    <span class="tico t-pink">📍</span><span class="tlabel">오피스 맵</span>
+  </button>
+  <button class="tab" role="tab" data-tab="today" aria-selected="false">
+    <span class="tico t-yellow">📋</span><span class="tlabel">오늘 요약</span>
+  </button>
+  <button class="tab" role="tab" data-tab="routine" aria-selected="false">
+    <span class="tico t-green">🗓️</span><span class="tlabel">정기 루틴</span>
+  </button>
+  <button class="tab" role="tab" data-tab="memo" aria-selected="false">
+    <span class="tico t-purple">📝</span><span class="tlabel">메모</span>
+  </button>
+</nav>
+
+<main>
+
+  <!-- ================= 📍 오피스 맵 ================= -->
+  <section class="pane on" id="pane-map" role="tabpanel">
+    <div class="mapcard">
+      <div class="mapwrap">
+        <img class="mapimg" src="office-map.jpg" alt="하핑 비서실 3D 오피스" draggable="false">
+
+        <a class="obadge b-family" href="https://laima0213-web.github.io/family-dashboard/" target="_blank" rel="noopener">
+          <span class="bico i-pink">🐰</span><span class="btxt">윤봄패밀리</span><span class="bchev">›</span>
+        </a>
+        <a class="obadge b-budget" href="https://laima0213-web.github.io/my-budget/" target="_blank" rel="noopener">
+          <span class="bico i-green">💰</span><span class="btxt">우리집 가계부</span><span class="bchev">›</span>
+        </a>
+        <a class="obadge b-academy" href="https://laima0213-web.github.io/academy-schedule/" target="_blank" rel="noopener">
+          <span class="bico i-blue">🎒</span><span class="btxt">학원 스케줄</span><span class="bchev">›</span>
+        </a>
+        <a class="obadge b-fridge" href="https://laima0213-web.github.io/my-fridge/" target="_blank" rel="noopener">
+          <span class="bico i-lav">🧊</span><span class="btxt">은혜네 냉장고</span><span class="bchev">›</span>
+        </a>
+      </div>
+      <p class="mapnote">배지를 누르면 그 앱이 새 창에서 열려요</p>
+    </div>
+
+    <h2 class="sech">우리 앱 바로 가기</h2>
+    <div class="applist" id="applist">
+      <a class="appcard" href="https://laima0213-web.github.io/family-dashboard/" target="_blank" rel="noopener">
+        <span class="aico i-pink">🏠</span>
+        <span class="amid"><b>윤봄패밀리의 하루</b><i data-sum="family">오늘 기록은 앱에서</i></span>
+        <span class="aopen">바로 열기 ↗</span>
+      </a>
+      <a class="appcard" href="https://laima0213-web.github.io/my-budget/" target="_blank" rel="noopener">
+        <span class="aico i-green">💰</span>
+        <span class="amid"><b>우리집 가계부</b><i>암호로 열리는 부부 가계부</i></span>
+        <span class="aopen">바로 열기 ↗</span>
+      </a>
+      <a class="appcard" href="https://laima0213-web.github.io/academy-schedule/" target="_blank" rel="noopener">
+        <span class="aico i-blue">🎒</span>
+        <span class="amid"><b>학원 스케줄</b><i data-sum="academy">오늘 일정은 앱에서</i></span>
+        <span class="aopen">바로 열기 ↗</span>
+      </a>
+      <a class="appcard" href="https://laima0213-web.github.io/my-fridge/" target="_blank" rel="noopener">
+        <span class="aico i-lav">🧊</span>
+        <span class="amid"><b>은혜네 냉장고</b><i data-sum="fridge">냉장고 속은 앱에서</i></span>
+        <span class="aopen">바로 열기 ↗</span>
+      </a>
+    </div>
+
+    <div class="greet">
+      <div class="greet-txt"><b>은혜님, 좋은 하루예요! 🤍</b><span>하핑 비서들이 도와드릴게요</span></div>
+      <button class="gbtn" type="button" data-goto="today">🗓️ 오늘 할 일 보기</button>
+    </div>
+  </section>
+
+  <!-- ================= 📋 오늘 요약 ================= -->
+  <section class="pane" id="pane-today" role="tabpanel">
+    <div class="panehead">
+      <h2 class="sech">오늘 요약</h2>
+      <button class="mini" type="button" id="refreshBtn">↻ 새로고침</button>
+    </div>
+
+    <div class="conn" id="connBar">
+      <span class="conn-dot"></span><span id="connText">가족 앱과 맞추는 중이에요…</span>
+    </div>
+
+    <div class="authbox" id="authBox" hidden>
+      <p class="authh">가족 앱에 한 번만 연결하면 여기에 다 보여요</p>
+      <p class="authp">윤봄패밀리의 하루에 쓰는 <b>가족 암호</b>를 넣으면, 하핑이는 <b>읽기만</b> 해서 요약해 드려요. 다른 앱의 기록은 건드리지 않아요.</p>
+      <form class="authform" id="authForm" autocomplete="off">
+        <input type="password" id="authPw" placeholder="가족 암호" aria-label="가족 암호" required>
+        <button type="submit" class="authgo">연결</button>
+      </form>
+      <p class="autherr" id="authErr" hidden></p>
+    </div>
+
+    <section class="card" aria-labelledby="h-kids">
+      <h3 class="h3" id="h-kids">🌸 아이들</h3>
+      <div id="kidRows" class="kidrows"></div>
+    </section>
+
+    <section class="card" aria-labelledby="h-acad">
+      <h3 class="h3" id="h-acad">🎒 오늘 학원·학교</h3>
+      <div id="acadRows" class="tlrows"></div>
+    </section>
+
+    <section class="card" aria-labelledby="h-fridge">
+      <h3 class="h3" id="h-fridge">🧊 냉장고</h3>
+      <div id="fridgeRows" class="fridge"></div>
+    </section>
+
+    <section class="card" aria-labelledby="h-budget">
+      <h3 class="h3" id="h-budget">💰 이번 달 가계부</h3>
+      <p class="muted">가계부는 부부 암호로 잠겨 있어서 요약 대신 바로 열어 드려요.</p>
+      <a class="openrow" href="https://laima0213-web.github.io/my-budget/" target="_blank" rel="noopener">우리집 가계부 열기 ↗</a>
+    </section>
+  </section>
+
+  <!-- ================= 🗓️ 정기 루틴 ================= -->
+  <section class="pane" id="pane-routine" role="tabpanel">
+    <h2 class="sech">하핑이가 챙기는 정기 루틴</h2>
+    <div class="rlist" id="routineList"></div>
+    <p class="foot">루틴 알림은 하핑이가 정해 둔 시간에 찾아와요 ✉️</p>
+  </section>
+
+  <!-- ================= 📝 메모 ================= -->
+  <section class="pane" id="pane-memo" role="tabpanel">
+    <h2 class="sech">메모</h2>
+    <p class="memohelp" id="memoHelp">이 폰에 저장되고 있어요</p>
+    <form class="memoform" id="memoForm" autocomplete="off">
+      <input type="text" id="memoInput" placeholder="생각날 때 짧게 적어 두세요" maxlength="140">
+      <button type="submit" class="memoadd">추가</button>
+    </form>
+    <div class="memolist" id="memoList"></div>
+    <p class="foot">가족 앱과 연결되면 메모도 같이 맞춰져요 🤍</p>
+  </section>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="app.js?v=2"></script>
+</body>
+</html>
