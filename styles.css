@@ -238,6 +238,17 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .wbcard{position:relative;background:var(--card);border-radius:22px;padding:14px 15px 13px;box-shadow:var(--shadow);text-align:left;border:0;width:100%;display:block}
 .wbcard:active{transform:scale(.995)}
 .wbname{font-family:"Dongle",sans-serif;font-weight:700;font-size:26px;line-height:1.2;color:#4F3C2C;padding-right:34px;word-break:break-word}
+/* 살 예정 카드 — 이름 · 한 줄 메모 · 작은 시작하기 버튼 */
+.wbwishcard{border:1.5px dashed #D3E8DA;background:#FCFEFC;padding-bottom:12px}
+.wbwishcard:active{transform:scale(.995)}
+.wbnamerow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-right:34px}
+.wbnamerow .wbname{padding-right:0}
+.wbtag{flex:0 0 auto;font-family:"Dongle",sans-serif;font-weight:700;font-size:16px;line-height:1;color:#4E8268;background:#EAF7EF;border-radius:999px;padding:3px 8px 5px}
+.wbwishrow{display:flex;align-items:center;gap:9px;margin-top:4px}
+.wbwishrow .wbmemo{flex:1;min-width:0;margin-top:0;font-size:18px}
+.wbmemo-none{color:#B5A091}
+.wbbegin{flex:0 0 auto;border:0;background:#DFF1E6;color:#3F7458;border-radius:999px;padding:4px 12px 6px;font-family:"Dongle",sans-serif;font-weight:700;font-size:19px;line-height:1.15;box-shadow:0 3px 9px rgba(107,158,132,.16)}
+.wbbegin:active{transform:scale(.95)}
 .wbmeta{font-size:18px;color:#7C6656;line-height:1.3;margin-top:2px}
 .wbmeta .dd{color:#5C9E77;font-weight:700}
 .wbmeta .dd.late{color:#C4665E}
@@ -261,6 +272,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .wbsheet-h b{font-family:"Dongle",sans-serif;font-weight:700;font-size:28px;color:#4F3C2C}
 .wbsheet-x{border:0;background:#F7EFE4;border-radius:12px;width:32px;height:32px;font-size:20px;line-height:1;color:#9A8574}
 .wbfield{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.wbfield[hidden]{display:none}
 .wblabel{flex:0 0 82px;font-size:20px;color:#7A6455;line-height:1.2}
 .wbinput{flex:1;min-width:0;border:1px solid var(--line);background:#FEFBF6;border-radius:13px;padding:6px 10px;font-family:"Dongle",sans-serif;font-size:22px;color:#4F3C2C;line-height:1.25}
 .wbinput:focus{outline:2px solid #CFE7D9;outline-offset:0}

@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 
@@ -168,6 +168,8 @@
     <div class="wbstatus" id="wbStatus" role="group" aria-label="상태 선택">
       <button class="wbchip on" type="button" data-st="all">전체</button>
       <span class="wbdot">·</span>
+      <button class="wbchip" type="button" data-st="wish">살 예정</button>
+      <span class="wbdot">·</span>
       <button class="wbchip" type="button" data-st="doing">푸는 중</button>
       <span class="wbdot">·</span>
       <button class="wbchip" type="button" data-st="done">완독</button>
@@ -207,35 +209,36 @@
     </div>
 
     <div class="wbfield">
-      <span class="wblabel">시작일</span>
-      <input id="wbStart" class="wbinput" type="date">
-    </div>
-
-    <div class="wbfield">
       <span class="wblabel">상태</span>
       <div class="wbseg" id="wbFormStatus">
+        <button type="button" class="wbsegbtn" data-st="wish">살 예정</button>
         <button type="button" class="wbsegbtn on" data-st="doing">푸는 중</button>
         <button type="button" class="wbsegbtn" data-st="done">완독</button>
       </div>
     </div>
 
-    <div class="wbfield">
+    <div class="wbfield" id="wbFieldStart">
+      <span class="wblabel">시작일</span>
+      <input id="wbStart" class="wbinput" type="date">
+    </div>
+
+    <div class="wbfield" id="wbFieldEnd">
       <span class="wblabel" id="wbEndLabel">목표 기한</span>
       <input id="wbEnd" class="wbinput" type="date">
     </div>
 
-    <div class="wbfield">
+    <div class="wbfield" id="wbFieldStars">
       <span class="wblabel">별표</span>
       <div class="wbstars-edit" id="wbFormStars"></div>
     </div>
 
-    <div class="wbfield">
+    <div class="wbfield" id="wbFieldScore">
       <span class="wblabel">점수</span>
       <input id="wbScore" class="wbinput" type="number" min="0" max="100" inputmode="numeric" placeholder="예) 92">
     </div>
 
     <div class="wbfield">
-      <span class="wblabel">부족한 점 메모</span>
+      <span class="wblabel" id="wbMemoLabel">부족한 점 메모</span>
       <textarea id="wbMemo" class="wbinput wbarea" rows="2" maxlength="120" placeholder="예) 분수의 곱셈 서술형 한 번 더"></textarea>
     </div>
 
@@ -267,6 +270,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

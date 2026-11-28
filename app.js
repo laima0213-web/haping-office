@@ -673,6 +673,16 @@
     });
   }
   function wbCard(b) {
+    if ((b.status || 'doing') === 'wish') {
+      return '<div class="wbcard wbwishcard" data-wbcard="' + esc(b.id) + '" role="button" tabindex="0">' +
+        '<button type="button" class="wbphoto' + (b.photo ? ' has' : '') + '" data-wbphoto="' + esc(b.id) + '" aria-label="문제집 사진">📷</button>' +
+        '<div class="wbnamerow"><span class="wbname">' + esc(b.name) + '</span><span class="wbtag">살 예정</span></div>' +
+        '<div class="wbwishrow">' +
+          (b.memo ? '<div class="wbmemo">' + esc(b.memo) + '</div>' : '<div class="wbmemo wbmemo-none">메모 없이 적어 둔 문제집이에요</div>') +
+          '<button type="button" class="wbbegin" data-wbbegin="' + esc(b.id) + '">시작하기</button>' +
+        '</div>' +
+      '</div>';
+    }
     var meta = wbMeta(b);
     var stars = (Number(b.stars) > 0) ? '<span class="wbstars">' + wbStarsHtml(Number(b.stars)) + '</span>' : '';
     var score = (b.score !== '' && b.score != null) ? '<span class="wbscore">' + esc(b.score) + '점</span>' : '';
@@ -697,7 +707,9 @@
     wbRenderStatus();
     $('#wbList').innerHTML = list.length
       ? list.map(wbCard).join('')
-      : '<p class="wbempty">아직 등록된 문제집이 없어요<br>아래 \'+ 문제집 추가\'로 첫 권을 적어 보세요</p>';
+      : '<p class="wbempty">' + (wbState.status === 'wish'
+          ? '아직 \'살 예정\' 문제집이 없어요<br>사고 싶은 문제집을 가볍게 적어 두세요'
+          : '아직 등록된 문제집이 없어요<br>아래 \'＋ 문제집 추가\'로 첫 권을 적어 보세요') + '</p>';
   }
 
   /* --- 추가·수정 시트 --- */
@@ -708,6 +720,18 @@
   }
   function wbEndLabel() {
     $('#wbEndLabel').textContent = wbFormStatus === 'done' ? '끝난 날' : '목표 기한';
+  }
+  /* 살 예정은 이름·학년·메모만 — 날짜·별표·점수는 숨김 */
+  function wbFormFields() {
+    var wish = wbFormStatus === 'wish';
+    ['#wbFieldStart', '#wbFieldEnd', '#wbFieldStars', '#wbFieldScore'].forEach(function (s) {
+      var el = $(s);
+      if (el) el.hidden = wish;
+    });
+    var lb = $('#wbMemoLabel');
+    if (lb) lb.textContent = wish ? '한 줄 메모' : '부족한 점 메모';
+    var ta = $('#wbMemo');
+    if (ta) ta.placeholder = wish ? '예) 카페에서 추천 많음 · 다음 달에 사기' : '예) 분수의 곱셈 서술형 한 번 더';
   }
   function wbGradeSelect(kidId, g) {
     var list = wbGradesOf(kidId);
@@ -735,6 +759,7 @@
     wbGradeSelect(wbFormKid, g);
     wbStarsEdit();
     wbEndLabel();
+    wbFormFields();
     $('#wbDelete').hidden = !book;
     $('#wbSheet').hidden = false;
     document.body.style.overflow = 'hidden';
@@ -806,6 +831,21 @@
         if (pb.photo) wbOpenPhoto(pb.id); else wbPickPhoto(pb.id);
         return;
       }
+      var bg = e.target.closest('[data-wbbegin]');
+      if (bg) {
+        var bb = wbBook(bg.getAttribute('data-wbbegin'));
+        if (!bb) return;
+        bb.status = 'doing';
+        bb.start = todayKey();
+        bb.end = '';
+        bb.stars = 0;
+        bb.u = Date.now();
+        wbSaveLocal();
+        wbPush(bb);
+        wbRender();
+        toast(bb.name + ' · 오늘부터 푸는 중이에요 📚');
+        return;
+      }
       var card = e.target.closest('[data-wbcard]');
       if (!card) return;
       var bk = wbBook(card.getAttribute('data-wbcard'));
@@ -845,6 +885,7 @@
       wbFormStatus = b.getAttribute('data-st');
       $$('#wbFormStatus .wbsegbtn').forEach(function (x) { x.classList.toggle('on', x === b); });
       wbEndLabel();
+      wbFormFields();
     });
     var fstars = $('#wbFormStars');
     if (fstars) fstars.addEventListener('click', function (e) {
@@ -863,16 +904,17 @@
       var id = wbEditingId;
       var old = id ? wbBook(id) : null;
       var now = Date.now();
+      var wish = wbFormStatus === 'wish';
       var book = {
         id: id || ('w' + now.toString(36) + Math.random().toString(36).slice(2, 5)),
         kid: wbFormKid,
         grade: Number($('#wbGrade').value) || kidGrade(wbFormKid),
         name: name,
-        start: $('#wbStart').value || todayKey(),
+        start: wish ? '' : ($('#wbStart').value || todayKey()),
         status: wbFormStatus,
-        end: $('#wbEnd').value || (wbFormStatus === 'done' ? todayKey() : ''),
-        stars: wbFormStars || 0,
-        score: String($('#wbScore').value || '').trim(),
+        end: wish ? '' : ($('#wbEnd').value || (wbFormStatus === 'done' ? todayKey() : '')),
+        stars: wish ? 0 : (wbFormStars || 0),
+        score: wish ? '' : String($('#wbScore').value || '').trim(),
         memo: String($('#wbMemo').value || '').trim(),
         photo: old ? (old.photo || '') : '',
         c: old ? (Number(old.c) || now) : now,
@@ -886,7 +928,9 @@
       wbState.kid = book.kid;
       wbRender();
       wbCloseSheet();
-      toast(old ? '문제집 기록을 고쳤어요' : '문제집을 적었어요 📚');
+      toast(wish
+        ? (old ? '살 예정 문제집을 고쳤어요' : '살 예정으로 적어 뒀어요 📝')
+        : (old ? '문제집 기록을 고쳤어요' : '문제집을 적었어요 📚'));
     });
 
     var del = $('#wbDelete');
