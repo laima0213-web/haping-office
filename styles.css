@@ -222,8 +222,9 @@ button{font-family:inherit;color:inherit;cursor:pointer}
   color:#6E5644;box-shadow:none;transition:background .15s,border-color .15s,color .15s;
 }
 .wbkid.on{border-color:#9CC9AE;background:#EDF8F1;color:#4E8268;font-weight:700}
-.wbgrades{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px}
+.wbgrades{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 9px}
 .wbgrade{
+  flex:0 0 auto;
   border:1px solid var(--line);background:var(--card);border-radius:999px;
   padding:2px 8px 3px;font-family:"Dongle",sans-serif;font-size:19px;line-height:1.15;color:#7A6455;
 }

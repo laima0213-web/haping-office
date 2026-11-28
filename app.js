@@ -545,27 +545,38 @@
   var wbFormStatus = 'doing';
   var wbFormStars = 0;
   var wbPhotoTarget = null;
-  var WB_GRADES = [1, 2, 3, 4, 5, 6];
+  var WB_GRADE_MAX = 12;                   /* 1~6 초1~6 · 7~9 중1~3 · 10~12 고1~3 */
 
-  /* --- 3월 1일 새학기 자동 진급 --- */
+  /* --- 3월 1일 새학기 자동 진급 (초·중·고 모두) --- */
   function schoolYear(d) { return d.getMonth() >= 2 ? d.getFullYear() : d.getFullYear() - 1; }
   function kidGrade(kidId) {
     var k = WB_KIDS.filter(function (x) { return x.id === kidId; })[0];
     if (!k) return 1;
     return k.g0 + (schoolYear(new Date()) - WB_BASE_YEAR);
   }
-  function gradeText(g) {
-    if (!g) return '학년 미정';
-    if (g > 6) return '졸업';
+  function gradeLabel(g) {
+    g = Number(g) || 0;
     if (g < 1) return '미취학';
-    return g + '학년';
+    if (g > WB_GRADE_MAX) return '졸업';
+    if (g <= 6) return '초' + g;
+    if (g <= 9) return '중' + (g - 6);
+    return '고' + (g - 9);
   }
-  function kidGradeTag(g) {
-    if (g > 6) return '졸업';
-    if (g < 1) return '미취학';
-    return '초' + g;
+  /* 학년 칩은 지금 학년 ~ 고3 (이미 적어 둔 지난 학년은 남겨 둠) */
+  function wbGradeMin(kidId) {
+    var from = Math.min(Math.max(kidGrade(kidId), 1), WB_GRADE_MAX);
+    books.forEach(function (b) {
+      if (!b || b.kid !== kidId) return;
+      var g = Number(b.grade);
+      if (g >= 1 && g < from) from = g;
+    });
+    return from;
   }
-  function kidOf(id) { return WB_KIDS.filter(function (k) { return k.id === id; })[0] || WB_KIDS[0]; }
+  function wbGradesOf(kidId) {
+    var out = [], from = wbGradeMin(kidId);
+    for (var g = from; g <= WB_GRADE_MAX; g++) out.push(g);
+    return out;
+  }
 
   /* --- 저장: 이 폰 + 전용 잎 경로만 --- */
   function wbValid(b) { return !!b && typeof b.id === 'string' && typeof b.name === 'string' && b.name.trim(); }
@@ -646,13 +657,13 @@
   function wbRenderKids() {
     $('#wbKids').innerHTML = WB_KIDS.map(function (k) {
       return '<button type="button" class="wbkid' + (wbState.kid === k.id ? ' on' : '') + '" data-wbkid="' + k.id + '">' +
-        esc(k.name) + ' (' + kidGradeTag(kidGrade(k.id)) + ')</button>';
+        esc(k.name) + ' (' + gradeLabel(kidGrade(k.id)) + ')</button>';
     }).join('');
   }
   function wbRenderGrades() {
     var h = '<button type="button" class="wbgrade' + (wbState.grade === 'all' ? ' on' : '') + '" data-wbgrade="all">전체</button>';
-    h += WB_GRADES.map(function (g) {
-      return '<button type="button" class="wbgrade' + (Number(wbState.grade) === g ? ' on' : '') + '" data-wbgrade="' + g + '">' + g + '학년</button>';
+    h += wbGradesOf(wbState.kid).map(function (g) {
+      return '<button type="button" class="wbgrade' + (Number(wbState.grade) === g ? ' on' : '') + '" data-wbgrade="' + g + '">' + gradeLabel(g) + '</button>';
     }).join('');
     $('#wbGrades').innerHTML = h;
   }
@@ -674,6 +685,7 @@
     '</div>';
   }
   function wbRender() {
+    if (wbState.grade !== 'all' && wbGradesOf(wbState.kid).indexOf(Number(wbState.grade)) < 0) wbState.grade = 'all';
     var list = books.filter(function (b) {
       if (b.kid !== wbState.kid) return false;
       if (wbState.status !== 'all' && (b.status || 'doing') !== wbState.status) return false;
@@ -685,7 +697,7 @@
     wbRenderStatus();
     $('#wbList').innerHTML = list.length
       ? list.map(wbCard).join('')
-      : '<p class="wbempty">' + esc(kidOf(wbState.kid).name) + '이 문제집이 아직 없어요<br>＋ 로 한 권 적어 두세요</p>';
+      : '<p class="wbempty">아직 등록된 문제집이 없어요<br>아래 \'+ 문제집 추가\'로 첫 권을 적어 보세요</p>';
   }
 
   /* --- 추가·수정 시트 --- */
@@ -696,6 +708,15 @@
   }
   function wbEndLabel() {
     $('#wbEndLabel').textContent = wbFormStatus === 'done' ? '끝난 날' : '목표 기한';
+  }
+  function wbGradeSelect(kidId, g) {
+    var list = wbGradesOf(kidId);
+    var v = Number(g) || kidGrade(kidId);
+    if (list.indexOf(v) < 0) { list = list.concat([v]); list.sort(function (a, b) { return a - b; }); }
+    $('#wbGrade').innerHTML = list.map(function (x) {
+      return '<option value="' + x + '">' + gradeLabel(x) + '</option>';
+    }).join('');
+    $('#wbGrade').value = String(v);
   }
   function wbOpenSheet(book) {
     wbEditingId = book ? book.id : null;
@@ -711,9 +732,7 @@
     $$('#wbFormKids .wbsegbtn').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-kid') === wbFormKid); });
     $$('#wbFormStatus .wbsegbtn').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-st') === wbFormStatus); });
     var g = book && book.grade ? Number(book.grade) : kidGrade(wbFormKid);
-    $('#wbGrade').innerHTML = WB_GRADES.map(function (x) { return '<option value="' + x + '">' + x + '학년</option>'; }).join('');
-    if (g > 6) $('#wbGrade').innerHTML += '<option value="' + g + '">' + g + '학년</option>';
-    $('#wbGrade').value = String(g);
+    wbGradeSelect(wbFormKid, g);
     wbStarsEdit();
     wbEndLabel();
     $('#wbDelete').hidden = !book;
@@ -811,7 +830,13 @@
       if (!b) return;
       wbFormKid = b.getAttribute('data-kid');
       $$('#wbFormKids .wbsegbtn').forEach(function (x) { x.classList.toggle('on', x === b); });
-      if (!wbEditingId) { var g = kidGrade(wbFormKid); $('#wbGrade').value = String(Math.min(g, 6)); }
+      if (!wbEditingId) {
+        wbGradeSelect(wbFormKid, kidGrade(wbFormKid));
+      } else {
+        var gv = Number($('#wbGrade').value) || kidGrade(wbFormKid);
+        if (wbGradesOf(wbFormKid).indexOf(gv) < 0) gv = kidGrade(wbFormKid);
+        wbGradeSelect(wbFormKid, gv);
+      }
     });
     var fs = $('#wbFormStatus');
     if (fs) fs.addEventListener('click', function (e) {
