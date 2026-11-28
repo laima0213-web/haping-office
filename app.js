@@ -112,6 +112,7 @@
       setConn('ok', '가족 앱과 맞췄어요 · ' + pad2(t.getHours()) + ':' + pad2(t.getMinutes()));
       renderAll();
       loadMemosRemote(false);
+      wbRemoteLoad();
     }).catch(function () {
       setConn('err', '가족 앱 기록을 읽지 못했어요 · 잠시 뒤 다시');
       renderUnconnected();
@@ -528,7 +529,408 @@
   }
 
   /* ============================================================
-     7. 토스트 & 시작
+     7. 문제집 기록장 (Firebase 잎 경로 office_workbooks 전용)
+     ============================================================ */
+  var WB_PATH = ROOT + '/office_workbooks';
+  var WB_LS = 'haping_office_workbooks_v1';
+  var WB_BASE_YEAR = 2026;                 /* 2026-11-29 기준: 윤 초5 · 봄 초2 */
+  var WB_KIDS = [
+    { id: 'k1', name: '윤', g0: 5 },
+    { id: 'k2', name: '봄', g0: 2 }
+  ];
+  var books = [];
+  var wbState = { kid: 'k1', grade: 'all', status: 'all' };
+  var wbEditingId = null;
+  var wbFormKid = 'k1';
+  var wbFormStatus = 'doing';
+  var wbFormStars = 0;
+  var wbPhotoTarget = null;
+  var WB_GRADES = [1, 2, 3, 4, 5, 6];
+
+  /* --- 3월 1일 새학기 자동 진급 --- */
+  function schoolYear(d) { return d.getMonth() >= 2 ? d.getFullYear() : d.getFullYear() - 1; }
+  function kidGrade(kidId) {
+    var k = WB_KIDS.filter(function (x) { return x.id === kidId; })[0];
+    if (!k) return 1;
+    return k.g0 + (schoolYear(new Date()) - WB_BASE_YEAR);
+  }
+  function gradeText(g) {
+    if (!g) return '학년 미정';
+    if (g > 6) return '졸업';
+    if (g < 1) return '미취학';
+    return g + '학년';
+  }
+  function kidGradeTag(g) {
+    if (g > 6) return '졸업';
+    if (g < 1) return '미취학';
+    return '초' + g;
+  }
+  function kidOf(id) { return WB_KIDS.filter(function (k) { return k.id === id; })[0] || WB_KIDS[0]; }
+
+  /* --- 저장: 이 폰 + 전용 잎 경로만 --- */
+  function wbValid(b) { return !!b && typeof b.id === 'string' && typeof b.name === 'string' && b.name.trim(); }
+  function wbLoadLocal() {
+    try {
+      var p = JSON.parse(localStorage.getItem(WB_LS) || '[]');
+      if (Array.isArray(p)) books = p.filter(wbValid);
+    } catch (e) { books = []; }
+  }
+  function wbSaveLocal() {
+    try { localStorage.setItem(WB_LS, JSON.stringify(books)); }
+    catch (e) { toast('이 폰 저장 공간이 부족해요 · 사진을 지우고 다시 해보세요'); }
+  }
+  function wbPush(book) {
+    if (!signedIn || !db) { wbNote(); return; }
+    db.ref(WB_PATH + '/' + book.id).set(book).catch(function () {
+      toast('가족 앱에 올리지 못했어요 · 이 폰에 저장했어요');
+    });
+  }
+  function wbRemoveRemote(id) {
+    if (!signedIn || !db) return;
+    db.ref(WB_PATH + '/' + id).remove().catch(function () {});
+  }
+  function wbMergeRemote(obj) {
+    var map = {};
+    books.forEach(function (b) { map[b.id] = b; });
+    Object.keys(obj || {}).forEach(function (id) {
+      var r = obj[id];
+      if (!wbValid(r)) return;
+      r.id = id;
+      var cur = map[id];
+      if (!cur || (Number(r.u) || 0) > (Number(cur.u) || 0)) map[id] = r;
+    });
+    books = Object.keys(map).map(function (k) { return map[k]; });
+    books.sort(function (a, b) { return (Number(b.c) || 0) - (Number(a.c) || 0); });
+  }
+  function wbRemoteLoad() {
+    if (!signedIn || !db) { wbNote(); return; }
+    db.ref(WB_PATH).once('value').then(function (snap) {
+      wbMergeRemote(snap.val());
+      wbSaveLocal();
+      wbRender();
+      wbNote();
+    }).catch(function () { wbNote(); });
+  }
+  function wbNote() {
+    var el = $('#wbSaveNote');
+    if (!el) return;
+    el.textContent = (signedIn && db)
+      ? '가족 앱과 함께 저장돼요'
+      : '이 폰에 저장돼요 · 연결하면 함께 저장';
+  }
+
+  /* --- 날짜 표기 --- */
+  function wbDate(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+    return m ? { y: +m[1], md: m[2] + '.' + m[3] } : null;
+  }
+  function wbMeta(b) {
+    var s = wbDate(b.start), e = wbDate(b.end);
+    var out = '';
+    if (s) out = s.y + '.' + s.md;
+    if (!e) return out ? out + (b.status === 'done' ? '' : ' ~') : '';
+    var tail = (s && e.y === s.y) ? e.md : e.y + '.' + e.md;
+    if (b.status === 'done') return (out ? out + ' ~ ' : '') + tail;
+    var dd = Math.round((parseKey(b.end) - midnight(new Date())) / 86400000);
+    var tag = dd === 0 ? 'D-day' : (dd > 0 ? 'D-' + dd : 'D+' + Math.abs(dd));
+    return (out ? out + ' ~ ' : '') + '목표 ' + tail +
+      ' <span class="dd' + (dd < 0 ? ' late' : '') + '">(' + tag + ')</span>';
+  }
+  function wbStarsHtml(n) {
+    var h = '';
+    for (var i = 1; i <= 5; i++) h += '<span class="' + (i <= n ? '' : 'off') + '">★</span>';
+    return h;
+  }
+
+  /* --- 그리기 --- */
+  function wbRenderKids() {
+    $('#wbKids').innerHTML = WB_KIDS.map(function (k) {
+      return '<button type="button" class="wbkid' + (wbState.kid === k.id ? ' on' : '') + '" data-wbkid="' + k.id + '">' +
+        esc(k.name) + ' (' + kidGradeTag(kidGrade(k.id)) + ')</button>';
+    }).join('');
+  }
+  function wbRenderGrades() {
+    var h = '<button type="button" class="wbgrade' + (wbState.grade === 'all' ? ' on' : '') + '" data-wbgrade="all">전체</button>';
+    h += WB_GRADES.map(function (g) {
+      return '<button type="button" class="wbgrade' + (Number(wbState.grade) === g ? ' on' : '') + '" data-wbgrade="' + g + '">' + g + '학년</button>';
+    }).join('');
+    $('#wbGrades').innerHTML = h;
+  }
+  function wbRenderStatus() {
+    $$('#wbStatus .wbchip').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-st') === wbState.status);
+    });
+  }
+  function wbCard(b) {
+    var meta = wbMeta(b);
+    var stars = (Number(b.stars) > 0) ? '<span class="wbstars">' + wbStarsHtml(Number(b.stars)) + '</span>' : '';
+    var score = (b.score !== '' && b.score != null) ? '<span class="wbscore">' + esc(b.score) + '점</span>' : '';
+    return '<div class="wbcard" data-wbcard="' + esc(b.id) + '" role="button" tabindex="0">' +
+      '<button type="button" class="wbphoto' + (b.photo ? ' has' : '') + '" data-wbphoto="' + esc(b.id) + '" aria-label="문제집 사진">📷</button>' +
+      '<div class="wbname">' + esc(b.name) + '</div>' +
+      (meta ? '<div class="wbmeta">' + meta + '</div>' : '') +
+      ((stars || score) ? '<div class="wbrowstars">' + stars + score + '</div>' : '') +
+      (b.memo ? '<div class="wbmemo">' + esc(b.memo) + '</div>' : '') +
+    '</div>';
+  }
+  function wbRender() {
+    var list = books.filter(function (b) {
+      if (b.kid !== wbState.kid) return false;
+      if (wbState.status !== 'all' && (b.status || 'doing') !== wbState.status) return false;
+      if (wbState.grade !== 'all' && Number(b.grade) !== Number(wbState.grade)) return false;
+      return true;
+    });
+    wbRenderKids();
+    wbRenderGrades();
+    wbRenderStatus();
+    $('#wbList').innerHTML = list.length
+      ? list.map(wbCard).join('')
+      : '<p class="wbempty">' + esc(kidOf(wbState.kid).name) + '이 문제집이 아직 없어요<br>＋ 로 한 권 적어 두세요</p>';
+  }
+
+  /* --- 추가·수정 시트 --- */
+  function wbStarsEdit() {
+    $('#wbFormStars').innerHTML = [1, 2, 3, 4, 5].map(function (i) {
+      return '<button type="button" class="wbstar' + (i <= wbFormStars ? ' on' : '') + '" data-star="' + i + '" aria-label="별 ' + i + '개">★</button>';
+    }).join('');
+  }
+  function wbEndLabel() {
+    $('#wbEndLabel').textContent = wbFormStatus === 'done' ? '끝난 날' : '목표 기한';
+  }
+  function wbOpenSheet(book) {
+    wbEditingId = book ? book.id : null;
+    wbFormKid = book ? (book.kid || wbState.kid) : wbState.kid;
+    wbFormStatus = book ? (book.status || 'doing') : 'doing';
+    wbFormStars = book ? (Number(book.stars) || 0) : 0;
+    $('#wbFormTitle').textContent = book ? '문제집 수정' : '문제집 추가';
+    $('#wbName').value = book ? book.name : '';
+    $('#wbStart').value = book ? (book.start || todayKey()) : todayKey();
+    $('#wbEnd').value = book ? (book.end || '') : '';
+    $('#wbScore').value = (book && book.score !== '' && book.score != null) ? book.score : '';
+    $('#wbMemo').value = book ? (book.memo || '') : '';
+    $$('#wbFormKids .wbsegbtn').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-kid') === wbFormKid); });
+    $$('#wbFormStatus .wbsegbtn').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-st') === wbFormStatus); });
+    var g = book && book.grade ? Number(book.grade) : kidGrade(wbFormKid);
+    $('#wbGrade').innerHTML = WB_GRADES.map(function (x) { return '<option value="' + x + '">' + x + '학년</option>'; }).join('');
+    if (g > 6) $('#wbGrade').innerHTML += '<option value="' + g + '">' + g + '학년</option>';
+    $('#wbGrade').value = String(g);
+    wbStarsEdit();
+    wbEndLabel();
+    $('#wbDelete').hidden = !book;
+    $('#wbSheet').hidden = false;
+    document.body.style.overflow = 'hidden';
+    setTimeout(function () { $('#wbName').focus(); }, 60);
+  }
+  function wbCloseSheet() {
+    wbEditingId = null;
+    $('#wbSheet').hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  /* --- 사진 (720px JPEG로 줄여서 1장) --- */
+  function wbShrink(file, cb) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth, h = img.naturalHeight, max = 720;
+        if (w > max || h > max) {
+          var r = Math.min(max / w, max / h);
+          w = Math.round(w * r); h = Math.round(h * r);
+        }
+        var cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        var cx = cv.getContext('2d');
+        cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, w, h);
+        cx.drawImage(img, 0, 0, w, h);
+        try { cb(cv.toDataURL('image/jpeg', 0.72)); } catch (e) { cb(null); }
+      };
+      img.onerror = function () { cb(null); };
+      img.src = fr.result;
+    };
+    fr.onerror = function () { cb(null); };
+    fr.readAsDataURL(file);
+  }
+
+  /* --- 이벤트 --- */
+  function wbBook(id) {
+    return books.filter(function (b) { return b.id === id; })[0] || null;
+  }
+  function wbBind() {
+    var kids = $('#wbKids');
+    if (kids) kids.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-wbkid]');
+      if (!b) return;
+      wbState.kid = b.getAttribute('data-wbkid');
+      wbRender();
+    });
+    var grades = $('#wbGrades');
+    if (grades) grades.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-wbgrade]');
+      if (!b) return;
+      wbState.grade = b.getAttribute('data-wbgrade');
+      wbRender();
+    });
+    var st = $('#wbStatus');
+    if (st) st.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-st]');
+      if (!b) return;
+      wbState.status = b.getAttribute('data-st');
+      wbRender();
+    });
+    var list = $('#wbList');
+    if (list) list.addEventListener('click', function (e) {
+      var ph = e.target.closest('[data-wbphoto]');
+      if (ph) {
+        var pb = wbBook(ph.getAttribute('data-wbphoto'));
+        if (!pb) return;
+        if (pb.photo) wbOpenPhoto(pb.id); else wbPickPhoto(pb.id);
+        return;
+      }
+      var card = e.target.closest('[data-wbcard]');
+      if (!card) return;
+      var bk = wbBook(card.getAttribute('data-wbcard'));
+      if (bk) wbOpenSheet(bk);
+    });
+    if (list) list.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var card = e.target.closest('[data-wbcard]');
+      if (!card) return;
+      e.preventDefault();
+      var bk = wbBook(card.getAttribute('data-wbcard'));
+      if (bk) wbOpenSheet(bk);
+    });
+    var add = $('#wbAdd');
+    if (add) add.addEventListener('click', function () { wbOpenSheet(null); });
+
+    $$('[data-wbclose]').forEach(function (el) { el.addEventListener('click', wbCloseSheet); });
+
+    var fk = $('#wbFormKids');
+    if (fk) fk.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-kid]');
+      if (!b) return;
+      wbFormKid = b.getAttribute('data-kid');
+      $$('#wbFormKids .wbsegbtn').forEach(function (x) { x.classList.toggle('on', x === b); });
+      if (!wbEditingId) { var g = kidGrade(wbFormKid); $('#wbGrade').value = String(Math.min(g, 6)); }
+    });
+    var fs = $('#wbFormStatus');
+    if (fs) fs.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-st]');
+      if (!b) return;
+      wbFormStatus = b.getAttribute('data-st');
+      $$('#wbFormStatus .wbsegbtn').forEach(function (x) { x.classList.toggle('on', x === b); });
+      wbEndLabel();
+    });
+    var fstars = $('#wbFormStars');
+    if (fstars) fstars.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-star]');
+      if (!b) return;
+      var v = Number(b.getAttribute('data-star'));
+      wbFormStars = (wbFormStars === v) ? 0 : v;
+      wbStarsEdit();
+    });
+
+    var form = $('#wbForm');
+    if (form) form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = String($('#wbName').value || '').trim();
+      if (!name) { toast('문제집 이름을 적어 주세요'); $('#wbName').focus(); return; }
+      var id = wbEditingId;
+      var old = id ? wbBook(id) : null;
+      var now = Date.now();
+      var book = {
+        id: id || ('w' + now.toString(36) + Math.random().toString(36).slice(2, 5)),
+        kid: wbFormKid,
+        grade: Number($('#wbGrade').value) || kidGrade(wbFormKid),
+        name: name,
+        start: $('#wbStart').value || todayKey(),
+        status: wbFormStatus,
+        end: $('#wbEnd').value || (wbFormStatus === 'done' ? todayKey() : ''),
+        stars: wbFormStars || 0,
+        score: String($('#wbScore').value || '').trim(),
+        memo: String($('#wbMemo').value || '').trim(),
+        photo: old ? (old.photo || '') : '',
+        c: old ? (Number(old.c) || now) : now,
+        u: now
+      };
+      if (old) books = books.map(function (b) { return b.id === book.id ? book : b; });
+      else books.unshift(book);
+      books.sort(function (a, b) { return (Number(b.c) || 0) - (Number(a.c) || 0); });
+      wbSaveLocal();
+      wbPush(book);
+      wbState.kid = book.kid;
+      wbRender();
+      wbCloseSheet();
+      toast(old ? '문제집 기록을 고쳤어요' : '문제집을 적었어요 📚');
+    });
+
+    var del = $('#wbDelete');
+    if (del) del.addEventListener('click', function () {
+      if (!wbEditingId) return;
+      var bk = wbBook(wbEditingId);
+      if (!bk) return;
+      if (!window.confirm('"' + bk.name + '" 기록을 지울까요?')) return;
+      books = books.filter(function (b) { return b.id !== bk.id; });
+      wbSaveLocal();
+      wbRemoveRemote(bk.id);
+      wbRender();
+      wbCloseSheet();
+      toast('기록을 지웠어요');
+    });
+
+    var fi = $('#wbPhotoInput');
+    if (fi) fi.addEventListener('change', function () {
+      var file = fi.files && fi.files[0];
+      var id = wbPhotoTarget;
+      fi.value = '';
+      if (!file || !id) return;
+      wbShrink(file, function (data) {
+        var bk = wbBook(id);
+        if (!bk) return;
+        if (!data) { toast('사진을 읽지 못했어요'); return; }
+        bk.photo = data; bk.u = Date.now();
+        wbSaveLocal(); wbPush(bk); wbRender();
+        toast('사진을 붙였어요 📷');
+        if (!$('#wbView').hidden) wbOpenPhoto(id);
+      });
+    });
+
+    $$('[data-wbviewclose]').forEach(function (el) { el.addEventListener('click', function () {
+      $('#wbView').hidden = true;
+    }); });
+    var vc = $('#wbViewChange');
+    if (vc) vc.addEventListener('click', function () {
+      var id = $('#wbView').getAttribute('data-id');
+      $('#wbView').hidden = true;
+      if (id) wbPickPhoto(id);
+    });
+    var vd = $('#wbViewDel');
+    if (vd) vd.addEventListener('click', function () {
+      var id = $('#wbView').getAttribute('data-id');
+      var bk = id ? wbBook(id) : null;
+      if (!bk) return;
+      bk.photo = ''; bk.u = Date.now();
+      wbSaveLocal(); wbPush(bk);
+      $('#wbView').hidden = true;
+      wbRender();
+      toast('사진을 지웠어요');
+    });
+  }
+  function wbPickPhoto(id) {
+    wbPhotoTarget = id;
+    var fi = $('#wbPhotoInput');
+    if (fi) fi.click();
+  }
+  function wbOpenPhoto(id) {
+    var bk = wbBook(id);
+    if (!bk || !bk.photo) return;
+    $('#wbViewImg').src = bk.photo;
+    $('#wbView').setAttribute('data-id', id);
+    $('#wbView').hidden = false;
+  }
+
+  /* ============================================================
+     8. 토스트 & 시작
      ============================================================ */
   var toastTimer = null;
   function toast(msg) {
@@ -550,6 +952,10 @@
   renderMemos();
   renderRoutines();
   renderUnconnected();
+  wbLoadLocal();
+  wbBind();
+  wbRender();
+  wbNote();
   initFirebase();
   updateMemoHelp();
 

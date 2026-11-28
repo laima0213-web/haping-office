@@ -15,8 +15,8 @@
 <link rel="icon" href="icon-192.png?v=cheese1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2">
+<link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 
@@ -38,6 +38,9 @@
   <button class="tab" role="tab" data-tab="memo" aria-selected="false">
     <span class="tico t-purple">📝</span><span class="tlabel">메모</span>
   </button>
+  <button class="tab" role="tab" data-tab="workbook" aria-selected="false">
+    <span class="tico t-mint">📚</span><span class="tlabel">문제집</span>
+  </button>
 </nav>
 
 <main>
@@ -45,23 +48,16 @@
   <!-- ================= 📍 오피스 맵 ================= -->
   <section class="pane on" id="pane-map" role="tabpanel">
     <div class="mapcard">
-      <div class="mapwrap">
-        <img class="mapimg" src="office-map.jpg" alt="하핑 비서실 3D 오피스" draggable="false">
+      <div class="mapwrap" id="mapWrap">
+        <img class="mapimg" src="office-map.jpg" alt="하핑 비서실 5개 방 오피스" draggable="false">
 
-        <a class="obadge b-family" href="https://laima0213-web.github.io/family-dashboard/" target="_blank" rel="noopener">
-          <span class="bico i-pink">🐰</span><span class="btxt">윤봄패밀리</span><span class="bchev">›</span>
-        </a>
-        <a class="obadge b-budget" href="https://laima0213-web.github.io/my-budget/" target="_blank" rel="noopener">
-          <span class="bico i-green">💰</span><span class="btxt">우리집 가계부</span><span class="bchev">›</span>
-        </a>
-        <a class="obadge b-academy" href="https://laima0213-web.github.io/academy-schedule/" target="_blank" rel="noopener">
-          <span class="bico i-blue">🎒</span><span class="btxt">학원 스케줄</span><span class="bchev">›</span>
-        </a>
-        <a class="obadge b-fridge" href="https://laima0213-web.github.io/my-fridge/" target="_blank" rel="noopener">
-          <span class="bico i-lav">🧊</span><span class="btxt">은혜네 냉장고</span><span class="bchev">›</span>
-        </a>
+        <a class="obadge b-family" href="https://laima0213-web.github.io/family-dashboard/" target="_blank" rel="noopener">윤봄패밀리 ↗</a>
+        <a class="obadge b-budget" href="https://laima0213-web.github.io/my-budget/" target="_blank" rel="noopener">우리집 가계부 ↗</a>
+        <a class="obadge b-academy" href="https://laima0213-web.github.io/academy-schedule/" target="_blank" rel="noopener">학원 스케줄 ↗</a>
+        <a class="obadge b-fridge" href="https://laima0213-web.github.io/my-fridge/" target="_blank" rel="noopener">은혜네 냉장고 ↗</a>
+        <button class="obadge b-workbook" type="button" data-goto="workbook">문제집 기록장</button>
       </div>
-      <p class="mapnote">배지를 누르면 그 앱이 새 창에서 열려요</p>
+      <p class="mapnote">말풍선을 누르면 그 앱이 열려요 · 민트 고양이는 문제집 기록장</p>
     </div>
 
     <h2 class="sech">우리 앱 바로 가기</h2>
@@ -86,6 +82,11 @@
         <span class="amid"><b>은혜네 냉장고</b><i data-sum="fridge">냉장고 속은 앱에서</i></span>
         <span class="aopen">바로 열기 ↗</span>
       </a>
+      <button class="appcard" type="button" data-goto="workbook">
+        <span class="aico i-mint">📚</span>
+        <span class="amid"><b>우리집 문제집 기록장</b><i>윤·봄이 문제집 한눈에</i></span>
+        <span class="aopen">열기 ›</span>
+      </button>
     </div>
 
     <div class="greet">
@@ -156,13 +157,116 @@
     <p class="foot">가족 앱과 연결되면 메모도 같이 맞춰져요 🤍</p>
   </section>
 
+  <!-- ================= 📚 문제집 기록장 ================= -->
+  <section class="pane wb" id="pane-workbook" role="tabpanel">
+    <h2 class="wbtitle">📚 우리집 문제집 기록장</h2>
+
+    <div class="wbkids" id="wbKids" role="group" aria-label="아이 선택"></div>
+
+    <div class="wbgrades" id="wbGrades" role="group" aria-label="학년 선택"></div>
+
+    <div class="wbstatus" id="wbStatus" role="group" aria-label="상태 선택">
+      <button class="wbchip on" type="button" data-st="all">전체</button>
+      <span class="wbdot">·</span>
+      <button class="wbchip" type="button" data-st="doing">푸는 중</button>
+      <span class="wbdot">·</span>
+      <button class="wbchip" type="button" data-st="done">완독</button>
+    </div>
+
+    <p class="wbsave" id="wbSaveNote">이 폰에 저장돼요</p>
+
+    <div class="wblist" id="wbList"></div>
+
+    <button class="wbfab" type="button" id="wbAdd">＋ 문제집 추가</button>
+  </section>
+
 </main>
+
+<!-- ===== 문제집 추가·수정 시트 ===== -->
+<div class="wbsheet" id="wbSheet" hidden>
+  <div class="wbsheet-bg" data-wbclose></div>
+  <form class="wbsheet-card" id="wbForm" autocomplete="off">
+    <div class="wbsheet-h"><b id="wbFormTitle">문제집 추가</b><button class="wbsheet-x" type="button" data-wbclose aria-label="닫기">×</button></div>
+
+    <div class="wbfield">
+      <span class="wblabel">아이</span>
+      <div class="wbseg" id="wbFormKids">
+        <button type="button" class="wbsegbtn on" data-kid="k1">윤</button>
+        <button type="button" class="wbsegbtn" data-kid="k2">봄</button>
+      </div>
+    </div>
+
+    <div class="wbfield">
+      <span class="wblabel">학년</span>
+      <select id="wbGrade" class="wbinput"></select>
+    </div>
+
+    <div class="wbfield">
+      <span class="wblabel">문제집 이름</span>
+      <input id="wbName" class="wbinput" type="text" maxlength="60" placeholder="예) 디딤돌 초등수학 5-2">
+    </div>
+
+    <div class="wbfield">
+      <span class="wblabel">시작일</span>
+      <input id="wbStart" class="wbinput" type="date">
+    </div>
+
+    <div class="wbfield">
+      <span class="wblabel">상태</span>
+      <div class="wbseg" id="wbFormStatus">
+        <button type="button" class="wbsegbtn on" data-st="doing">푸는 중</button>
+        <button type="button" class="wbsegbtn" data-st="done">완독</button>
+      </div>
+    </div>
+
+    <div class="wbfield">
+      <span class="wblabel" id="wbEndLabel">목표 기한</span>
+      <input id="wbEnd" class="wbinput" type="date">
+    </div>
+
+    <div class="wbfield">
+      <span class="wblabel">별표</span>
+      <div class="wbstars-edit" id="wbFormStars"></div>
+    </div>
+
+    <div class="wbfield">
+      <span class="wblabel">점수</span>
+      <input id="wbScore" class="wbinput" type="number" min="0" max="100" inputmode="numeric" placeholder="예) 92">
+    </div>
+
+    <div class="wbfield">
+      <span class="wblabel">부족한 점 메모</span>
+      <textarea id="wbMemo" class="wbinput wbarea" rows="2" maxlength="120" placeholder="예) 분수의 곱셈 서술형 한 번 더"></textarea>
+    </div>
+
+    <div class="wbsheet-btns">
+      <button type="button" class="wbdel" id="wbDelete" hidden>삭제</button>
+      <button type="button" class="wbcancel" data-wbclose>닫기</button>
+      <button type="submit" class="wbsavebtn">저장</button>
+    </div>
+  </form>
+</div>
+
+<!-- ===== 사진 크게 보기 ===== -->
+<div class="wbview" id="wbView" hidden>
+  <div class="wbview-bg" data-wbviewclose></div>
+  <div class="wbview-card">
+    <img id="wbViewImg" alt="문제집 사진">
+    <div class="wbview-btns">
+      <button type="button" class="wbcancel" id="wbViewChange">사진 바꾸기</button>
+      <button type="button" class="wbcancel" id="wbViewDel">사진 지우기</button>
+      <button type="button" class="wbsavebtn" data-wbviewclose>닫기</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="wbPhotoInput" accept="image/*" aria-hidden="true" tabindex="-1">
 
 <div class="toast" id="toast"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
