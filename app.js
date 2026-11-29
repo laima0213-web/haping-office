@@ -1039,7 +1039,7 @@
   var TRIPS = [];
   var TRV = { id: null, day: 0, view: 'map' };
   var TR_COLORS = ['#E08C9B', '#7FA3C9', '#8DAA7B', '#D9B168', '#A18BBE', '#7FB79A', '#D39B7A'];
-  var trMainMap = null, trLayer = null, trEditId = null, trPlaceEdit = null;
+  var trMainMap = null, trLayer = null, trPinMarks = {}, trFocusPin = null, trEditId = null, trPlaceEdit = null;
   var trPinMap = null, trPinMarker = null, trPinPos = null, trPlaceDayIdx = 0;
 
   function trWon(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
@@ -1248,6 +1248,7 @@
   function trBackToList() {
     TRV.id = null;
     if (trMainMap) { trMainMap.remove(); trMainMap = null; trLayer = null; }
+    trPinMarks = {};
     trRenderList();
   }
   function trRenderDetail() {
@@ -1319,9 +1320,14 @@
         var dm = trHaversine(prev, it);
         dist = dm >= 15 ? '<div class="trdist">' + trDistText(dm) + '</div>' : '';
       }
+      var onMap = typeof it.lat === 'number' && typeof it.lng === 'number';
+      var num = (it.k === 'flight' ? '✈' : n);
+      var badge = onMap
+        ? '<button type="button" class="trpnum" data-pgo="' + esc(it.id) + '" style="background:' + color + '" aria-label="' + esc(it.n) + ' 지도에서 보기">' + num + '</button>'
+        : '<span class="trpnum" style="background:' + color + '">' + num + '</span>';
       html += dist +
         '<div class="trprow">' +
-          '<span class="trpnum" style="background:' + (it.k === 'flight' ? '#7FA3C9' : color) + '">' + (it.k === 'flight' ? '✈' : n) + '</span>' +
+          badge +
           '<div class="trpmain">' +
             '<div class="trpname">' + esc(it.n) + (it.t ? ' <span style="font-family:Dongle,sans-serif;font-size:16px;color:#5C8C6E">' + esc(it.t) + '</span>' : '') + '</div>' +
             (it.c ? '<div class="trpcat">' + esc(it.c) + (typeof it.lat === 'number' ? '' : ' · 위치 없음') + '</div>' : '') +
@@ -1344,8 +1350,8 @@
     }
     if (!trMainMap) {
       trMainMap = L.map('tripMap', {
-        zoomControl: false, attributionControl: true, zoomSnap: 0.25,
-        scrollWheelZoom: false, dragging: !L.Browser.mobile, tap: true
+        zoomControl: true, attributionControl: true, zoomSnap: 0.25, zoomDelta: 1,
+        scrollWheelZoom: false, dragging: true, touchZoom: true
       }).setView([36.4, 127.8], 7);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 18, attribution: '© OpenStreetMap'
@@ -1353,6 +1359,7 @@
       trLayer = L.layerGroup().addTo(trMainMap);
     }
     trLayer.clearLayers();
+    trPinMarks = {};
     var pts = [];
     var seq = 0;
     items.forEach(function (it) {
@@ -1366,7 +1373,7 @@
         html: '<div class="trpin-num" style="background:' + col + '">' + (it.k === 'flight' ? '✈' : seq) + '</div>',
         iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -14]
       });
-      L.marker([it.lat, it.lng], { icon: ic }).addTo(trLayer)
+      trPinMarks[it.id] = L.marker([it.lat, it.lng], { icon: ic }).addTo(trLayer)
         .bindPopup('<b>' + esc(it.n) + '</b>' + (it.c ? '<br>' + esc(it.c) : '') + (it.m ? '<br>' + esc(it.m).replace(/\n/g, '<br>') : ''));
     });
     if (pts.length > 1) {
@@ -1380,6 +1387,16 @@
       else if (fit) trMainMap.fitBounds(fit, { padding: [26, 26], maxZoom: 15 });
       else trMainMap.setView([36.4, 127.8], 7);
     }
+    function goPin(id) {
+      if (!trMainMap) return;
+      var mk = trPinMarks[id];
+      if (!mk) return;
+      var ll = mk.getLatLng();
+      trMainMap.setView(ll, 15, { animate: true });
+      mk.openPopup();
+      try { $('#tripMap').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (err) {}
+    }
+    trFocusPin = goPin;
     applyView();
     setTimeout(applyView, 120);
     var emp = $('#tripMapEmpty');
@@ -1612,6 +1629,8 @@
 
     var mapList = $('#tripMapList');
     if (mapList) mapList.addEventListener('click', function (e) {
+      var go = e.target.closest('[data-pgo]');
+      if (go) { if (trFocusPin) trFocusPin(go.getAttribute('data-pgo')); return; }
       var up = e.target.closest('[data-pup]');
       if (up) { move(up.getAttribute('data-pup'), -1); return; }
       var dn = e.target.closest('[data-pdown]');
