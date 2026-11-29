@@ -16,7 +16,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 
@@ -27,19 +28,22 @@
 
 <nav class="tabs" role="tablist" aria-label="비서실 메뉴">
   <button class="tab on" role="tab" data-tab="map" aria-selected="true">
-    <span class="tico t-pink">📍</span><span class="tlabel">오피스 맵</span>
+    <span class="tico t-pink">📍</span><span class="tlabel">맵</span>
   </button>
   <button class="tab" role="tab" data-tab="today" aria-selected="false">
-    <span class="tico t-yellow">📋</span><span class="tlabel">오늘 요약</span>
+    <span class="tico t-yellow">📋</span><span class="tlabel">요약</span>
   </button>
   <button class="tab" role="tab" data-tab="routine" aria-selected="false">
-    <span class="tico t-green">🗓️</span><span class="tlabel">정기 루틴</span>
+    <span class="tico t-green">🗓️</span><span class="tlabel">루틴</span>
   </button>
   <button class="tab" role="tab" data-tab="memo" aria-selected="false">
     <span class="tico t-purple">📝</span><span class="tlabel">메모</span>
   </button>
   <button class="tab" role="tab" data-tab="workbook" aria-selected="false">
     <span class="tico t-mint">📚</span><span class="tlabel">문제집</span>
+  </button>
+  <button class="tab" role="tab" data-tab="travel" aria-selected="false">
+    <span class="tico t-sky">✈️</span><span class="tlabel">여행</span>
   </button>
 </nav>
 
@@ -49,15 +53,16 @@
   <section class="pane on" id="pane-map" role="tabpanel">
     <div class="mapcard">
       <div class="mapwrap" id="mapWrap">
-        <img class="mapimg" src="office-map.jpg" alt="하핑 비서실 5개 방 오피스" draggable="false">
+        <img class="mapimg" src="office-map.jpg" alt="하핑 비서실 6개 방 오피스" draggable="false">
 
         <a class="obadge b-family" href="https://laima0213-web.github.io/family-dashboard/" target="_blank" rel="noopener">윤봄패밀리 ↗</a>
         <a class="obadge b-budget" href="https://laima0213-web.github.io/my-budget/" target="_blank" rel="noopener">우리집 가계부 ↗</a>
         <a class="obadge b-academy" href="https://laima0213-web.github.io/academy-schedule/" target="_blank" rel="noopener">학원 스케줄 ↗</a>
-        <a class="obadge b-fridge" href="https://laima0213-web.github.io/my-fridge/" target="_blank" rel="noopener">은혜네 냉장고 ↗</a>
         <button class="obadge b-workbook" type="button" data-goto="workbook">문제집 기록장</button>
+        <a class="obadge b-fridge" href="https://laima0213-web.github.io/my-fridge/" target="_blank" rel="noopener">은혜네 냉장고 ↗</a>
+        <button class="obadge b-trip" type="button" data-goto="travel">우리집 여행</button>
       </div>
-      <p class="mapnote">말풍선을 누르면 그 앱이 열려요 · 민트 고양이는 문제집 기록장</p>
+      <p class="mapnote">말풍선을 누르면 그 앱이 열려요 · 민트 고양이 문제집 · 판다 우리집 여행</p>
     </div>
 
     <h2 class="sech">우리 앱 바로 가기</h2>
@@ -85,6 +90,11 @@
       <button class="appcard" type="button" data-goto="workbook">
         <span class="aico i-mint">📚</span>
         <span class="amid"><b>우리집 문제집 기록장</b><i>윤·봄이 문제집 한눈에</i></span>
+        <span class="aopen">열기 ›</span>
+      </button>
+      <button class="appcard" type="button" data-goto="travel">
+        <span class="aico i-sky">✈️</span>
+        <span class="amid"><b>우리집 여행</b><i data-sum="trip">지난 여행 23번 · 지도와 타임라인</i></span>
         <span class="aopen">열기 ›</span>
       </button>
     </div>
@@ -182,6 +192,52 @@
     <button class="wbfab" type="button" id="wbAdd">＋ 문제집 추가</button>
   </section>
 
+  <!-- ================= ✈️ 우리집 여행 ================= -->
+  <section class="pane tr" id="pane-travel" role="tabpanel">
+
+    <!-- 목록 -->
+    <div id="tripListView">
+      <h2 class="trtitle">✈️ 우리집 여행</h2>
+
+      <div class="trtop">
+        <input class="trsearch" id="tripSearch" type="search" placeholder="🔍 여행 이름·지역으로 찾기" aria-label="여행 검색">
+        <button class="trnew" id="tripNew" type="button">＋ 새 여행</button>
+      </div>
+
+      <p class="trnote" id="tripNote">이 폰에 저장돼요</p>
+
+      <div class="trcards" id="tripCards"></div>
+    </div>
+
+    <!-- 상세 -->
+    <div id="tripDetailView" hidden>
+      <div class="trdhead">
+        <button class="trback" id="tripBack" type="button">‹ 내 여행</button>
+        <button class="tredit" id="tripEdit" type="button">✏️ 여행 정보</button>
+      </div>
+
+      <h2 class="trtitle" id="tripTitle">여행</h2>
+      <p class="trmeta" id="tripMeta"></p>
+
+      <div class="trviews" role="tablist" aria-label="보기 방식">
+        <button class="trview on" type="button" data-view="map" role="tab" aria-selected="true">🗺️ 지도+동선</button>
+        <button class="trview" type="button" data-view="time" role="tab" aria-selected="false">📋 타임라인</button>
+      </div>
+
+      <div class="trdays" id="tripDays" role="group" aria-label="며칠째"></div>
+
+      <div id="tripMapWrap">
+        <div class="trmapbox"><div id="tripMap"></div><div class="trmapempty" id="tripMapEmpty" hidden>이 날은 위치가 있는 장소가 없어요<br>장소를 열어 지도를 눌러 위치를 찍어 주세요</div></div>
+        <p class="trhint">번호 핀을 누르면 장소 이름이 보여요 · 지도는 두 손가락으로 확대</p>
+        <div class="trplist" id="tripMapList"></div>
+      </div>
+
+      <div class="trtimeline" id="tripTimeline" hidden></div>
+
+      <button class="trfab" id="tripAddPlace" type="button">＋ 장소 추가</button>
+    </div>
+  </section>
+
 </main>
 
 <!-- ===== 문제집 추가·수정 시트 ===== -->
@@ -265,11 +321,107 @@
 
 <input type="file" id="wbPhotoInput" accept="image/*" aria-hidden="true" tabindex="-1">
 
+<!-- ===== 여행 정보 시트 ===== -->
+<div class="trsheet" id="tripSheet" hidden>
+  <div class="trsheet-bg" data-trclose></div>
+  <form class="trsheet-card" id="tripForm" autocomplete="off">
+    <div class="trsheet-h"><b id="tripFormTitle">새 여행</b><button class="trsheet-x" type="button" data-trclose aria-label="닫기">×</button></div>
+
+    <div class="trfield">
+      <span class="trlabel">여행 이름</span>
+      <input id="tripFormTitleInput" class="trinput" type="text" maxlength="40" placeholder="예) 경주 · 포항">
+    </div>
+
+    <div class="trfield">
+      <span class="trlabel">지역·메모</span>
+      <input id="tripFormArea" class="trinput" type="text" maxlength="60" placeholder="예) 경주 · 포항 / 1박 2일">
+    </div>
+
+    <div class="trfield">
+      <span class="trlabel">시작일</span>
+      <input id="tripFormStart" class="trinput" type="date">
+    </div>
+
+    <div class="trfield">
+      <span class="trlabel">종료일</span>
+      <input id="tripFormEnd" class="trinput" type="date">
+    </div>
+
+    <div class="trfield">
+      <span class="trlabel">메모</span>
+      <textarea id="tripFormMemo" class="trinput trarea" rows="2" maxlength="200" placeholder="이번 여행에서 하고 싶은 것"></textarea>
+    </div>
+
+    <div class="trsheet-btns">
+      <button type="button" class="trdel" id="tripFormDelete" hidden>여행 지우기</button>
+      <button type="button" class="trcancel" data-trclose>닫기</button>
+      <button type="submit" class="trsavebtn">저장</button>
+    </div>
+  </form>
+</div>
+
+<!-- ===== 장소 추가·수정 시트 ===== -->
+<div class="trsheet" id="placeSheet" hidden>
+  <div class="trsheet-bg" data-plclose></div>
+  <form class="trsheet-card" id="placeForm" autocomplete="off">
+    <div class="trsheet-h"><b id="placeFormTitle">장소 추가</b><button class="trsheet-x" type="button" data-plclose aria-label="닫기">×</button></div>
+
+    <div class="trfield">
+      <span class="trlabel">며칠째</span>
+      <select id="placeDay" class="trinput"></select>
+    </div>
+
+    <div class="trfield">
+      <span class="trlabel">이름</span>
+      <input id="placeName" class="trinput" type="text" maxlength="60" placeholder="예) 보리암">
+    </div>
+
+    <div class="trfield trfield-search">
+      <span class="trlabel">지도 검색</span>
+      <div class="trsearchrow">
+        <input id="placeSearchInput" class="trinput" type="search" placeholder="🔍 장소 이름으로 찾기 (예: 남해 보리암)">
+        <button type="button" class="trsearchgo" id="placeSearchGo">찾기</button>
+      </div>
+    </div>
+
+    <div class="trresults" id="placeResults" hidden></div>
+
+    <div class="trfield">
+      <span class="trlabel">종류</span>
+      <input id="placeCat" class="trinput" type="text" maxlength="30" placeholder="예) 관광명소 · 남해">
+    </div>
+
+    <div class="trfield">
+      <span class="trlabel">시간</span>
+      <input id="placeTime" class="trinput" type="time">
+    </div>
+
+    <div class="trfield">
+      <span class="trlabel">메모</span>
+      <textarea id="placeMemo" class="trinput trarea" rows="2" maxlength="200" placeholder="예) 주차 무료 · 입장 1,000원"></textarea>
+    </div>
+
+    <div class="trpin">
+      <div class="trpin-h">🗺️ 지도를 눌러서 위치를 찍을 수 있어요</div>
+      <div class="trpinbox"><div id="pinMap"></div></div>
+      <p class="trpinnote" id="pinNote">아직 위치가 없어요</p>
+    </div>
+
+    <div class="trsheet-btns">
+      <button type="button" class="trdel" id="placeFormDelete" hidden>삭제</button>
+      <button type="button" class="trcancel" data-plclose>닫기</button>
+      <button type="submit" class="trsavebtn">저장</button>
+    </div>
+  </form>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="app.js?v=5"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="trips-seed.js?v=1"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

@@ -1,10 +1,11 @@
 /* 은혜의 하핑 비서실 — 오프라인 껍데기 캐시 */
-var CACHE = 'haping-office-v8';
+var CACHE = 'haping-office-v9';
 var SHELL = [
   './',
   'index.html',
   'styles.css',
   'app.js',
+  'trips-seed.js',
   'manifest.json',
   'office-map.jpg',
   'icon-192.png?v=cheese1',
