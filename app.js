@@ -1111,15 +1111,23 @@
   function trInjectSeed() {
     var seed = window.HAPING_TRIPS_SEED || [];
     var have = {};
-    TRIPS.forEach(function (t) { have[t.id] = true; });
+    TRIPS.forEach(function (t) { have[t.id] = t; });
     var added = 0;
     seed.forEach(function (s, i) {
-      if (have[s.id]) return;
       var t = JSON.parse(JSON.stringify(s));
       t.u = 0; t.c = 0; t.seed = true;
       t.days = t.days || [];
       t.days.forEach(function (d) { (d.items || []).forEach(function (it, j) { it.id = it.id || ('p' + (j + 1)); }); });
       trEnsureDays(t);
+      var cur = have[s.id];
+      if (cur) {
+        /* 시드 내용을 고쳐 다시 배포했을 때 — 앱에서 손대지 않은 시드 여행만 새 내용으로 바꿔요 */
+        if (!(Number(s.rev) || 0) || (Number(cur.rev) || 0) >= (Number(s.rev) || 0)) return;
+        if (Number(cur.u) > 0) return;
+        TRIPS[TRIPS.indexOf(cur)] = t;
+        added++;
+        return;
+      }
       TRIPS.push(t);
       added++;
     });
