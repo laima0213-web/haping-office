@@ -2762,6 +2762,121 @@
   krBadge();
   krNote();
 
+  /* ============================================================
+     🖥️ 인앱 앱 뷰어 — 앱을 새 창이 아닌 비서실 안에서 열고, 뒤로가기로 돌아오기
+     ============================================================ */
+  (function () {
+    var APPS = {
+      family:  { name: '윤봄패밀리의 하루', url: 'https://laima0213-web.github.io/family-dashboard/' },
+      budget:  { name: '우리집 가계부',     url: 'https://laima0213-web.github.io/my-budget/' },
+      academy: { name: '학원 스케줄',       url: 'https://laima0213-web.github.io/academy-schedule/' },
+      fridge:  { name: '은혜네 냉장고',     url: 'https://laima0213-web.github.io/my-fridge/' }
+    };
+
+    var view = $('#appView'), bodyEl = $('#avBody'), titleEl = $('#avTitle'),
+        extEl = $('#avExt'), loadEl = $('#avLoad'), backEl = $('#avBack');
+    if (!view || !bodyEl || !titleEl) return;
+
+    var OPEN = null;        /* 열린 앱 키 (없으면 null) */
+    var PUSHED = false;     /* 우리가 history 칸을 하나 밀어 넣었는지 */
+    var SCROLL = 0;         /* 돌아올 때 되돌릴 스크롤 위치 */
+    var TIMER = null;
+    var frame = null;
+
+    function makeFrame() {
+      var f = document.createElement('iframe');
+      f.id = 'avFrame';
+      f.className = 'avframe';
+      f.title = '앱 화면';
+      f.setAttribute('allow', 'autoplay; fullscreen; clipboard-write');
+      f.addEventListener('load', function () {
+        if (!OPEN) return;
+        if (TIMER) { clearTimeout(TIMER); TIMER = null; }
+        loadEl.classList.add('off');
+      });
+      return f;
+    }
+
+    function clearHash() {
+      try {
+        if (location.hash.indexOf('#app-') === 0) {
+          history.replaceState({ office: 1 }, '', location.pathname + location.search);
+        }
+      } catch (e) {}
+    }
+
+    /* 뷰어를 통째로 걷어 메모리·소리가 남지 않게 */
+    function hide() {
+      if (!OPEN) return;
+      OPEN = null;
+      if (TIMER) { clearTimeout(TIMER); TIMER = null; }
+      if (frame) {
+        var dead = frame;
+        frame = null;
+        try { dead.src = 'about:blank'; } catch (e) {}
+        if (dead.parentNode) dead.parentNode.removeChild(dead);
+      }
+      view.hidden = true;
+      document.body.classList.remove('avon');
+      loadEl.classList.remove('off');
+      window.scrollTo(0, SCROLL);
+    }
+
+    function open(key, noPush) {
+      var a = APPS[key];
+      if (!a || OPEN) return;
+      OPEN = key;
+      SCROLL = window.pageYOffset || 0;
+      titleEl.textContent = a.name;
+      extEl.href = a.url;
+      frame = makeFrame();
+      frame.src = a.url;
+      bodyEl.insertBefore(frame, loadEl);
+      view.hidden = false;
+      document.body.classList.add('avon');
+      window.scrollTo(0, 0);
+      loadEl.classList.remove('off');
+      TIMER = setTimeout(function () { loadEl.classList.add('off'); }, 9000);  /* 느릴 때도 화면은 비우기 */
+      PUSHED = false;
+      if (noPush) return;
+      try { history.pushState({ officeApp: key }, '', '#app-' + key); PUSHED = true; }
+      catch (e) { PUSHED = false; }
+    }
+
+    /* '← 비서실로' — history 칸을 되돌리며 닫기 */
+    function backToOffice() {
+      if (!OPEN) return;
+      if (!PUSHED) { hide(); clearHash(); return; }
+      PUSHED = false;
+      try { history.back(); } catch (e) {}
+      /* popstate가 오지 않는 경우의 안전판 */
+      setTimeout(function () { if (OPEN) { hide(); clearHash(); } }, 420);
+    }
+
+    window.addEventListener('popstate', function () {
+      if (!OPEN) return;
+      PUSHED = false;
+      hide();
+    });
+
+    $$('[data-app]').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.preventDefault();
+        open(b.dataset.app);
+      });
+    });
+
+    if (backEl) backEl.addEventListener('click', backToOffice);
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && OPEN) backToOffice();
+    });
+
+    /* 주소에 #app-family 처럼 남아 있으면 새로고침해도 그 앱으로 */
+    var m = /^#app-(family|budget|academy|fridge)$/.exec(location.hash || '');
+    if (m) open(m[1], true);
+  })();
+
   /* 서비스 워커 (설치형 앱) */
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

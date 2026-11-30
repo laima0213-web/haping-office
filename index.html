@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=16">
+<link rel="stylesheet" href="styles.css?v=17">
 </head>
 <body>
 
@@ -59,38 +59,38 @@
       <div class="mapwrap" id="mapWrap">
         <img class="mapimg" src="office-map.jpg" alt="하핑 비서실 6개 앱 라운지" draggable="false">
 
-        <a class="obadge b-family" href="https://laima0213-web.github.io/family-dashboard/" target="_blank" rel="noopener">윤봄패밀리 ↗</a>
-        <a class="obadge b-budget" href="https://laima0213-web.github.io/my-budget/" target="_blank" rel="noopener">우리집 가계부 ↗</a>
-        <a class="obadge b-academy" href="https://laima0213-web.github.io/academy-schedule/" target="_blank" rel="noopener">학원 스케줄 ↗</a>
+        <button class="obadge b-family" type="button" data-app="family">윤봄패밀리</button>
+        <button class="obadge b-budget" type="button" data-app="budget">우리집 가계부</button>
+        <button class="obadge b-academy" type="button" data-app="academy">학원 스케줄</button>
         <button class="obadge b-workbook" type="button" data-goto="workbook">문제집 기록장</button>
-        <a class="obadge b-fridge" href="https://laima0213-web.github.io/my-fridge/" target="_blank" rel="noopener">은혜네 냉장고 ↗</a>
+        <button class="obadge b-fridge" type="button" data-app="fridge">은혜네 냉장고</button>
         <button class="obadge b-trip" type="button" data-goto="travel">우리집 여행</button>
       </div>
-      <p class="mapnote">말풍선을 누르면 그 앱이 열려요 · 노란 병아리 문제집 · 민트 공룡 가계부</p>
+      <p class="mapnote">말풍선을 누르면 비서실 안에서 앱이 열려요 · 노란 병아리 문제집 · 민트 공룡 가계부</p>
     </div>
 
     <h2 class="sech">우리 앱 바로 가기</h2>
     <div class="applist" id="applist">
-      <a class="appcard" href="https://laima0213-web.github.io/family-dashboard/" target="_blank" rel="noopener">
+      <button class="appcard" type="button" data-app="family">
         <span class="aico i-pink">🏠</span>
         <span class="amid"><b>윤봄패밀리의 하루</b><i data-sum="family">오늘 기록은 앱에서</i></span>
-        <span class="aopen">바로 열기 ↗</span>
-      </a>
-      <a class="appcard" href="https://laima0213-web.github.io/my-budget/" target="_blank" rel="noopener">
+        <span class="aopen">바로 열기 ›</span>
+      </button>
+      <button class="appcard" type="button" data-app="budget">
         <span class="aico i-green">💰</span>
         <span class="amid"><b>우리집 가계부</b><i>암호로 열리는 부부 가계부</i></span>
-        <span class="aopen">바로 열기 ↗</span>
-      </a>
-      <a class="appcard" href="https://laima0213-web.github.io/academy-schedule/" target="_blank" rel="noopener">
+        <span class="aopen">바로 열기 ›</span>
+      </button>
+      <button class="appcard" type="button" data-app="academy">
         <span class="aico i-blue">🎒</span>
         <span class="amid"><b>학원 스케줄</b><i data-sum="academy">오늘 일정은 앱에서</i></span>
-        <span class="aopen">바로 열기 ↗</span>
-      </a>
-      <a class="appcard" href="https://laima0213-web.github.io/my-fridge/" target="_blank" rel="noopener">
+        <span class="aopen">바로 열기 ›</span>
+      </button>
+      <button class="appcard" type="button" data-app="fridge">
         <span class="aico i-lav">🧊</span>
         <span class="amid"><b>은혜네 냉장고</b><i data-sum="fridge">냉장고 속은 앱에서</i></span>
-        <span class="aopen">바로 열기 ↗</span>
-      </a>
+        <span class="aopen">바로 열기 ›</span>
+      </button>
       <button class="appcard" type="button" data-goto="workbook">
         <span class="aico i-mint">📚</span>
         <span class="amid"><b>우리집 문제집 기록장</b><i>윤·봄이 문제집 한눈에</i></span>
@@ -148,7 +148,7 @@
     <section class="card" aria-labelledby="h-budget">
       <h3 class="h3" id="h-budget">💰 이번 달 가계부</h3>
       <p class="muted">가계부는 부부 암호로 잠겨 있어서 요약 대신 바로 열어 드려요.</p>
-      <a class="openrow" href="https://laima0213-web.github.io/my-budget/" target="_blank" rel="noopener">우리집 가계부 열기 ↗</a>
+      <button class="openrow" type="button" data-app="budget">우리집 가계부 열기 ›</button>
     </section>
   </section>
 
@@ -497,6 +497,18 @@
   </div>
 </div>
 
+<!-- ===== 인앱 앱 뷰어 (새 창 대신 비서실 안에서 열기) ===== -->
+<div class="appview" id="appView" hidden>
+  <div class="avbar">
+    <button class="avback" id="avBack" type="button">← 비서실로</button>
+    <span class="avtitle" id="avTitle">앱</span>
+    <a class="avext" id="avExt" href="#" target="_blank" rel="noopener" aria-label="새 창으로 열기" title="새 창으로 열기">↗</a>
+  </div>
+  <div class="avbody" id="avBody">
+    <div class="avload" id="avLoad"><span class="avspin" aria-hidden="true"></span>앱을 여는 중…</div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -505,6 +517,6 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=2"></script>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>
