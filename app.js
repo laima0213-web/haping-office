@@ -1870,19 +1870,20 @@
   var KRSEL = null;
   var KRV = { s: 1, x: 0, y: 0 };
   var KRVB = { x: 0, y: 0, w: 1200, h: 1237 };   /* 지도 그림에 꼭 맞춘 보이는 틀 */
+  var KR_INSET = '37430';                        /* 울릉군 — 본토 지도 대신 오른쪽 위 인셋 상자에 그려요 */
+  var KR_FRAME_SKIP = { '37430': 1, '23320': 1, '36480': 1 };  /* 울릉·독도, 서해 먼 섬(백령도·흑산도)은 본토 틀에서 빼요 */
   var krSvg = null, krWrap = null, krLabs = null, krEls = {}, krBuilt = false;
   var krPointers = {}, krPinch = null, krDrag = null, krTapT = 0, krSaveT = null;
   var TR_TAB = 'trips';
 
-  /* 그림(한반도 본토·제주·울릉·독도)에 딱 맞는 틀 — 위아래·좌우 빈 여백 없이 꽉 차게 */
+  /* 그림(한반도 본토+제주)에 딱 맞는 틀 — 먼 섬·울릉도에 끌려 늘어나지 않게 꽉 차게 */
   function krTightFrame() {
-    var pad = 8, x0 = KRDATA.w, y0 = KRDATA.h, x1 = 0, y1 = 0;
+    var pad = 6, x0 = KRDATA.w, y0 = KRDATA.h, x1 = 0, y1 = 0;
     (KRDATA.regions || []).forEach(function (r) {
-      if (!r.b) return;
+      if (!r.b || KR_FRAME_SKIP[r.c]) return;
       x0 = Math.min(x0, r.b[0]); y0 = Math.min(y0, r.b[1]);
       x1 = Math.max(x1, r.b[2]); y1 = Math.max(y1, r.b[3]);
     });
-    if (KRDATA.dokdo) x1 = Math.max(x1, Math.min(KRDATA.dokdo.x, KRDATA.w - 48) + 34);
     x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
     x1 = Math.min(KRDATA.w, x1 + pad); y1 = Math.min(KRDATA.h, y1 + pad);
     if (!(x1 > x0) || !(y1 > y0)) return { x: 0, y: 0, w: KRDATA.w, h: KRDATA.h };
@@ -1904,27 +1905,51 @@
     });
     KRVB = krTightFrame();
     krSvg.setAttribute('viewBox', KRVB.x + ' ' + KRVB.y + ' ' + KRVB.w + ' ' + KRVB.h);
-    try { krSvg.style.aspectRatio = KRVB.w + ' / ' + KRVB.h; } catch (e) {}
-    KRV = { s: 1, x: KRVB.x, y: KRVB.y };
+    KRV = { s: 1, x: 0, y: 0 };              /* 그림 이동값은 viewBox 기준(0,0 = 제자리) */
     var parts = ['<g id="krWrap">', '<g class="krbase">'];
     KRREG.forEach(function (r) {
+      if (r.c === KR_INSET) return;             /* 울릉군은 오른쪽 위 인셋 상자에서 그려요 */
       parts.push('<path data-krc="' + r.c + '" d="' + r.d + '"></path>');
     });
     parts.push('</g>', '<g class="krprov">');
     (KRDATA.provinces || []).forEach(function (p) { parts.push('<path d="' + p.d + '"></path>'); });
     parts.push('</g>');
-    if (KRDATA.dokdo) {
-      var ddx = Math.min(KRDATA.dokdo.x, KRDATA.w - 48), ddy = KRDATA.dokdo.y;
-      parts.push('<g class="krdokdo"><circle cx="' + ddx + '" cy="' + ddy + '" r="4.5"></circle>' +
-        '<text x="' + (ddx + 9) + '" y="' + (ddy + 5) + '">독도</text></g>');
-    }
     parts.push('<g id="krLabs"></g>', '</g>');
     krSvg.innerHTML = parts.join('');
     krWrap = $('#krWrap');
     krLabs = $('#krLabs');
     krEls = {};
     $$('[data-krc]', krSvg).forEach(function (el) { krEls[el.getAttribute('data-krc')] = el; });
+    krBuildInset();
     krBuilt = true;
+  }
+
+  /* ---------- 울릉·독도 인셋 상자 (지도 오른쪽 위에 따로) ---------- */
+  function krBuildInset() {
+    var box = $('#krMapBox');
+    if (!box) return;
+    var old = $('#krInsetSvg');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var u = KRBY[KR_INSET];
+    if (!u || !u.d) return;
+    var W = 88, H = 76;
+    var b = u.b || [u.x - 12, u.y - 12, u.x + 12, u.y + 12];
+    var bw = Math.max(4, b[2] - b[0]), bh = Math.max(4, b[3] - b[1]);
+    var k = Math.min(33 / bw, 27 / bh);                     /* 섬 그림이 상자 안에 들어오는 크기 */
+    var cx = 27, cy = 42;
+    var tx = cx - ((b[0] + b[2]) / 2) * k, ty = cy - ((b[1] + b[3]) / 2) * k;
+    var html = '<svg id="krInsetSvg" class="krinset" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="울릉·독도">' +
+      '<text class="krincap" x="9" y="15">울릉·독도</text>' +
+      '<path data-krc="' + KR_INSET + '" vector-effect="non-scaling-stroke" ' +
+        'transform="translate(' + tx.toFixed(2) + ',' + ty.toFixed(2) + ') scale(' + k.toFixed(3) + ')" ' +
+        'd="' + u.d + '"></path>' +
+      '<g class="krdokdo"><circle cx="64" cy="32" r="1.8"></circle><text x="64" y="47">독도</text></g>' +
+      '<g id="krInsLab"></g>' +
+      '</svg>';
+    box.insertAdjacentHTML('beforeend', html);
+    var el = $('#krInsetSvg');
+    if (el) el.addEventListener('click', function () { krOpenSheet(KR_INSET); });
+    krEls[KR_INSET] = $('#krInsetSvg [data-krc]') || null;
   }
   function krRender() {
     if (!krSvg) krSvg = $('#krMap');
@@ -1946,9 +1971,10 @@
       var col = (st && !st.del && st.col && KR_CMAP[st.col]) ? KR_CMAP[st.col] : null;
       var el = krEls[code];
       if (!el) return;
+      var ins = (code === KR_INSET);            /* 인셋은 좁아서 테두리를 조금 진하게 */
       el.setAttribute('fill', col ? col.v : '#F8F4EB');
-      el.setAttribute('stroke', col ? '#FFFDF9' : '#E5DBCB');
-      el.setAttribute('stroke-width', col ? '1.3' : '1');
+      el.setAttribute('stroke', col ? '#FFFDF9' : (ins ? '#D6C9B6' : '#E5DBCB'));
+      el.setAttribute('stroke-width', col ? '1.3' : (ins ? '1.2' : '1'));
     });
     krRenderLabels();
     krBadge();
@@ -1957,38 +1983,61 @@
     if (!krLabs) return;
     var html = '';
     KRREG.forEach(function (r) {
+      if (r.c === KR_INSET) return;             /* 울릉군 이름은 인셋 안에 따로 써요 */
       var st = KR[r.c];
       if (!st || st.del || !st.col) return;
       html += '<g class="krlab" data-lab="' + r.c + '"><text text-anchor="middle" dy="11">' + esc(r.n) + '</text></g>';
     });
     krLabs.innerHTML = html;
+    var il = $('#krInsLab');
+    if (il) {
+      var ist = KR[KR_INSET];
+      il.innerHTML = (ist && !ist.del && ist.col)
+        ? '<text x="27" y="70" text-anchor="middle">울릉군</text>' : '';
+    }
     krPlaceLabels();
   }
   function krPlaceLabels() {
     if (!krLabs) return;
     var labs = $$('.krlab', krLabs);
     var s = KRV.s || 1;
-    labs.forEach(function (g) {
-      var r = KRBY[g.getAttribute('data-lab')];
-      if (r) g.setAttribute('transform', 'translate(' + r.x + ',' + r.y + ') scale(' + (1 / s) + ')');
-    });
     var ppu = krPxPerUnit();
     if (!ppu) return;
+    /* 지도 그림이 칸 안에서 가운데 놓이므로 좌우·위아래 빈칸(레터박스)만큼 더해요 */
+    var rect = krSvg.getBoundingClientRect();
+    var lbx = (rect.width - KRVB.w * ppu) / 2, lby = (rect.height - KRVB.h * ppu) / 2;
+    var ins = krInsetBox();
     var taken = [];
     labs.forEach(function (g) {
       var r = KRBY[g.getAttribute('data-lab')];
       if (!r) return;
-      var sx = (KRV.x - KRVB.x + r.x * s) * ppu, sy = (KRV.y - KRVB.y + r.y * s) * ppu;
+      var sx = lbx + (KRV.x - KRVB.x + r.x * s) * ppu, sy = lby + (KRV.y - KRVB.y + r.y * s) * ppu;
       var w = String(g.textContent || '').length * 9.8 + 5, h = 14;
-      var bx = sx - w / 2, by = sy - h / 2;
-      var hit = false;
+      var dx = 0;
+      if (ins) {
+        var ox = sx - w / 2, oy = sy - h / 2;
+        if (!(ox + w < ins.x || ins.x + ins.w < ox || oy + h < ins.y || ins.y + ins.h < oy)) {
+          dx = (ins.x - 8) - (ox + w);          /* 울릉·독도 인셋 상자를 피해 왼쪽으로 비켜요 */
+          if (sx + dx < w / 2) dx = 0;
+        }
+      }
+      var bx = sx + dx - w / 2, by = sy - h / 2, hit = false;
       for (var i = 0; i < taken.length; i++) {
         var o = taken[i];
         if (!(bx + w < o.x || o.x + o.w < bx || by + h < o.y || o.y + o.h < by)) { hit = true; break; }
       }
+      g.setAttribute('transform', 'translate(' + (r.x + dx / (s * ppu)) + ',' + r.y + ') scale(' + (1 / s) + ')');
       g.style.display = hit ? 'none' : '';
       if (!hit) taken.push({ x: bx, y: by, w: w, h: h });
     });
+  }
+  /* 울릉·독도 인셋 상자의 자리 (지도 칸 기준 px) */
+  function krInsetBox() {
+    var el = $('#krInsetSvg');
+    if (!el || !krSvg) return null;
+    var a = el.getBoundingClientRect(), b = krSvg.getBoundingClientRect();
+    if (!a.width || !b.width) return null;
+    return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height };
   }
   function krBadge() {
     var el = $('#krBadge');
@@ -1999,7 +2048,7 @@
   function krNote() {
     var el = $('#krNote');
     if (!el) return;
-    el.textContent = (signedIn && db) ? '가족 앱과 함께 저장돼요' : '이 폰에 저장돼요 · 가족 앱 연결하면 함께 저장';
+    el.textContent = (signedIn && db) ? ' · 가족 앱과 함께 저장' : ' · 이 폰에 저장';
   }
 
   /* ---------- 줌·이동 ---------- */
@@ -2028,8 +2077,9 @@
     var W = KRVB.w, H = KRVB.h, OX = KRVB.x, OY = KRVB.y;
     s = Math.min(9, Math.max(1, s));
     KRV.s = s;
-    KRV.x = Math.min(OX, Math.max(OX + W - W * s, x));
-    KRV.y = Math.min(OY, Math.max(OY + H - H * s, y));
+    /* s=1이면 이동 없음(0) · 확대하면 viewBox 기준으로 밖을 보지 않게 */
+    KRV.x = Math.min(OX * (1 - s), Math.max((OX + W) * (1 - s), x));
+    KRV.y = Math.min(OY * (1 - s), Math.max((OY + H) * (1 - s), y));
     krApply();
   }
   function krZoomBy(f, vx, vy) {
@@ -2214,7 +2264,7 @@
   }
   function krHighlight(code) {
     if (!krSvg) return;
-    $$('[data-krc]', krSvg).forEach(function (el) {
+    $$('[data-krc]').forEach(function (el) {
       el.classList.toggle('krselsel', !!code && el.getAttribute('data-krc') === code);
     });
   }
@@ -2298,9 +2348,14 @@
     if (!r || !KRDATA) return;
     var b = r.b || [r.x - 20, r.y - 20, r.x + 20, r.y + 20];
     var bw = Math.max(8, b[2] - b[0]), bh = Math.max(8, b[3] - b[1]);
-    var s = Math.min(8, Math.max(2.2, Math.min(KRVB.w * 0.6 / bw, KRVB.h * 0.34 / bh)));
     var cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
-    krSetView(s, KRVB.x + KRVB.w / 2 - cx * s, KRVB.y + KRVB.h * 0.22 - cy * s);
+    var inside = cx >= KRVB.x && cx <= KRVB.x + KRVB.w && cy >= KRVB.y && cy <= KRVB.y + KRVB.h;
+    if (code === KR_INSET || !inside) {
+      krSetView(1, 0, 0);                       /* 인셋·지도 밖 먼 섬은 전체 보기에서 이름만 */
+    } else {
+      var s = Math.min(8, Math.max(2.2, Math.min(KRVB.w * 0.6 / bw, KRVB.h * 0.34 / bh)));
+      krSetView(s, KRVB.x + KRVB.w / 2 - cx * s, KRVB.y + KRVB.h * 0.22 - cy * s);
+    }
     var sug = $('#krSug');
     if (sug) sug.hidden = true;
     var q = $('#krSearch');
