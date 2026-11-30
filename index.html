@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=10">
+<link rel="stylesheet" href="styles.css?v=16">
 </head>
 <body>
 
@@ -52,8 +52,12 @@
   <!-- ================= 📍 오피스 맵 ================= -->
   <section class="pane on" id="pane-map" role="tabpanel">
     <div class="mapcard">
+      <div class="maptop">
+        <span class="maplabel">🌿 우리집 라운지</span>
+        <button class="motionbtn on" id="mapMotion" type="button" aria-pressed="true">✨ 움직임 <b>ON</b></button>
+      </div>
       <div class="mapwrap" id="mapWrap">
-        <img class="mapimg" src="office-map.jpg" alt="하핑 비서실 6개 방 오피스" draggable="false">
+        <img class="mapimg" src="office-map.jpg" alt="하핑 비서실 6개 앱 라운지" draggable="false">
 
         <a class="obadge b-family" href="https://laima0213-web.github.io/family-dashboard/" target="_blank" rel="noopener">윤봄패밀리 ↗</a>
         <a class="obadge b-budget" href="https://laima0213-web.github.io/my-budget/" target="_blank" rel="noopener">우리집 가계부 ↗</a>
@@ -62,7 +66,7 @@
         <a class="obadge b-fridge" href="https://laima0213-web.github.io/my-fridge/" target="_blank" rel="noopener">은혜네 냉장고 ↗</a>
         <button class="obadge b-trip" type="button" data-goto="travel">우리집 여행</button>
       </div>
-      <p class="mapnote">말풍선을 누르면 그 앱이 열려요 · 민트 고양이 문제집 · 판다 우리집 여행</p>
+      <p class="mapnote">말풍선을 누르면 그 앱이 열려요 · 노란 병아리 문제집 · 민트 공룡 가계부</p>
     </div>
 
     <h2 class="sech">우리 앱 바로 가기</h2>
@@ -501,6 +505,6 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=2"></script>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

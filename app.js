@@ -48,6 +48,28 @@
   $('#todayLine').textContent = (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' +
     WD[now.getDay()] + '요일 · 하핑이가 챙길게요';
 
+  /* 1-b. 오피스 맵 말풍선 움직임 ON/OFF (이 폰에 기억) */
+  (function () {
+    var MOTION_LS = 'haping_office_motion_v1';
+    var wrap = $('#mapWrap'), btn = $('#mapMotion');
+    if (!wrap || !btn) return;
+    var on = true;
+    try { on = localStorage.getItem(MOTION_LS) !== 'off'; } catch (e) {}
+    function paint() {
+      wrap.classList.toggle('nomotion', !on);
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var lab = btn.querySelector('b');
+      if (lab) lab.textContent = on ? 'ON' : 'OFF';
+    }
+    paint();
+    btn.addEventListener('click', function () {
+      on = !on;
+      paint();
+      try { localStorage.setItem(MOTION_LS, on ? 'on' : 'off'); } catch (e) {}
+    });
+  })();
+
   /* ============================================================
      2. 가족 앱 연결 (읽기 전용)
      ============================================================ */
