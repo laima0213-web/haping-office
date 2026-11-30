@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 
@@ -194,6 +194,37 @@
 
   <!-- ================= ✈️ 우리집 여행 ================= -->
   <section class="pane tr" id="pane-travel" role="tabpanel">
+
+    <!-- 내 여행 ↔ 국내 색칠지도 전환 -->
+    <div class="trswitch" id="trSwitch" role="tablist" aria-label="우리집 여행 보기">
+      <button class="trsw on" type="button" data-trv="trips" role="tab" aria-selected="true">📋 내 여행</button>
+      <button class="trsw" type="button" data-trv="map" role="tab" aria-selected="false">🗺️ 국내 색칠지도</button>
+    </div>
+
+    <!-- 🗺️ 국내 색칠지도 -->
+    <div id="krView" hidden>
+      <div class="krhead">
+        <h2 class="trtitle">🗺️ 국내 색칠지도</h2>
+        <span class="krbadge" id="krBadge">🎨 다녀온 곳 0 / 0</span>
+      </div>
+
+      <div class="krsearchrow">
+        <input class="krsearch" id="krSearch" type="search" placeholder="🔍 지역 이름으로 찾기 (예: 경주)" aria-label="지역 이름 검색" autocomplete="off">
+      </div>
+      <div class="krsug" id="krSug" hidden></div>
+
+      <div class="krmapbox" id="krMapBox">
+        <svg id="krMap" role="img" aria-label="대한민국 시·군·구 색칠지도" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="krzoom">
+          <button type="button" data-krzoom="in" aria-label="확대">＋</button>
+          <button type="button" data-krzoom="out" aria-label="축소">－</button>
+          <button type="button" data-krzoom="all" aria-label="전체 보기">전체</button>
+        </div>
+      </div>
+
+      <p class="krhint">한 손가락으로 옮기고 · 두 손가락으로 확대 · 지역을 누르면 색칠할 수 있어요</p>
+      <p class="krnote" id="krNote">이 폰에 저장돼요</p>
+    </div>
 
     <!-- 목록 -->
     <div id="tripListView">
@@ -415,6 +446,26 @@
   </form>
 </div>
 
+<!-- ===== 🗺️ 색칠지도 지역 카드 ===== -->
+<div class="trsheet krsheet" id="krSheet" hidden>
+  <div class="trsheet-bg" data-krclose></div>
+  <div class="trsheet-card">
+    <div class="trsheet-h"><b id="krSheetTitle">지역</b><button class="trsheet-x" type="button" data-krclose aria-label="닫기">×</button></div>
+    <p class="krsub" id="krSheetSub">파스텔 색을 골라 다녀온 곳을 칠해 보세요</p>
+
+    <div class="krcolors" id="krColors" role="group" aria-label="파스텔 색 고르기"></div>
+    <button class="krerase" id="krErase" type="button">색칠 지우기</button>
+
+    <label class="krlabel" for="krMemo">다녀온 곳 메모</label>
+    <textarea class="krmemo" id="krMemo" rows="2" maxlength="300" placeholder="어디 갔는지 자유롭게 적어 두세요 (여러 줄도 좋아요)"></textarea>
+
+    <div class="trsheet-btns">
+      <button type="button" class="trcancel" data-krclose>닫기</button>
+      <button type="button" class="trsavebtn" id="krSave">저장</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -422,6 +473,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="trips-seed.js?v=1"></script>
-<script src="app.js?v=6"></script>
+<script src="kr-map-data.js?v=1"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

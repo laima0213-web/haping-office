@@ -114,6 +114,7 @@
       loadMemosRemote(false);
       wbRemoteLoad();
       trRemoteLoad();
+      krRemoteLoad();
     }).catch(function () {
       setConn('err', '가족 앱 기록을 읽지 못했어요 · 잠시 뒤 다시');
       renderUnconnected();
@@ -1229,8 +1230,10 @@
       }).join('');
     }
     var boxMap = $('#tripListView');
-    if (boxMap) boxMap.hidden = false;
+    if (boxMap) boxMap.hidden = (TR_TAB === 'map');
     $('#tripDetailView').hidden = true;
+    var sw = $('#trSwitch');
+    if (sw) sw.hidden = (TR_TAB === 'map');
     trNote();
   }
 
@@ -1238,6 +1241,16 @@
   function trOpenTrip(id, keepScroll) {
     var t = trFind(id);
     if (!t) return;
+    TR_TAB = 'trips';
+    $$('#trSwitch .trsw').forEach(function (b) {
+      var on = b.getAttribute('data-trv') === 'trips';
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    var kv = $('#krView');
+    if (kv) kv.hidden = true;
+    var sw = $('#trSwitch');
+    if (sw) sw.hidden = true;
     TRV.id = id;
     if (!keepScroll) TRV.day = 0;
     $('#tripListView').hidden = true;
@@ -1806,7 +1819,570 @@
     });
   }
 
+  /* ============================================================
+     10. 🗺️ 국내 색칠지도 (Firebase 잎 경로 office_kr_map 전용)
+     ============================================================ */
+  var KR_PATH = ROOT + '/office_kr_map';
+  var KR_LS = 'haping_office_krmap_v1';
+  var KR_SEED_FLAG = 'haping_office_krmap_seeded_v1';
+  var KR_COLORS = [
+    { k: 'coral', n: '코랄핑크', v: '#F6A8B4' },
+    { k: 'mint', n: '민트', v: '#A8DCC6' },
+    { k: 'butter', n: '버터옐로우', v: '#F8E3A3' },
+    { k: 'lav', n: '라벤더', v: '#CFBDEA' },
+    { k: 'sky', n: '스카이블루', v: '#AFD3EF' },
+    { k: 'peach', n: '피치', v: '#FAC9A6' }
+  ];
+  var KR_CMAP = {};
+  KR_COLORS.forEach(function (c) { KR_CMAP[c.k] = c; });
+
+  /* 23개 여행 속 국내 지역 — 처음 한 번만 미리 색칠해 둬요 (지역 코드는 이름으로 찾아요) */
+  var KR_SEED = [
+    { p: '서울특별시', n: '종로구', col: 'coral', m: '광화문·북촌 산책 · 2026.10' },
+    { p: '서울특별시', n: '중구', col: 'peach', m: '덕수궁·명동 나들이 · 2026.10' },
+    { p: '서울특별시', n: '용산구', col: 'sky', m: '국립중앙박물관 · 용산 · 2026.10' },
+    { p: '경기도', n: '용인시', col: 'butter', m: '에버랜드 · 2026.10' },
+    { p: '경상북도', n: '경주시', col: 'lav', m: '숭문대·교촌마을·양동마을 · 2026.11' },
+    { p: '경상북도', n: '포항시', col: 'mint', m: '푸른고래 카라반 1박 · 2026.11' },
+    { p: '경상남도', n: '남해군', col: 'coral', m: '둔촌 갯벌체험·보리암·독일마을 · 2026.06' },
+    { p: '경상남도', n: '하동군', col: 'mint', m: '스타웨이 하동 · 장수누리파크 · 2025.11' },
+    { p: '충청북도', n: '단양군', col: 'sky', m: '단양 가족여행 · 2025.10' },
+    { p: '강원도', n: '영월군', col: 'butter', m: '영월·양양·평창 여행 · 2026.07' },
+    { p: '강원도', n: '평창군', col: 'lav', m: '영월·양양·평창 여행 · 2026.07' },
+    { p: '강원도', n: '양양군', col: 'peach', m: '영월·양양·평창 여행 · 2026.07' },
+    { p: '강원도', n: '강릉시', col: 'mint', m: '2026.01 · 2024.10 · 2024.02 강릉' },
+    { p: '강원도', n: '속초시', col: 'coral', m: '2026.01 · 2024.10 · 2024.02 속초' },
+    { p: '강원도', n: '동해시', col: 'sky', m: '동해·강릉·속초·삼척 · 2025.03' },
+    { p: '강원도', n: '정선군', col: 'butter', m: '정선·삼척 · 2023.09' },
+    { p: '강원도', n: '삼척시', col: 'lav', m: '2023.09 정선·삼척 · 2025.03' },
+    { p: '전라북도', n: '전주시', col: 'peach', m: '전주 한옥마을 · 2023.08' },
+    { p: '전라남도', n: '목포시', col: 'mint', m: '목포 여행 · 2024.03' },
+    { p: '제주특별자치도', n: '제주시', col: 'sky', m: '제주 여행 · 2023.11' },
+    { p: '제주특별자치도', n: '서귀포시', col: 'coral', m: '제주 여행 · 2022.10' },
+    { p: '경상남도', n: '양산시', col: 'butter', m: '우리집 · 양산 동면' }
+  ];
+
+  var KRDATA = window.HAPING_KR_MAP || null;
+  var KRREG = [];              /* 큰 지역부터 그린 순서 */
+  var KRBY = {};               /* 코드 → 지역 */
+  var KRBYPN = {};             /* '시도|이름' → 지역 */
+  var KR = {};                 /* 코드 → {col, m, u, del} */
+  var KRSEL = null;
+  var KRV = { s: 1, x: 0, y: 0 };
+  var krSvg = null, krWrap = null, krLabs = null, krEls = {}, krBuilt = false;
+  var krPointers = {}, krPinch = null, krDrag = null, krTapT = 0, krSaveT = null;
+  var TR_TAB = 'trips';
+
+  /* ---------- 그리기 ---------- */
+  function krBuild() {
+    krSvg = $('#krMap');
+    if (!krSvg || !KRDATA) return;
+    KRREG = (KRDATA.regions || []).slice().sort(function (a, b) {
+      var aa = (a.b[2] - a.b[0]) * (a.b[3] - a.b[1]);
+      var bb = (b.b[2] - b.b[0]) * (b.b[3] - b.b[1]);
+      return bb - aa;
+    });
+    KRREG.forEach(function (r) {
+      KRBY[r.c] = r;
+      KRBYPN[r.p + '|' + r.n] = r;
+    });
+    krSvg.setAttribute('viewBox', '0 0 ' + KRDATA.w + ' ' + KRDATA.h);
+    try { krSvg.style.aspectRatio = KRDATA.w + ' / ' + KRDATA.h; } catch (e) {}
+    var parts = ['<g id="krWrap">', '<g class="krbase">'];
+    KRREG.forEach(function (r) {
+      parts.push('<path data-krc="' + r.c + '" d="' + r.d + '"></path>');
+    });
+    parts.push('</g>', '<g class="krprov">');
+    (KRDATA.provinces || []).forEach(function (p) { parts.push('<path d="' + p.d + '"></path>'); });
+    parts.push('</g>');
+    if (KRDATA.dokdo) {
+      var ddx = Math.min(KRDATA.dokdo.x, KRDATA.w - 48), ddy = KRDATA.dokdo.y;
+      parts.push('<g class="krdokdo"><circle cx="' + ddx + '" cy="' + ddy + '" r="4.5"></circle>' +
+        '<text x="' + (ddx + 9) + '" y="' + (ddy + 5) + '">독도</text></g>');
+    }
+    parts.push('<g id="krLabs"></g>', '</g>');
+    krSvg.innerHTML = parts.join('');
+    krWrap = $('#krWrap');
+    krLabs = $('#krLabs');
+    krEls = {};
+    $$('[data-krc]', krSvg).forEach(function (el) { krEls[el.getAttribute('data-krc')] = el; });
+    krBuilt = true;
+  }
+  function krRender() {
+    if (!krSvg) krSvg = $('#krMap');
+    if (!krSvg) return;
+    if (!KRDATA) {
+      krSvg.innerHTML = '';
+      var n = $('#krNote');
+      if (n) n.textContent = '색칠지도 데이터를 불러오지 못했어요 · 인터넷 연결 후 다시 열어 주세요';
+      return;
+    }
+    if (!krBuilt) krBuild();
+    krRenderFills();
+    krApply();
+    krNote();
+  }
+  function krRenderFills() {
+    Object.keys(krEls).forEach(function (code) {
+      var st = KR[code];
+      var col = (st && !st.del && st.col && KR_CMAP[st.col]) ? KR_CMAP[st.col] : null;
+      var el = krEls[code];
+      if (!el) return;
+      el.setAttribute('fill', col ? col.v : '#F8F4EB');
+      el.setAttribute('stroke', col ? '#FFFDF9' : '#E5DBCB');
+      el.setAttribute('stroke-width', col ? '1.3' : '1');
+    });
+    krRenderLabels();
+    krBadge();
+  }
+  function krRenderLabels() {
+    if (!krLabs) return;
+    var html = '';
+    KRREG.forEach(function (r) {
+      var st = KR[r.c];
+      if (!st || st.del || !st.col) return;
+      html += '<g class="krlab" data-lab="' + r.c + '"><text text-anchor="middle" dy="11">' + esc(r.n) + '</text></g>';
+    });
+    krLabs.innerHTML = html;
+    krPlaceLabels();
+  }
+  function krPlaceLabels() {
+    if (!krLabs) return;
+    var labs = $$('.krlab', krLabs);
+    var s = KRV.s || 1;
+    labs.forEach(function (g) {
+      var r = KRBY[g.getAttribute('data-lab')];
+      if (r) g.setAttribute('transform', 'translate(' + r.x + ',' + r.y + ') scale(' + (1 / s) + ')');
+    });
+    var ppu = krPxPerUnit();
+    if (!ppu) return;
+    var taken = [];
+    labs.forEach(function (g) {
+      var r = KRBY[g.getAttribute('data-lab')];
+      if (!r) return;
+      var sx = (KRV.x + r.x * s) * ppu, sy = (KRV.y + r.y * s) * ppu;
+      var w = String(g.textContent || '').length * 9.8 + 5, h = 14;
+      var bx = sx - w / 2, by = sy - h / 2;
+      var hit = false;
+      for (var i = 0; i < taken.length; i++) {
+        var o = taken[i];
+        if (!(bx + w < o.x || o.x + o.w < bx || by + h < o.y || o.y + o.h < by)) { hit = true; break; }
+      }
+      g.style.display = hit ? 'none' : '';
+      if (!hit) taken.push({ x: bx, y: by, w: w, h: h });
+    });
+  }
+  function krBadge() {
+    var el = $('#krBadge');
+    if (!el) return;
+    var n = Object.keys(KR).filter(function (c) { return KR[c] && !KR[c].del && KR[c].col; }).length;
+    el.textContent = '🎨 다녀온 곳 ' + n + ' / ' + KRREG.length;
+  }
+  function krNote() {
+    var el = $('#krNote');
+    if (!el) return;
+    el.textContent = (signedIn && db) ? '가족 앱과 함께 저장돼요' : '이 폰에 저장돼요 · 가족 앱 연결하면 함께 저장';
+  }
+
+  /* ---------- 줌·이동 ---------- */
+  function krPxPerUnit() {
+    if (!krSvg || !KRDATA) return 0.3;
+    var rect = krSvg.getBoundingClientRect();
+    if (!rect.width) return 0.3;
+    return Math.min(rect.width / KRDATA.w, rect.height / KRDATA.h);
+  }
+  function krToView(cx, cy) {
+    if (!krSvg) return { x: 0, y: 0 };
+    var m = krSvg.getScreenCTM();
+    if (!m) return { x: 0, y: 0 };
+    var p = krSvg.createSVGPoint();
+    p.x = cx; p.y = cy;
+    var v = p.matrixTransform(m.inverse());
+    return { x: v.x, y: v.y };
+  }
+  function krApply() {
+    if (!krWrap) return;
+    krWrap.setAttribute('transform', 'translate(' + KRV.x + ',' + KRV.y + ') scale(' + KRV.s + ')');
+    krPlaceLabels();
+  }
+  function krSetView(s, x, y) {
+    if (!KRDATA) return;
+    var W = KRDATA.w, H = KRDATA.h;
+    s = Math.min(9, Math.max(1, s));
+    KRV.s = s;
+    KRV.x = Math.min(0, Math.max(W - W * s, x));
+    KRV.y = Math.min(0, Math.max(H - H * s, y));
+    krApply();
+  }
+  function krZoomBy(f, vx, vy) {
+    if (!KRDATA) return;
+    var ax = (vx == null) ? KRDATA.w / 2 : vx;
+    var ay = (vy == null) ? KRDATA.h / 2 : vy;
+    var s = Math.min(9, Math.max(1, KRV.s * f));
+    var k = s / KRV.s;
+    krSetView(s, ax - (ax - KRV.x) * k, ay - (ay - KRV.y) * k);
+  }
+
+  /* ---------- 손가락 ---------- */
+  function krDown(e) {
+    if (!krSvg) return;
+    try { krSvg.setPointerCapture(e.pointerId); } catch (err) {}
+    var v = krToView(e.clientX, e.clientY);
+    krPointers[e.pointerId] = v;
+    if (Object.keys(krPointers).length === 1) {
+      krDrag = { x: v.x, y: v.y, vx: KRV.x, vy: KRV.y, moved: 0 };
+      krTapT = Date.now();
+      krPinch = null;
+    } else {
+      if (krDrag) krDrag.moved = 99;
+      krPinchStart();
+    }
+  }
+  function krPinchStart() {
+    var ids = Object.keys(krPointers);
+    if (ids.length < 2) { krPinch = null; return; }
+    var a = krPointers[ids[0]], b = krPointers[ids[1]];
+    var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    krPinch = {
+      s0: KRV.s,
+      d0: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+      wx: (mx - KRV.x) / KRV.s,
+      wy: (my - KRV.y) / KRV.s
+    };
+  }
+  function krMove(e) {
+    if (!krPointers[e.pointerId]) return;
+    var v = krToView(e.clientX, e.clientY);
+    krPointers[e.pointerId] = v;
+    var ids = Object.keys(krPointers);
+    if (ids.length >= 2 && krPinch) {
+      var a = krPointers[ids[0]], b = krPointers[ids[1]];
+      var d = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+      var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      var s = Math.min(9, Math.max(1, krPinch.s0 * (d / krPinch.d0)));
+      krSetView(s, mx - krPinch.wx * s, my - krPinch.wy * s);
+      return;
+    }
+    if (krDrag) {
+      var dx = v.x - krDrag.x, dy = v.y - krDrag.y;
+      krDrag.moved = Math.max(krDrag.moved, Math.hypot(dx, dy) * krPxPerUnit());
+      krSetView(KRV.s, krDrag.vx + dx, krDrag.vy + dy);
+    }
+  }
+  function krUp(e) {
+    if (!krPointers[e.pointerId]) return;
+    var left = Object.keys(krPointers).length - 1;
+    var tap = (left === 0 && krDrag && krDrag.moved < 4 && (Date.now() - krTapT) < 800);
+    delete krPointers[e.pointerId];
+    if (Object.keys(krPointers).length < 2) krPinch = null;
+    if (Object.keys(krPointers).length === 0) {
+      krDrag = null;
+      if (tap) krTap(e.clientX, e.clientY);
+    }
+  }
+  function krTap(cx, cy) {
+    var el = document.elementFromPoint(cx, cy);
+    var p = (el && el.closest) ? el.closest('[data-krc]') : null;
+    if (p) { krOpenSheet(p.getAttribute('data-krc')); return; }
+    var v = krToView(cx, cy);
+    var bd = 22 / (krPxPerUnit() || 0.3);
+    var best = null;
+    KRREG.forEach(function (r) {
+      var d = Math.hypot(r.x - v.x, r.y - v.y);
+      if (d < bd) { bd = d; best = r.c; }
+    });
+    if (best) krOpenSheet(best);
+  }
+
+  /* ---------- 저장 ---------- */
+  function krLoadLocal() {
+    try {
+      var p = JSON.parse(localStorage.getItem(KR_LS) || '{}');
+      if (p && typeof p === 'object' && !Array.isArray(p)) KR = p;
+    } catch (e) { KR = {}; }
+    krInjectSeed();
+  }
+  function krInjectSeed() {
+    var added = 0;
+    KR_SEED.forEach(function (s) {
+      var r = KRBYPN[s.p + '|' + s.n];
+      if (!r) return;
+      if (KR[r.c]) return;
+      KR[r.c] = { col: s.col, m: s.m || '', u: 0 };
+      added++;
+    });
+    if (added) krSaveLocal();
+  }
+  function krSaveLocal() {
+    try { localStorage.setItem(KR_LS, JSON.stringify(KR)); } catch (e) {}
+  }
+  function krPush(code, rec) {
+    if (!signedIn || !db) { krNote(); return; }
+    db.ref(KR_PATH + '/' + code).set(rec).catch(function () {
+      toast('가족 앱에 올리지 못했어요 · 이 폰에 저장했어요');
+      krNote();
+    });
+  }
+  function krMergeRemote(obj) {
+    Object.keys(obj || {}).forEach(function (code) {
+      var r = obj[code];
+      if (!r || typeof r !== 'object' || !KRBY[code]) return;
+      var cur = KR[code];
+      if (cur && (Number(cur.u) || 0) > (Number(r.u) || 0)) return;
+      KR[code] = {
+        col: (typeof r.col === 'string' && KR_CMAP[r.col]) ? r.col : null,
+        m: (typeof r.m === 'string') ? r.m : '',
+        u: Number(r.u) || 0,
+        del: !!r.del
+      };
+    });
+  }
+  function krRemoteLoad() {
+    if (!signedIn || !db) { krNote(); return; }
+    db.ref(KR_PATH).once('value').then(function (snap) {
+      var v = snap.val();
+      krMergeRemote(v);
+      krSaveLocal();
+      krRenderFills();
+      krNote();
+      krSeedPushOnce(v);
+    }).catch(function () { krNote(); });
+  }
+  function krSeedPushOnce(remote) {
+    if (!signedIn || !db) return;
+    if (localStorage.getItem(KR_SEED_FLAG) === '1') return;
+    var rv = remote || {};
+    var todo = Object.keys(KR).filter(function (c) { return !rv[c] && KR[c] && !KR[c].del; });
+    if (!todo.length) { try { localStorage.setItem(KR_SEED_FLAG, '1'); } catch (e) {} return; }
+    var left = todo.length;
+    todo.forEach(function (c) {
+      db.ref(KR_PATH + '/' + c).set(KR[c]).catch(function () {}).then(function () {
+        if (--left === 0) { try { localStorage.setItem(KR_SEED_FLAG, '1'); } catch (e) {} }
+      });
+    });
+  }
+
+  /* ---------- 지역 카드 ---------- */
+  function krOpenSheet(code) {
+    var r = KRBY[code];
+    if (!r) return;
+    KRSEL = code;
+    var st = KR[code] || {};
+    $('#krSheetTitle').textContent = r.p + ' ' + r.n;
+    $('#krSheetSub').textContent = krSubText(st);
+    $('#krMemo').value = st.m || '';
+    var sb = $('#krSave');
+    if (sb) sb.textContent = '저장';
+    krSyncSheet();
+    krHighlight(code);
+    $('#krSheet').hidden = false;
+  }
+  function krSubText(st) {
+    if (st && !st.del && st.col) return '파스텔로 칠한 곳이에요 · 색도 메모도 바꿀 수 있어요';
+    if (st && st.m) return '메모만 남긴 곳이에요 · 색을 골라 칠해 보세요';
+    return '파스텔 색을 골라 다녀온 곳을 칠해 보세요';
+  }
+  function krCloseSheet() {
+    var s = $('#krSheet');
+    if (s) s.hidden = true;
+    KRSEL = null;
+    krHighlight(null);
+  }
+  function krSyncSheet() {
+    var st = KR[KRSEL] || {};
+    $$('#krColors .krcol').forEach(function (b) {
+      b.classList.toggle('on', !st.del && b.getAttribute('data-col') === st.col);
+    });
+  }
+  function krHighlight(code) {
+    if (!krSvg) return;
+    $$('[data-krc]', krSvg).forEach(function (el) {
+      el.classList.toggle('krselsel', !!code && el.getAttribute('data-krc') === code);
+    });
+  }
+  function krSetColor(key) {
+    if (!KRSEL) return;
+    var rec = { col: key, m: String(($('#krMemo') || {}).value || '').trim(), u: Date.now() };
+    KR[KRSEL] = rec;
+    krSaveLocal();
+    krPush(KRSEL, rec);
+    krRenderFills();
+    krSyncSheet();
+    $('#krSheetSub').textContent = krSubText(KR[KRSEL]);
+    toast((KR_CMAP[key] ? KR_CMAP[key].n : '파스텔') + '으로 칠했어요 🎨');
+  }
+  function krEraseColor() {
+    if (!KRSEL) return;
+    var memo = String(($('#krMemo') || {}).value || '').trim();
+    var rec = { col: null, m: memo, u: Date.now() };
+    if (!memo) rec.del = true;
+    KR[KRSEL] = rec;
+    krSaveLocal();
+    krPush(KRSEL, rec);
+    krRenderFills();
+    krSyncSheet();
+    $('#krSheetSub').textContent = krSubText(KR[KRSEL]);
+    toast(memo ? '색은 지우고 메모는 남겼어요' : '색칠을 지웠어요');
+  }
+  function krSaveMemo() {
+    if (!KRSEL) return;
+    var memo = String(($('#krMemo') || {}).value || '').trim();
+    var cur = KR[KRSEL] || {};
+    var col = (!cur.del && cur.col) ? cur.col : null;
+    if (!memo && !col) {
+      krEraseColor();
+      return;
+    }
+    var rec = { col: col, m: memo, u: Date.now() };
+    KR[KRSEL] = rec;
+    krSaveLocal();
+    krPush(KRSEL, rec);
+    krRenderFills();
+    krSyncSheet();
+    $('#krSheetSub').textContent = krSubText(KR[KRSEL]);
+    var btn = $('#krSave');
+    if (btn) {
+      btn.textContent = '저장했어요 ✓';
+      clearTimeout(krSaveT);
+      krSaveT = setTimeout(function () { btn.textContent = '저장'; }, 1300);
+    }
+    toast('메모를 저장했어요 🤍');
+  }
+
+  /* ---------- 검색 ---------- */
+  function krSuggest(q) {
+    var box = $('#krSug');
+    if (!box) return;
+    var t = String(q || '').trim().toLowerCase();
+    if (!t) { box.hidden = true; box.innerHTML = ''; return; }
+    var hits = KRREG.filter(function (r) {
+      return (r.n + ' ' + r.p).toLowerCase().indexOf(t) > -1;
+    }).sort(function (a, b) {
+      var an = a.n.toLowerCase().indexOf(t), bn = b.n.toLowerCase().indexOf(t);
+      if (an !== bn) return an - bn;
+      return a.n.length - b.n.length;
+    }).slice(0, 6);
+    if (!hits.length) {
+      box.innerHTML = '<p class="krsugnone">찾는 지역이 없어요</p>';
+      box.hidden = false;
+      return;
+    }
+    box.innerHTML = hits.map(function (r) {
+      var st = KR[r.c];
+      var dot = (st && !st.del && st.col && KR_CMAP[st.col]) ? KR_CMAP[st.col].v : '#E4DACA';
+      return '<button type="button" class="krsugrow" data-kr="' + r.c + '">' +
+        '<i style="background:' + dot + '"></i><b>' + esc(r.n) + '</b><span>' + esc(r.p) + '</span></button>';
+    }).join('');
+    box.hidden = false;
+  }
+  function krFocus(code) {
+    var r = KRBY[code];
+    if (!r || !KRDATA) return;
+    var b = r.b || [r.x - 20, r.y - 20, r.x + 20, r.y + 20];
+    var bw = Math.max(8, b[2] - b[0]), bh = Math.max(8, b[3] - b[1]);
+    var s = Math.min(8, Math.max(2.2, Math.min(KRDATA.w * 0.6 / bw, KRDATA.h * 0.34 / bh)));
+    var cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+    krSetView(s, KRDATA.w / 2 - cx * s, KRDATA.h * 0.22 - cy * s);
+    var sug = $('#krSug');
+    if (sug) sug.hidden = true;
+    var q = $('#krSearch');
+    if (q) q.value = r.n;
+    try { $('#krMapBox').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+    krOpenSheet(code);
+  }
+
+  /* ---------- 내 여행 ↔ 색칠지도 ---------- */
+  function trSetTab(tab) {
+    TR_TAB = (tab === 'map') ? 'map' : 'trips';
+    $$('#trSwitch .trsw').forEach(function (b) {
+      var on = b.getAttribute('data-trv') === TR_TAB;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    var kv = $('#krView');
+    if (kv) kv.hidden = TR_TAB !== 'map';
+    if (TR_TAB === 'map') {
+      $('#tripListView').hidden = true;
+      $('#tripDetailView').hidden = true;
+      if (trMainMap) { trMainMap.remove(); trMainMap = null; trLayer = null; }
+      krRender();
+      setTimeout(function () { krApply(); }, 60);
+    } else if (TRV.id) {
+      trOpenTrip(TRV.id, true);
+    } else {
+      trRenderList();
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function krBind() {
+    var sw = $('#trSwitch');
+    if (sw) sw.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-trv]');
+      if (b) trSetTab(b.getAttribute('data-trv'));
+    });
+
+    var svg = $('#krMap');
+    if (svg) {
+      svg.addEventListener('pointerdown', krDown);
+      svg.addEventListener('pointermove', krMove);
+      svg.addEventListener('pointerup', krUp);
+      svg.addEventListener('pointercancel', krUp);
+      svg.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        var v = krToView(e.clientX, e.clientY);
+        krZoomBy(e.deltaY < 0 ? 1.2 : 1 / 1.2, v.x, v.y);
+      }, { passive: false });
+    }
+
+    var z = $('.krzoom');
+    if (z) z.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-krzoom]');
+      if (!b) return;
+      var k = b.getAttribute('data-krzoom');
+      if (k === 'in') krZoomBy(1.5);
+      else if (k === 'out') krZoomBy(1 / 1.5);
+      else krSetView(1, 0, 0);
+    });
+
+    var q = $('#krSearch');
+    if (q) {
+      q.addEventListener('input', function () { krSuggest(q.value); });
+      q.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { q.value = ''; krSuggest(''); }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          var first = $('#krSug .krsugrow');
+          if (first) krFocus(first.getAttribute('data-kr'));
+        }
+      });
+    }
+    var sug = $('#krSug');
+    if (sug) sug.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-kr]');
+      if (b) krFocus(b.getAttribute('data-kr'));
+    });
+
+    var cs = $('#krColors');
+    if (cs) {
+      cs.innerHTML = KR_COLORS.map(function (c) {
+        return '<button class="krcol" type="button" data-col="' + c.k + '">' +
+          '<i style="background:' + c.v + '"></i>' + c.n + '</button>';
+      }).join('');
+      cs.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-col]');
+        if (b) krSetColor(b.getAttribute('data-col'));
+      });
+    }
+    var er = $('#krErase');
+    if (er) er.addEventListener('click', krEraseColor);
+    var sv = $('#krSave');
+    if (sv) sv.addEventListener('click', krSaveMemo);
+    $$('[data-krclose]').forEach(function (el) { el.addEventListener('click', krCloseSheet); });
+  }
+
   function trOnShow() {
+    if (TR_TAB === 'map') { krRender(); return; }
     if (TRV.id) {
       trRenderDetail();
       setTimeout(function () { if (trMainMap) trMainMap.invalidateSize(); }, 80);
@@ -1826,6 +2402,14 @@
   trBind();
   trRenderList();
   trNote();
+
+  /* 🗺️ 국내 색칠지도 */
+  krBuild();
+  krLoadLocal();
+  krBind();
+  krRenderFills();
+  krBadge();
+  krNote();
 
   /* 서비스 워커 (설치형 앱) */
   if ('serviceWorker' in navigator) {

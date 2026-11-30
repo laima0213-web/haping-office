@@ -438,3 +438,70 @@ button{font-family:inherit;color:inherit;cursor:pointer}
   .trpname{font-size:20px}
   #tripMap{height:220px}
 }
+
+/* ============================================================
+   🗺️ 국내 색칠지도
+   ============================================================ */
+.trswitch{display:flex;gap:4px;background:#F3ECE1;border-radius:999px;padding:4px;margin:2px 0 10px;box-shadow:inset 0 1px 2px rgba(158,124,92,.08)}
+.trsw{flex:1;border:0;background:transparent;border-radius:999px;padding:4px 2px 7px;font-family:"Dongle",sans-serif;font-size:21px;line-height:1.1;color:#8A7361;white-space:nowrap;transition:background .15s,color .15s}
+.trsw.on{background:#FFFDF9;color:#3E6B96;font-weight:700;box-shadow:0 2px 7px rgba(140,110,80,.15)}
+.trsw:active{transform:scale(.98)}
+.trswitch[hidden]{display:none}
+
+.krhead{display:flex;align-items:flex-end;justify-content:space-between;gap:6px;margin:2px 0 7px}
+.krhead .trtitle{margin:0;font-size:24px;white-space:nowrap}
+.krbadge{flex:0 0 auto;font-family:"Dongle",sans-serif;font-weight:700;font-size:15.5px;line-height:1.1;color:#B4685E;background:#FDF0EC;border-radius:999px;padding:3px 9px 5px;white-space:nowrap}
+
+.krsearchrow{display:flex;gap:6px;margin-bottom:6px}
+.krsearch{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);border-radius:15px;padding:6px 11px 8px;font-family:"Dongle",sans-serif;font-size:21px;line-height:1.2;color:#4F3C2C;box-shadow:var(--shadow-s)}
+.krsearch:focus{outline:2px solid #F0E1D0;outline-offset:0}
+.krsug{display:flex;flex-direction:column;gap:4px;margin:0 0 8px}
+.krsug[hidden]{display:none}
+.krsugrow{display:flex;align-items:center;gap:7px;width:100%;text-align:left;border:1px solid var(--line);background:#FEFBF6;border-radius:12px;padding:4px 9px 6px;font-family:"Dongle",sans-serif;font-size:18px;line-height:1.2;color:#5E4635}
+.krsugrow b{font-size:21px;font-weight:700;color:#463426}
+.krsugrow i{width:9px;height:9px;border-radius:50%;background:#E4DACA;flex:0 0 9px}
+.krsugrow span{margin-left:auto;font-size:15px;color:#B5A091}
+.krsugrow:active{background:#F2F9FE}
+
+.krmapbox{position:relative;background:#FBF7F0;border-radius:22px;box-shadow:var(--shadow);padding:5px;overflow:hidden;touch-action:none}
+#krMap{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+.krzoom{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:4px;z-index:2}
+.krzoom button{border:0;background:rgba(255,253,249,.96);border-radius:11px;width:33px;height:33px;font-family:"Dongle",sans-serif;font-size:20px;line-height:1;color:#8A7361;box-shadow:0 3px 9px rgba(120,90,66,.2);display:grid;place-items:center;padding:0}
+.krzoom button[data-krzoom="all"]{font-size:15px;width:auto;padding:0 7px;height:27px}
+.krzoom button:active{background:#F4EEE4}
+
+.krhint{font-size:15.5px;color:#B5A091;text-align:center;margin:7px 0 2px;line-height:1.25}
+.krnote{font-size:15.5px;color:#B5A091;text-align:center;margin:0 0 6px;line-height:1.2}
+
+.krbase path{stroke-linejoin:round;stroke-linecap:round;cursor:pointer}
+.krbase path.krselsel{stroke:#4E7FAE !important;stroke-width:3 !important}
+.krprov{pointer-events:none}
+.krprov path{fill:none;stroke:#C6B7A3;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.krdokdo{pointer-events:none}
+.krdokdo circle{fill:#9A8574}
+.krmapbox{scroll-margin-top:8px}
+.krdokdo text{font-family:"Dongle",sans-serif;font-size:26px;fill:#8A7361}
+.krlab{pointer-events:none}
+.krlab text{font-family:"Dongle",sans-serif;font-size:33px;fill:#5A4433;paint-order:stroke;stroke:#FFFDF9;stroke-width:5px;stroke-linejoin:round}
+
+.krsheet .trsheet-card{max-height:60vh;padding:11px 14px calc(11px + env(safe-area-inset-bottom))}
+.krsheet .trsheet-h{margin-bottom:4px}
+.krsub{font-size:15.5px;color:#A8907C;margin:0 2px 6px;line-height:1.2}
+.krcolors{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin:0 0 6px}
+.krcol{display:flex;align-items:center;gap:7px;border:1.5px solid var(--line);background:#FEFBF6;border-radius:12px;padding:4px 8px 5px;font-family:"Dongle",sans-serif;font-size:18px;line-height:1.12;color:#7A6455;white-space:nowrap}
+.krcol i{width:17px;height:17px;border-radius:50%;flex:0 0 17px;box-shadow:inset 0 -2px 0 rgba(255,255,255,.55)}
+.krcol.on{border-color:#B9D8E8;background:#F3FAFF;color:#3E6B96;font-weight:700;box-shadow:0 2px 7px rgba(120,165,205,.18)}
+.krcol:active{transform:scale(.97)}
+.krerase{width:100%;border:1px dashed #E8D8C6;background:#FDF7F0;border-radius:12px;padding:2px 0 5px;font-family:"Dongle",sans-serif;font-size:19px;line-height:1.15;color:#A8907C;margin:0 0 7px}
+.krerase:active{background:#F8EEE2}
+.krlabel{display:block;font-family:"Dongle",sans-serif;font-size:18px;color:#7A6455;margin:0 2px 2px;line-height:1.2}
+.krmemo{width:100%;border:1px solid var(--line);background:#FEFBF6;border-radius:13px;padding:5px 9px;font-family:"Dongle",sans-serif;font-size:20px;line-height:1.22;color:#4F3C2C;resize:none}
+.krmemo:focus{outline:2px solid #F0E1D0;outline-offset:0}
+.krsheet .trsheet-btns{margin-top:8px}
+
+@media (max-width:340px){
+  .trsw{font-size:19px}
+  .krbadge{font-size:15px;padding:3px 7px 5px}
+  .krhead .trtitle{font-size:24px}
+  .krcol{font-size:16px}
+}
