@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=9">
+<link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 
@@ -248,6 +248,7 @@
       <div class="trviews" role="tablist" aria-label="보기 방식">
         <button class="trview on" type="button" data-view="map" role="tab" aria-selected="true">🗺️ 지도+동선</button>
         <button class="trview" type="button" data-view="time" role="tab" aria-selected="false">📋 타임라인</button>
+        <button class="trview" type="button" data-view="plan" role="tab" aria-selected="false">🎒 플랜B · 준비물</button>
       </div>
 
       <div class="trdays" id="tripDays" role="group" aria-label="며칠째"></div>
@@ -259,6 +260,37 @@
       </div>
 
       <div class="trtimeline" id="tripTimeline" hidden></div>
+
+      <!-- 🎒 플랜B · 준비물 -->
+      <div class="trplan" id="tripPlan" hidden>
+
+        <section class="trpcard">
+          <div class="trpc-l">비·강풍</div>
+          <div class="trpc-r">
+            <div class="trpc-t">플랜 B <small>대체 일정</small></div>
+            <textarea class="trplan-ta" id="planBText" rows="4" maxlength="1200" placeholder="비 오면 실내 액티비티로 대체 · 레이트 체크아웃"></textarea>
+            <div class="trpc-b">
+              <span class="trpc-save" id="planBSaveNote">이 폰에 저장돼요</span>
+              <button class="trpc-btn" type="button" id="planBSave">저장</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="trpcard">
+          <div class="trpc-l">준비물</div>
+          <div class="trpc-r">
+            <div class="trpc-t">챙길 것 <small id="packCount"></small></div>
+            <div class="trplist" id="packList"></div>
+            <form class="trpadd" id="packForm" autocomplete="off">
+              <input type="text" id="packInput" maxlength="40" placeholder="예) 멀미약 · 아이 여권" aria-label="준비물 이름">
+              <button type="submit">추가</button>
+            </form>
+            <button class="trpfill" type="button" id="packFill">✨ 기본 준비물 채우기</button>
+          </div>
+        </section>
+
+        <p class="trhint">체크·추가하면 바로 저장돼요 · 언제든 고칠 수 있어요</p>
+      </div>
 
       <button class="trfab" id="tripAddPlace" type="button">＋ 장소 추가</button>
     </div>
@@ -469,6 +501,6 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=2"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

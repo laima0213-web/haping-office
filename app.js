@@ -1039,6 +1039,9 @@
   var TR_SEED_FLAG = 'haping_office_trips_seeded_v1';
   var TRIPS = [];
   var TRV = { id: null, day: 0, view: 'map' };
+  var TR_EX_LS = 'haping_office_trips_ex_v1';
+  var TR_EX = {};            /* 여행 id → { planB:{text,u}, pack:{ id:{n,d,c,u,x} } } — office_trips/<id>/planB·pack 잎과 같은 모양 */
+  var TR_PLAN_T = null, TR_PLAN_SAVED = false;
   var TR_COLORS = ['#E08C9B', '#7FA3C9', '#8DAA7B', '#D9B168', '#A18BBE', '#7FB79A', '#D39B7A'];
   var trMainMap = null, trLayer = null, trPinMarks = {}, trFocusPin = null, trEditId = null, trPlaceEdit = null;
   var trPinMap = null, trPinMarker = null, trPinPos = null, trPlaceDayIdx = 0;
@@ -1140,7 +1143,13 @@
   function trPush(trip) {
     trSaveLocal();
     if (!signedIn || !db) { trNote(); return; }
-    db.ref(TR_PATH + '/' + trip.id).set(trip).catch(function () {
+    /* 플랜B·준비물은 planB·pack 잎으로 따로 쓰니, 여행 본문만 update로 올려요 */
+    var core = {};
+    Object.keys(trip).forEach(function (k) {
+      if (k === 'planB' || k === 'pack') return;
+      core[k] = trip[k];
+    });
+    db.ref(TR_PATH + '/' + trip.id).update(core).catch(function () {
       toast('여행 기록을 가족 앱에 올리지 못했어요 · 이 폰에 저장했어요');
     });
   }
@@ -1172,12 +1181,28 @@
   function trRemoteLoad() {
     if (!signedIn || !db) { trNote(); return; }
     db.ref(TR_PATH).once('value').then(function (snap) {
-      trMergeRemote(snap.val());
+      var all = snap.val() || {};
+      /* planB·pack은 잎으로만 읽어 따로 두고, 여행 본문 머지에는 넘기지 않아요 */
+      Object.keys(all).forEach(function (id) {
+        var r = all[id];
+        if (!r || typeof r !== 'object') return;
+        if (typeof r.planB !== 'undefined' || typeof r.pack !== 'undefined') {
+          trExMergeRemote(id, r.planB, r.pack);
+          delete r.planB;
+          delete r.pack;
+        }
+      });
+      trMergeRemote(all);
+      Object.keys(TR_EX).forEach(function (id) {
+        var t = trFind(id);
+        if (!t || t.del) delete TR_EX[id];
+      });
+      trExSaveLocal();
       trSaveLocal();
       trRenderList();
       if (TRV.id) trOpenTrip(TRV.id, true);
       trNote();
-      trSeedPushOnce(snap.val());
+      trSeedPushOnce(all);
     }).catch(function () { trNote(); });
   }
   function trSeedPushOnce(remote) {
@@ -1199,6 +1224,183 @@
     el.textContent = (signedIn && db) ? '가족 앱과 함께 저장돼요' : '이 폰에 저장돼요 · 가족 앱 연결하면 함께 저장';
     var n = trLive().length;
     setSum('trip', '지난 여행 ' + n + '번 · 지도와 타임라인');
+  }
+
+  /* ---------- 🎒 플랜B · 준비물 (office_trips/<id>/planB · pack 잎 경로만) ---------- */
+  var TR_PACK_DEFAULT = [
+    '칫솔·치약', '여벌옷 (아이들 2벌씩)', '수영복·수영모', '세면도구 (샴푸·비누)',
+    '상비약 (해열제·밴드·멀미약)', '보조배터리', '충전기·케이블', '선크림·모자',
+    '우산·우비', '물티슈·손소독', '간식·물', '비닐봉지·지퍼백'
+  ];
+
+  function trExBlank() { return { planB: { text: '', u: 0 }, pack: {} }; }
+  function trExOf(id) {
+    if (!TR_EX[id] || typeof TR_EX[id] !== 'object' || Array.isArray(TR_EX[id])) TR_EX[id] = trExBlank();
+    var ex = TR_EX[id];
+    if (!ex.planB || typeof ex.planB !== 'object' || Array.isArray(ex.planB)) ex.planB = { text: '', u: 0 };
+    if (typeof ex.planB.text !== 'string') ex.planB.text = '';
+    ex.planB.u = Number(ex.planB.u) || 0;
+    if (!ex.pack || typeof ex.pack !== 'object' || Array.isArray(ex.pack)) ex.pack = {};
+    return ex;
+  }
+  function trExLoadLocal() {
+    try {
+      var p = JSON.parse(localStorage.getItem(TR_EX_LS) || '{}');
+      if (p && typeof p === 'object' && !Array.isArray(p)) TR_EX = p;
+    } catch (e) { TR_EX = {}; }
+    Object.keys(TR_EX).forEach(trExOf);
+  }
+  function trExSaveLocal() {
+    try { localStorage.setItem(TR_EX_LS, JSON.stringify(TR_EX)); } catch (e) {}
+  }
+  function trExMergeRemote(id, rPlan, rPack) {
+    var ex = trExOf(id);
+    if (rPlan && typeof rPlan === 'object' && typeof rPlan.text === 'string') {
+      var ru = Number(rPlan.u) || 0;
+      if (ru >= (Number(ex.planB.u) || 0)) ex.planB = { text: rPlan.text, u: ru };
+    }
+    if (rPack && typeof rPack === 'object') {
+      Object.keys(rPack).forEach(function (k) {
+        var it = rPack[k];
+        if (!it || typeof it !== 'object' || typeof it.n !== 'string') return;
+        var u = Number(it.u) || Number(it.c) || 0;
+        var cur = ex.pack[k];
+        if (cur && (Number(cur.u) || Number(cur.c) || 0) > u) return;
+        ex.pack[k] = { n: it.n, d: it.d ? 1 : 0, c: Number(it.c) || u, u: u, x: it.x ? 1 : 0 };
+      });
+    }
+  }
+  function trPlanItems(id) {
+    var ex = trExOf(id), rows = [];
+    Object.keys(ex.pack).forEach(function (k) {
+      var it = ex.pack[k];
+      if (!it || typeof it !== 'object' || it.x) return;
+      rows.push({ id: k, n: String(it.n || ''), d: it.d ? 1 : 0, c: Number(it.c) || 0 });
+    });
+    rows.sort(function (a, b) { return (a.c - b.c) || String(a.n).localeCompare(String(b.n)); });
+    return rows;
+  }
+  function trPlanNote() {
+    var el = $('#planBSaveNote');
+    if (!el) return;
+    var where = (signedIn && db) ? '가족 앱에 함께 저장' : '이 폰에 저장 · 가족 앱 연결하면 함께 저장';
+    el.textContent = TR_PLAN_SAVED ? '✓ ' + where : where;
+  }
+  function trPlanSaveNow(loud) {
+    var t = trFind(TRV.id);
+    if (!t) return;
+    var ta = $('#planBText');
+    if (!ta) return;
+    var ex = trExOf(t.id);
+    var text = String(ta.value || '').replace(/\s+$/, '');
+    ex.planB.text = text;
+    ex.planB.u = Date.now();
+    trExSaveLocal();
+    TR_PLAN_SAVED = true;
+    trPlanNote();
+    if (!signedIn || !db) {
+      if (loud) toast('이 폰에 저장했어요');
+      return;
+    }
+    db.ref(TR_PATH + '/' + t.id + '/planB').set({ text: ex.planB.text, u: ex.planB.u }).then(function () {
+      if (loud) toast('플랜B를 저장했어요 🌧️');
+    }).catch(function () {
+      toast('가족 앱에 올리지 못했어요 · 이 폰에 저장했어요');
+    });
+  }
+  function trPackPush(id) {
+    var ex = trExOf(id);
+    trExSaveLocal();
+    if (!signedIn || !db) return;
+    var out = {};
+    Object.keys(ex.pack).forEach(function (k) {
+      var it = ex.pack[k];
+      if (!it || typeof it !== 'object') return;
+      out[k] = { n: String(it.n || ''), d: it.d ? 1 : 0, c: Number(it.c) || 0, u: Number(it.u) || Number(it.c) || 0 };
+      if (it.x) out[k].x = 1;
+    });
+    db.ref(TR_PATH + '/' + id + '/pack').set(out).catch(function () {
+      toast('준비물을 가족 앱에 올리지 못했어요 · 이 폰에 저장했어요');
+    });
+  }
+  function trPackAdd(id, name) {
+    var nm = String(name || '').replace(/\s+/g, ' ').trim();
+    if (!nm) return false;
+    var ex = trExOf(id);
+    var lower = nm.toLowerCase(), dup = false;
+    Object.keys(ex.pack).forEach(function (k) {
+      var it = ex.pack[k];
+      if (it && !it.x && String(it.n || '').toLowerCase() === lower) dup = true;
+    });
+    if (dup) { toast('이미 있는 준비물이에요'); return false; }
+    var now = Date.now();
+    var nid = 'i' + now.toString(36) + Math.random().toString(36).slice(2, 4);
+    ex.pack[nid] = { n: nm.slice(0, 40), d: 0, c: now, u: now };
+    trPackPush(id);
+    return true;
+  }
+  function trPackToggle(id, itemId) {
+    var ex = trExOf(id);
+    var it = ex.pack[itemId];
+    if (!it || it.x) return;
+    it.d = it.d ? 0 : 1;
+    it.u = Date.now();
+    trPackPush(id);
+  }
+  function trPackDel(id, itemId) {
+    var ex = trExOf(id);
+    var it = ex.pack[itemId];
+    if (!it) return;
+    if (!window.confirm('"' + it.n + '" 준비물을 지울까요?')) return;
+    ex.pack[itemId] = { n: String(it.n || ''), d: it.d ? 1 : 0, c: Number(it.c) || Date.now(), u: Date.now(), x: 1 };
+    trPackPush(id);
+    trRenderPlan();
+  }
+  function trPackFillDefault() {
+    var t = trFind(TRV.id);
+    if (!t) return;
+    var ex = trExOf(t.id);
+    var have = {};
+    Object.keys(ex.pack).forEach(function (k) { var it = ex.pack[k]; if (it && !it.x) have[String(it.n || '').toLowerCase()] = 1; });
+    var now = Date.now(), n = 0;
+    TR_PACK_DEFAULT.forEach(function (name, i) {
+      if (have[name.toLowerCase()]) return;
+      var nid = 'd' + now.toString(36) + pad2(i);
+      ex.pack[nid] = { n: name, d: 0, c: now + i, u: now + i };
+      n++;
+    });
+    if (!n) { toast('기본 준비물은 이미 다 있어요'); trRenderPlan(); return; }
+    trPackPush(t.id);
+    trRenderPlan();
+    toast('기본 준비물 ' + n + '개를 채웠어요 ✨');
+  }
+  function trRenderPlan() {
+    var t = trFind(TRV.id);
+    if (!t) return;
+    var ex = trExOf(t.id);
+    var ta = $('#planBText');
+    if (ta && document.activeElement !== ta) ta.value = ex.planB.text || '';
+    var rows = trPlanItems(t.id);
+    var done = rows.filter(function (r) { return r.d; }).length;
+    var cnt = $('#packCount');
+    if (cnt) cnt.textContent = rows.length ? (done + ' / ' + rows.length) : '';
+    var box = $('#packList');
+    if (box) {
+      box.innerHTML = rows.length ? rows.map(function (r) {
+        return '<div class="trpitem' + (r.d ? ' done' : '') + '">' +
+          '<button type="button" class="trpck" data-ptog="' + esc(r.id) + '" aria-pressed="' + (r.d ? 'true' : 'false') + '" aria-label="' + esc(r.n) + (r.d ? ' 체크 해제' : ' 체크') + '">' + (r.d ? '✅' : '☐') + '</button>' +
+          '<span class="trpnm">' + esc(r.n) + '</span>' +
+          '<button type="button" class="trpdel" data-pdel="' + esc(r.id) + '" aria-label="' + esc(r.n) + ' 지우기">×</button>' +
+        '</div>';
+      }).join('') : '<p class="trpempty">아직 준비물이 없어요 · 아래에 하나씩 적거나 ✨ 기본 준비물로 한 번에 채워 보세요</p>';
+    }
+    var fill = $('#packFill');
+    if (fill) {
+      var have = {};
+      rows.forEach(function (r) { have[r.n.toLowerCase()] = 1; });
+      fill.hidden = TR_PACK_DEFAULT.every(function (name) { return have[name.toLowerCase()]; });
+    }
+    trPlanNote();
   }
 
   /* ---------- 목록 ---------- */
@@ -1279,8 +1481,17 @@
     });
     $('#tripMapWrap').hidden = TRV.view !== 'map';
     $('#tripTimeline').hidden = TRV.view !== 'time';
+    var planOn = TRV.view === 'plan';
+    var planBox = $('#tripPlan');
+    if (planBox) planBox.hidden = !planOn;
+    var daysBox = $('#tripDays');
+    if (daysBox) daysBox.hidden = planOn;
+    var fab = $('#tripAddPlace');
+    if (fab) fab.hidden = planOn;
     trRenderDays();
-    if (TRV.view === 'map') trRenderMap(); else trRenderTimeline();
+    if (TRV.view === 'map') trRenderMap();
+    else if (TRV.view === 'time') trRenderTimeline();
+    else trRenderPlan();
   }
   function trRenderDays() {
     var t = trFind(TRV.id);
@@ -1611,6 +1822,49 @@
       });
     });
 
+    /* 🎒 플랜B · 준비물 */
+    var pta = $('#planBText');
+    if (pta) {
+      pta.addEventListener('input', function () {
+        TR_PLAN_SAVED = false;
+        clearTimeout(TR_PLAN_T);
+        TR_PLAN_T = setTimeout(function () { trPlanSaveNow(false); }, 800);
+      });
+      pta.addEventListener('blur', function () {
+        clearTimeout(TR_PLAN_T);
+        trPlanSaveNow(false);
+      });
+    }
+    var psb = $('#planBSave');
+    if (psb) psb.addEventListener('click', function () {
+      clearTimeout(TR_PLAN_T);
+      trPlanSaveNow(true);
+    });
+    var plist = $('#packList');
+    if (plist) plist.addEventListener('click', function (e) {
+      var t = trFind(TRV.id);
+      if (!t) return;
+      var tg = e.target.closest('[data-ptog]');
+      if (tg) { trPackToggle(t.id, tg.getAttribute('data-ptog')); trRenderPlan(); return; }
+      var dl = e.target.closest('[data-pdel]');
+      if (dl) trPackDel(t.id, dl.getAttribute('data-pdel'));
+    });
+    var pform = $('#packForm');
+    if (pform) pform.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var t = trFind(TRV.id);
+      if (!t) return;
+      var inp = $('#packInput');
+      if (!inp) return;
+      if (trPackAdd(t.id, inp.value)) {
+        inp.value = '';
+        trRenderPlan();
+      }
+      inp.focus();
+    });
+    var pfill = $('#packFill');
+    if (pfill) pfill.addEventListener('click', function () { trPackFillDefault(); });
+
     var days = $('#tripDays');
     if (days) days.addEventListener('click', function (e) {
       var b = e.target.closest('[data-day]');
@@ -1719,6 +1973,7 @@
       t.title = t.title || '';
       trRemoveRemote(t.id, { id: t.id, title: t.title, del: true, u: t.u });
       trSaveLocal();
+      if (TR_EX[t.id]) { delete TR_EX[t.id]; trExSaveLocal(); }
       trCloseTripSheet();
       trEditId = null;
       TRV.id = null;
@@ -2472,6 +2727,7 @@
   };
 
   trLoadLocal();
+  trExLoadLocal();
   trBind();
   trRenderList();
   trNote();
