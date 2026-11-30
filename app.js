@@ -1869,9 +1869,25 @@
   var KR = {};                 /* 코드 → {col, m, u, del} */
   var KRSEL = null;
   var KRV = { s: 1, x: 0, y: 0 };
+  var KRVB = { x: 0, y: 0, w: 1200, h: 1237 };   /* 지도 그림에 꼭 맞춘 보이는 틀 */
   var krSvg = null, krWrap = null, krLabs = null, krEls = {}, krBuilt = false;
   var krPointers = {}, krPinch = null, krDrag = null, krTapT = 0, krSaveT = null;
   var TR_TAB = 'trips';
+
+  /* 그림(한반도 본토·제주·울릉·독도)에 딱 맞는 틀 — 위아래·좌우 빈 여백 없이 꽉 차게 */
+  function krTightFrame() {
+    var pad = 8, x0 = KRDATA.w, y0 = KRDATA.h, x1 = 0, y1 = 0;
+    (KRDATA.regions || []).forEach(function (r) {
+      if (!r.b) return;
+      x0 = Math.min(x0, r.b[0]); y0 = Math.min(y0, r.b[1]);
+      x1 = Math.max(x1, r.b[2]); y1 = Math.max(y1, r.b[3]);
+    });
+    if (KRDATA.dokdo) x1 = Math.max(x1, Math.min(KRDATA.dokdo.x, KRDATA.w - 48) + 34);
+    x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
+    x1 = Math.min(KRDATA.w, x1 + pad); y1 = Math.min(KRDATA.h, y1 + pad);
+    if (!(x1 > x0) || !(y1 > y0)) return { x: 0, y: 0, w: KRDATA.w, h: KRDATA.h };
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
 
   /* ---------- 그리기 ---------- */
   function krBuild() {
@@ -1886,8 +1902,10 @@
       KRBY[r.c] = r;
       KRBYPN[r.p + '|' + r.n] = r;
     });
-    krSvg.setAttribute('viewBox', '0 0 ' + KRDATA.w + ' ' + KRDATA.h);
-    try { krSvg.style.aspectRatio = KRDATA.w + ' / ' + KRDATA.h; } catch (e) {}
+    KRVB = krTightFrame();
+    krSvg.setAttribute('viewBox', KRVB.x + ' ' + KRVB.y + ' ' + KRVB.w + ' ' + KRVB.h);
+    try { krSvg.style.aspectRatio = KRVB.w + ' / ' + KRVB.h; } catch (e) {}
+    KRV = { s: 1, x: KRVB.x, y: KRVB.y };
     var parts = ['<g id="krWrap">', '<g class="krbase">'];
     KRREG.forEach(function (r) {
       parts.push('<path data-krc="' + r.c + '" d="' + r.d + '"></path>');
@@ -1960,7 +1978,7 @@
     labs.forEach(function (g) {
       var r = KRBY[g.getAttribute('data-lab')];
       if (!r) return;
-      var sx = (KRV.x + r.x * s) * ppu, sy = (KRV.y + r.y * s) * ppu;
+      var sx = (KRV.x - KRVB.x + r.x * s) * ppu, sy = (KRV.y - KRVB.y + r.y * s) * ppu;
       var w = String(g.textContent || '').length * 9.8 + 5, h = 14;
       var bx = sx - w / 2, by = sy - h / 2;
       var hit = false;
@@ -1989,7 +2007,7 @@
     if (!krSvg || !KRDATA) return 0.3;
     var rect = krSvg.getBoundingClientRect();
     if (!rect.width) return 0.3;
-    return Math.min(rect.width / KRDATA.w, rect.height / KRDATA.h);
+    return Math.min(rect.width / KRVB.w, rect.height / KRVB.h);
   }
   function krToView(cx, cy) {
     if (!krSvg) return { x: 0, y: 0 };
@@ -2007,17 +2025,17 @@
   }
   function krSetView(s, x, y) {
     if (!KRDATA) return;
-    var W = KRDATA.w, H = KRDATA.h;
+    var W = KRVB.w, H = KRVB.h, OX = KRVB.x, OY = KRVB.y;
     s = Math.min(9, Math.max(1, s));
     KRV.s = s;
-    KRV.x = Math.min(0, Math.max(W - W * s, x));
-    KRV.y = Math.min(0, Math.max(H - H * s, y));
+    KRV.x = Math.min(OX, Math.max(OX + W - W * s, x));
+    KRV.y = Math.min(OY, Math.max(OY + H - H * s, y));
     krApply();
   }
   function krZoomBy(f, vx, vy) {
     if (!KRDATA) return;
-    var ax = (vx == null) ? KRDATA.w / 2 : vx;
-    var ay = (vy == null) ? KRDATA.h / 2 : vy;
+    var ax = (vx == null) ? KRVB.x + KRVB.w / 2 : vx;
+    var ay = (vy == null) ? KRVB.y + KRVB.h / 2 : vy;
     var s = Math.min(9, Math.max(1, KRV.s * f));
     var k = s / KRV.s;
     krSetView(s, ax - (ax - KRV.x) * k, ay - (ay - KRV.y) * k);
@@ -2280,9 +2298,9 @@
     if (!r || !KRDATA) return;
     var b = r.b || [r.x - 20, r.y - 20, r.x + 20, r.y + 20];
     var bw = Math.max(8, b[2] - b[0]), bh = Math.max(8, b[3] - b[1]);
-    var s = Math.min(8, Math.max(2.2, Math.min(KRDATA.w * 0.6 / bw, KRDATA.h * 0.34 / bh)));
+    var s = Math.min(8, Math.max(2.2, Math.min(KRVB.w * 0.6 / bw, KRVB.h * 0.34 / bh)));
     var cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
-    krSetView(s, KRDATA.w / 2 - cx * s, KRDATA.h * 0.22 - cy * s);
+    krSetView(s, KRVB.x + KRVB.w / 2 - cx * s, KRVB.y + KRVB.h * 0.22 - cy * s);
     var sug = $('#krSug');
     if (sug) sug.hidden = true;
     var q = $('#krSearch');

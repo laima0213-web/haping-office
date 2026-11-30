@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=7">
+<link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
 
@@ -203,13 +203,9 @@
 
     <!-- 🗺️ 국내 색칠지도 -->
     <div id="krView" hidden>
-      <div class="krhead">
-        <h2 class="trtitle">🗺️ 국내 색칠지도</h2>
+      <div class="krtop">
+        <input class="krsearch" id="krSearch" type="search" placeholder="🔍 지역 이름 (예: 경주)" aria-label="지역 이름 검색" autocomplete="off">
         <span class="krbadge" id="krBadge">🎨 다녀온 곳 0 / 0</span>
-      </div>
-
-      <div class="krsearchrow">
-        <input class="krsearch" id="krSearch" type="search" placeholder="🔍 지역 이름으로 찾기 (예: 경주)" aria-label="지역 이름 검색" autocomplete="off">
       </div>
       <div class="krsug" id="krSug" hidden></div>
 
@@ -222,7 +218,7 @@
         </div>
       </div>
 
-      <p class="krhint">한 손가락으로 옮기고 · 두 손가락으로 확대 · 지역을 누르면 색칠할 수 있어요</p>
+      <p class="krhint">드래그 이동 · 두 손가락 확대 · 지역 터치로 색칠</p>
       <p class="krnote" id="krNote">이 폰에 저장돼요</p>
     </div>
 
@@ -474,6 +470,6 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=1"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
