@@ -3676,11 +3676,33 @@
   (function () {
     var GF_LS = 'haping_gifticons_v1';
     var GF_CAT = { cafe: '카페·음료', mart: '배달·마트', beauty: '뷰티·쇼핑', etc: '기타' };
-    var GF_BRAND_CHIPS = ['스타벅스', '메가커피', 'CU', 'GS25', '올리브영', '배민'];
+    var GF_BRAND_LS = 'haping_gifticon_brands_v1';
+    var GF_BRAND_DEF = ['스타벅스', '메가커피', 'CU', 'GS25', '올리브영', '배민'];
+    var GF_BRAND_CHIPS = gfLoadBrands();
+    var GF_CHIP_EDIT = false;
 
     var GF = [];
     var GF_UI = { cat: 'all', used: false, q: '' };
     var GF_EDIT = null, GF_VIEW_ID = null, GF_PHOTO = '', GF_FORM_TYPE = 'ex', GF_PUSH = false, GF_CAT_MANUAL = false;
+
+    /* --- 자주 쓰는 브랜드 칩: 이 폰(localStorage)에만 저장 --- */
+    function gfLoadBrands() {
+      var raw = null;
+      try { raw = JSON.parse(localStorage.getItem(GF_BRAND_LS) || 'null'); } catch (e) { raw = null; }
+      if (!Array.isArray(raw)) return GF_BRAND_DEF.slice();
+      var out = [], seen = {};
+      for (var i = 0; i < raw.length && out.length < 30; i++) {
+        var n = String(raw[i] == null ? '' : raw[i]).replace(/\s+/g, ' ').trim().slice(0, 20);
+        if (!n) continue;
+        var k = n.toLowerCase();
+        if (seen[k]) continue;
+        seen[k] = 1; out.push(n);
+      }
+      return out;
+    }
+    function gfSaveBrands() {
+      try { localStorage.setItem(GF_BRAND_LS, JSON.stringify(GF_BRAND_CHIPS)); } catch (e) {}
+    }
 
     /* --- 브랜드 색 --- */
     function gfColor(brand) {
@@ -3943,9 +3965,26 @@
     }
     function gfPaintBrandChips() {
       var box = $('#gfBrandChips');
-      box.innerHTML = GF_BRAND_CHIPS.map(function (b) {
+      if (!box) return;
+      var html = GF_BRAND_CHIPS.map(function (b) {
+        if (GF_CHIP_EDIT) {
+          return '<span class="gfchiped"><span>' + gfEsc(b) + '</span>' +
+            '<button type="button" class="gfcx" data-gfchipdel="' + gfEsc(b) + '" aria-label="' + gfEsc(b) + ' 빼기">×</button></span>';
+        }
         return '<button type="button" data-gfbrand="' + gfEsc(b) + '">' + gfEsc(b) + '</button>';
       }).join('');
+      if (GF_CHIP_EDIT && !GF_BRAND_CHIPS.length) {
+        html = '<span class="gfchipempty">브랜드가 없어요 · 아래에서 추가해 보세요</span>';
+      }
+      html += '<button type="button" class="gfchipedit" id="gfChipEdit" aria-pressed="' +
+        (GF_CHIP_EDIT ? 'true' : 'false') + '">' + (GF_CHIP_EDIT ? '완료' : '✏️ 편집') + '</button>';
+      box.innerHTML = html;
+      box.classList.toggle('editing', GF_CHIP_EDIT);
+      var ebox = $('#gfChipEditBox');
+      if (ebox) {
+        ebox.hidden = !GF_CHIP_EDIT;
+        if (!GF_CHIP_EDIT) { var ni0 = $('#gfChipNew'); if (ni0) ni0.value = ''; }
+      }
     }
     function gfOpenSheet(id) {
       GF_EDIT = id || null;
@@ -3964,6 +4003,7 @@
       GF_CAT_MANUAL = !!it;
       gfPaintType();
       gfPaintPhoto();
+      GF_CHIP_EDIT = false;
       gfPaintBrandChips();
       gfOpenModal($('#gfSheet'));
       var sc = $('#gfSheet .gfcard'); if (sc) sc.scrollTop = 0;
@@ -4125,12 +4165,48 @@
 
       /* 브랜드 칩·종류 */
       $('#gfBrandChips').addEventListener('click', function (e) {
+        if (e.target.closest('#gfChipEdit')) {
+          GF_CHIP_EDIT = !GF_CHIP_EDIT;
+          gfPaintBrandChips();
+          if (GF_CHIP_EDIT) { var ni = $('#gfChipNew'); if (ni) ni.focus(); }
+          return;
+        }
+        var del = e.target.closest('[data-gfchipdel]');
+        if (del) {
+          var gone = del.getAttribute('data-gfchipdel');
+          GF_BRAND_CHIPS = GF_BRAND_CHIPS.filter(function (x) { return x !== gone; });
+          gfSaveBrands(); gfPaintBrandChips();
+          toast(gone + ' 브랜드를 뺐어요');
+          return;
+        }
         var b = e.target.closest('[data-gfbrand]');
         if (!b) return;
         var name = b.getAttribute('data-gfbrand');
         $('#gfBrand').value = name;
         GF_CAT_MANUAL = false;
         $('#gfCat').value = gfGuessCat(name, $('#gfName').value);
+      });
+      function gfAddBrand() {
+        var el = $('#gfChipNew');
+        if (!el) return;
+        var name = String(el.value || '').replace(/\s+/g, ' ').trim().slice(0, 20);
+        if (!name) { toast('브랜드 이름을 적어 주세요'); el.focus(); return; }
+        var dup = GF_BRAND_CHIPS.some(function (x) { return x.toLowerCase() === name.toLowerCase(); });
+        if (dup) { el.value = ''; toast('이미 있는 브랜드예요'); el.focus(); return; }
+        GF_BRAND_CHIPS = GF_BRAND_CHIPS.concat([name]);
+        gfSaveBrands();
+        gfPaintBrandChips();
+        var ni2 = $('#gfChipNew'); if (ni2) ni2.focus();
+        toast(name + ' 브랜드를 더했어요');
+      }
+      $('#gfChipAdd').addEventListener('click', gfAddBrand);
+      $('#gfChipNew').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); gfAddBrand(); }
+      });
+      $('#gfChipReset').addEventListener('click', function () {
+        GF_BRAND_CHIPS = GF_BRAND_DEF.slice();
+        gfSaveBrands(); gfPaintBrandChips();
+        toast('기본 브랜드로 되돌렸어요');
       });
       $('#gfType').addEventListener('click', function (e) {
         var b = e.target.closest('[data-gftype]');

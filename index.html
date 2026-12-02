@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=21">
+<link rel="stylesheet" href="styles.css?v=22">
 </head>
 <body>
 
@@ -752,6 +752,13 @@
     <label class="gffl" for="gfBrand">브랜드</label>
     <input class="gfin" id="gfBrand" type="text" maxlength="20" placeholder="예) 메가커피" required>
     <div class="gfchips" id="gfBrandChips"></div>
+    <div class="gfchipeditbox" id="gfChipEditBox" hidden>
+      <div class="gfchipadd">
+        <input class="gfin" id="gfChipNew" type="text" maxlength="20" placeholder="+ 새 브랜드 입력" aria-label="새 브랜드 이름" autocomplete="off">
+        <button type="button" id="gfChipAdd">추가</button>
+      </div>
+      <button class="gfchipreset" type="button" id="gfChipReset">기본값 복원</button>
+    </div>
 
     <label class="gffl" for="gfName">상품명</label>
     <input class="gfin" id="gfName" type="text" maxlength="60" placeholder="예) 아메리카노(HOT) 1잔" required>
@@ -852,6 +859,6 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=2"></script>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

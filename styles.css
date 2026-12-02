@@ -1035,6 +1035,19 @@ input[type=file][hidden]{display:none}
 .gfchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
 .gfchips button{border:1px solid #E3E8F0;background:#fff;border-radius:999px;padding:5px 10px;font-family:inherit;font-size:11.5px;font-weight:600;color:#4B5563}
 .gfchips button:active{background:#EFF4FF;border-color:#C7D8FF;color:#2563EB}
+.gfchips.editing{gap:6px}
+.gfchips .gfchipedit{margin-left:auto;flex:none;border:0;background:none;padding:2px 1px 0;color:#6B7280;font-weight:700;font-size:11px;letter-spacing:-.2px}
+.gfchips .gfchipedit[aria-pressed="true"]{border:0;background:#111827;color:#fff;border-radius:999px;padding:4px 11px}
+.gfchiped{display:inline-flex;align-items:center;gap:4px;border:1px solid #D9E2F0;background:#F5F8FE;border-radius:999px;padding:3px 4px 3px 10px;font-size:11.5px;font-weight:600;color:#4B5563}
+.gfchiped .gfcx{width:18px;height:18px;border:0;padding:0;border-radius:50%;background:#E6ECF6;color:#6B7280;font-size:11px;line-height:1;display:grid;place-items:center;font-family:inherit;font-weight:700}
+.gfchiped .gfcx:active{background:#FDE2E2;color:#DC2626}
+.gfchipempty{font-size:11.5px;color:#9AA3AF;padding:5px 2px}
+.gfchipeditbox{margin-top:7px;background:#F7F9FD;border:1px dashed #DDE5F1;border-radius:12px;padding:8px}
+.gfchipeditbox[hidden]{display:none}
+.gfchipadd{display:flex;gap:6px}
+.gfchipadd .gfin{flex:1 1 auto;width:auto;min-width:0;padding:8px 11px;font-size:13px;background:#fff}
+.gfchipadd button{flex:none;border:0;border-radius:10px;background:#111827;color:#fff;font-family:inherit;font-size:12.5px;font-weight:800;padding:0 15px;letter-spacing:-.2px}
+.gfchipreset{width:100%;margin-top:6px;border:1px solid #E3E8F0;background:#fff;border-radius:10px;padding:7px 0;font-family:inherit;font-size:12px;font-weight:700;color:#6B7280;letter-spacing:-.2px}
 .gfseg{display:flex;gap:6px}
 .gfseg button{flex:1;border:1px solid #E3E8F0;background:#fff;border-radius:12px;padding:9px 4px 10px;font-family:inherit;font-size:12px;font-weight:700;color:#4B5563;letter-spacing:-.3px}
 .gfseg button.on{background:#111827;border-color:#111827;color:#fff}
