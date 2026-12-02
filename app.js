@@ -2955,7 +2955,7 @@
   var RT_VIEW = 'ox';
   var RT_MONTH = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   var RT_YEAR = new Date().getFullYear();
-  var RT_BVIEW = 'cards';
+  var RT_BVIEW = 'g5';
   var RT_BSTAT = 'all';
   var RT_HAB_EDIT = null;
   var RT_GOAL_NUM = null;
@@ -3328,6 +3328,28 @@
       }
     }
     if ($('#rtGrid100')) $('#rtGrid100').innerHTML = gr;
+
+    /* 5×20 글씨판 — 5열 × 20행, 칸마다 번호·상태 배지·목표 제목(최대 3줄) */
+    var g5 = '';
+    for (var n3 = 1; n3 <= 100; n3++) {
+      var g3 = map[n3];
+      var dim3 = rtBStatMatch(g3) ? '' : ' dim';
+      var t3 = g3 && g3.t ? String(g3.t) : '';
+      if (t3) {
+        var s3 = rtSt(g3.st);
+        g5 += '<button type="button" class="rt-g5c st-' + s3 + dim3 + '" data-rtgoal="' + n3 +
+          '" title="' + esc(rtNum3(n3) + ' ' + t3 + ' · ' + (s3 === 'done' ? 'O 달성' : 'X 미달성')) + '">' +
+          '<span class="rt-g5n">' + n3 + '</span>' +
+          '<span class="rt-g5b" aria-hidden="true">' + (s3 === 'done' ? '✓' : '') + '</span>' +
+          '<span class="rt-g5t">' + esc(t3) + '</span></button>';
+      } else {
+        g5 += '<button type="button" class="rt-g5c' + dim3 + '" data-rtgoal="' + n3 +
+          '" title="' + rtNum3(n3) + ' 목표 적기">' +
+          '<span class="rt-g5n">' + n3 + '</span></button>';
+      }
+    }
+    if ($('#rtGrid5')) $('#rtGrid5').innerHTML = g5;
+    if ($('#rtGrid5Wrap')) $('#rtGrid5Wrap').hidden = RT_BVIEW !== 'g5';
     if ($('#rtCards')) $('#rtCards').hidden = RT_BVIEW !== 'cards';
     if ($('#rtGridWrap')) $('#rtGridWrap').hidden = RT_BVIEW !== 'grid';
     $$('#rtBViewSeg [data-rtbview]').forEach(function (b) {

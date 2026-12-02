@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=23">
+<link rel="stylesheet" href="styles.css?v=24">
 </head>
 <body>
 
@@ -313,13 +313,17 @@
 
       <div class="rt-btools">
         <div class="rt-seg" id="rtBViewSeg">
-          <button class="on" type="button" data-rtbview="cards">카드</button>
+          <button class="on" type="button" data-rtbview="g5">5×20 글씨판</button>
           <button type="button" data-rtbview="grid">10×10 한눈에</button>
+          <button type="button" data-rtbview="cards">카드</button>
         </div>
         <span class="rt-sub" id="rtB100Sub"></span>
       </div>
 
       <div class="rt-cards" id="rtCards"></div>
+      <div id="rtGrid5Wrap">
+        <div class="rt-grid5" id="rtGrid5"></div>
+      </div>
       <div id="rtGridWrap" hidden>
         <div class="rt-legend" aria-hidden="true">
           <span><i class="rt-lg done"></i>⭕ O (달성)</span>
@@ -855,6 +859,6 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=2"></script>
-<script src="app.js?v=23"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

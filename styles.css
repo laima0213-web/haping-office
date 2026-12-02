@@ -873,6 +873,36 @@ body.avon{overflow:hidden}
 .rt-badd{grid-column:1/-1;min-height:56px !important;align-items:center;justify-content:center}
 .rt-cards-empty{grid-column:1/-1;text-align:center;color:#9CA3AF;font-size:12px;padding:20px 0}
 
+/* 5×20 글씨판 — 가로 5열 × 세로 20행 촘촘한 표 */
+.rt-grid5{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:0;
+  border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;background:#fff;
+}
+.rt-g5c{
+  position:relative;min-width:0;min-height:54px;padding:4px 3px 5px;
+  border:0;border-right:1px solid #E2E8F0;border-bottom:1px solid #E2E8F0;
+  background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  font-family:inherit;text-align:center;
+}
+.rt-g5c:nth-child(5n){border-right:0}
+.rt-g5c:nth-child(n+96){border-bottom:0}
+.rt-g5c:active{filter:brightness(.96)}
+.rt-g5n{font-size:8.5px;font-weight:700;line-height:1;color:#A8B2C1;font-variant-numeric:tabular-nums;letter-spacing:0}
+.rt-g5b{position:absolute;right:3px;top:3px;width:9px;height:9px;border-radius:50%;display:grid;place-items:center;font-size:7px;line-height:1;color:transparent}
+.rt-g5t{
+  width:100%;margin-top:2px;font-size:10.5px;font-weight:600;line-height:1.25;letter-spacing:-.35px;color:#0F172A;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all;overflow-wrap:break-word;
+}
+.rt-g5c.st-done{background:#D1FAE5;border-right-color:#10B981;border-bottom-color:#10B981}
+.rt-g5c.st-done .rt-g5n{color:#047857}
+.rt-g5c.st-done .rt-g5t{color:#065F46}
+.rt-g5c.st-done .rt-g5b{background:#10B981;color:#fff}
+.rt-g5c.st-doing{background:#EFF6FF;border-right-color:#3B82F6;border-bottom-color:#3B82F6}
+.rt-g5c.st-doing .rt-g5n{color:#1D4ED8;opacity:.85}
+.rt-g5c.st-doing .rt-g5t{color:#1E40AF}
+.rt-g5c.st-doing .rt-g5b{width:5px;height:5px;right:5px;top:5px;background:#3B82F6}
+.rt-g5c.dim{opacity:.28}
+
 .rt-grid100{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}
 .rt-grid100[hidden]{display:none}
 .rt-gcell{
@@ -927,6 +957,9 @@ body.avon{overflow:hidden}
 
 @media (max-width:360px){
   .rt-bcard{min-height:80px;padding:9px 9px 8px}
+  .rt-g5c{min-height:50px;padding:3px 2px 4px}
+  .rt-g5t{font-size:10px;letter-spacing:-.45px}
+  .rt-seg button{padding:6px 8px;font-size:11px}
   .rt-tl-name{flex-basis:64px}
   .rt-th-h{min-width:80px;width:80px;max-width:80px}
   .rt-hname{max-width:75px}
