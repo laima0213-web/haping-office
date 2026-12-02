@@ -813,11 +813,20 @@ body.avon{overflow:hidden}
 .rt-prog-t b{font-size:16px;font-weight:700;color:#2563EB;margin-right:1px}
 .rt-progbar{height:8px;border-radius:99px;background:#EEF1F6;overflow:hidden}
 .rt-progbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2563EB,#10B981);transition:width .3s ease}
-.rt-cats{display:flex;gap:6px;overflow-x:auto;padding:0 0 10px;scrollbar-width:none}
-.rt-cats::-webkit-scrollbar{display:none}
-.rt-catc{flex:0 0 auto;border:1px solid #E9EDF3;background:#fff;border-radius:999px;padding:7px 11px;font-family:inherit;font-size:11.5px;font-weight:600;color:#6B7280}
-.rt-catc.on{background:#111827;border-color:#111827;color:#fff}
-.rt-catc .n{opacity:.62;font-weight:500;margin-left:3px}
+/* 상태 필터 칩 (전체 · ⭕ O · ✖️ X) */
+.rt-bstats{display:flex;gap:6px;overflow-x:auto;padding:0 0 10px;scrollbar-width:none}
+.rt-bstats::-webkit-scrollbar{display:none}
+.rt-bstat{flex:0 0 auto;display:inline-flex;align-items:center;border:1px solid #E9EDF3;background:#fff;border-radius:999px;padding:7px 11px;font-family:inherit;font-size:11.5px;font-weight:600;color:#64748B}
+.rt-bstat.on{background:#111827;border-color:#111827;color:#fff}
+.rt-bstat .n{opacity:.62;font-weight:500;margin-left:4px}
+.rt-bstat .rt-lg{margin-right:4px}
+.rt-lg{display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+.rt-lg.doing{background:#3B82F6}
+.rt-lg.done{background:#10B981}
+
+/* 10×10 판 색깔 범례 */
+.rt-legend{display:flex;align-items:center;justify-content:center;gap:16px;font-size:11px;font-weight:700;color:#64748B;padding:0 0 8px;letter-spacing:-.2px}
+.rt-legend span{display:inline-flex;align-items:center;gap:5px}
 .rt-btools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
 .rt-seg{display:inline-flex;background:#EAEDF3;border-radius:11px;padding:3px}
 .rt-seg button{border:0;background:transparent;border-radius:8px;padding:6px 10px;font-family:inherit;font-size:11.5px;font-weight:700;color:#6B7280;letter-spacing:-.2px}
@@ -846,27 +855,35 @@ body.avon{overflow:hidden}
 .rtc-money{--c-bg:#F2F7FF;--c-line:#DCE8FF;--c-ink:#2563EB;--c-tone:#CFE0FF}
 .rtc-trip{--c-bg:#F0FBF6;--c-line:#D5F1E4;--c-ink:#0E9F6E;--c-tone:#C6F0DF}
 .rtc-me{--c-bg:#F7F3FF;--c-line:#E7DDFA;--c-ink:#7C5CD6;--c-tone:#DDD2FB}
-.rt-bcard.st-doing{background:var(--c-bg);border-color:var(--c-line)}
-.rt-bcard.st-doing .rt-bnum,.rt-bcard.st-done .rt-bnum{color:var(--c-ink);opacity:.85}
-.rt-bcard.st-done{background:var(--c-tone);border-color:transparent}
-.rt-bcard.st-done .rt-bst{background:var(--c-ink);border-color:var(--c-ink);color:#fff}
-.rt-bcard.st-pass{background:#F4F5F7;border-color:#E9EDF3}
-.rt-bcard.st-pass .rt-bt{color:#9CA3AF;text-decoration:line-through}
-.rt-bcard.st-pass .rt-bst{border-color:#D7DBE2;color:#B6BCC6}
+.rt-bcard.st-doing{background:#EFF6FF;border-color:#3B82F6}
+.rt-bcard.st-doing .rt-bnum{color:#1D4ED8;opacity:1}
+.rt-bcard.st-doing .rt-bt{color:#1D4ED8}
+.rt-bcard.st-doing .rt-bm{color:#3B82F6}
+.rt-bcard.st-doing .rt-bst{border-color:#3B82F6;background:#DBEAFE;color:transparent}
+.rt-bcard.st-done{background:#10B981;border-color:#059669}
+.rt-bcard.st-done .rt-bnum{color:#fff;opacity:.82}
+.rt-bcard.st-done .rt-bt{color:#fff}
+.rt-bcard.st-done .rt-bm{color:rgba(255,255,255,.88)}
+.rt-bcard.st-done .rt-bst{background:#fff;border-color:#fff;color:#059669}
+.rt-bcard.st-pass{background:#E2E8F0;border-color:#CBD5E1}
+.rt-bcard.st-pass .rt-bt{color:#64748B;text-decoration:line-through}
+.rt-bcard.st-pass .rt-bnum{color:#64748B;opacity:1}
+.rt-bcard.st-pass .rt-bm{color:#94A3B8}
+.rt-bcard.st-pass .rt-bst{border-color:#CBD5E1;color:#64748B}
 .rt-badd{grid-column:1/-1;min-height:56px !important;align-items:center;justify-content:center}
 .rt-cards-empty{grid-column:1/-1;text-align:center;color:#9CA3AF;font-size:12px;padding:20px 0}
 
 .rt-grid100{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}
 .rt-grid100[hidden]{display:none}
 .rt-gcell{
-  position:relative;aspect-ratio:1/1;border:1px solid #EDF0F5;background:#fff;border-radius:6px;
+  position:relative;aspect-ratio:1/1;border:1px solid #E2E8F0;background:#fff;border-radius:6px;
   display:grid;place-items:center;padding:0;font-family:inherit;
-  font-size:7.5px;font-weight:600;color:#C9CFD9;letter-spacing:-.2px;font-variant-numeric:tabular-nums;
+  font-size:7.5px;font-weight:600;color:#CBD5E1;letter-spacing:-.2px;font-variant-numeric:tabular-nums;
 }
-.rt-gcell.st-doing{background:var(--c-bg);border-color:var(--c-line);color:var(--c-ink)}
-.rt-gcell.st-done{background:var(--c-tone);border-color:transparent;color:var(--c-ink)}
-.rt-gcell.st-pass{background:#F1F2F4;color:#B6BCC6}
-.rt-gcell.dim{opacity:.28}
+.rt-gcell.st-doing{background:#EFF6FF;border-color:#3B82F6;color:#1D4ED8}
+.rt-gcell.st-done{background:#10B981;border-color:#059669;color:#FFFFFF}
+.rt-gcell.st-pass{background:#E2E8F0;border-color:#CBD5E1;color:#64748B}
+.rt-gcell.dim{opacity:.22}
 
 /* ── 시트 ── */
 .rt-sheet{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center}
@@ -896,11 +913,9 @@ body.avon{overflow:hidden}
 .rt-pick button.on{background:#111827;border-color:#111827;color:#fff}
 .rt-pick.cats button.on{background:#F2F6FF;border-color:#2563EB;color:#2563EB}
 #rtGoalStatus{flex-wrap:nowrap}
-#rtGoalStatus button{flex:1 1 0}
-.rt-pick.cats button.c-fam.on{background:#FFF1E8;border-color:#E4671F;color:#C2622A}
-.rt-pick.cats button.c-money.on{background:#EAF2FF;border-color:#2563EB;color:#2563EB}
-.rt-pick.cats button.c-trip.on{background:#E6F8F0;border-color:#10B981;color:#0E9F6E}
-.rt-pick.cats button.c-me.on{background:#F3EEFE;border-color:#8B5CF6;color:#7C5CD6}
+#rtGoalStatus button{flex:1 1 0;font-size:14px;font-weight:700;padding:12px 6px}
+#rtGoalStatus button[data-rtstatus="doing"].on{background:#EFF6FF;border-color:#3B82F6;color:#1D4ED8}
+#rtGoalStatus button[data-rtstatus="done"].on{background:#10B981;border-color:#059669;color:#fff}
 .rt-daterow{display:flex;gap:6px;align-items:center}
 .rt-todaybtn{flex:0 0 auto;border:1px solid #D7E4FF;background:#F2F6FF;color:#2563EB;border-radius:12px;padding:10px 12px;font-family:inherit;font-size:12px;font-weight:700}
 .rt-sh-btns{display:flex;gap:8px;margin-top:18px}

@@ -2956,31 +2956,17 @@
   var RT_MONTH = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   var RT_YEAR = new Date().getFullYear();
   var RT_BVIEW = 'cards';
-  var RT_BCAT = 'all';
+  var RT_BSTAT = 'all';
   var RT_HAB_EDIT = null;
   var RT_GOAL_NUM = null;
-  var RT_GOAL = { cat: 'fam', st: 'doing' };
+  var RT_GOAL = { st: 'doing' };
   var RT_SHEET_PUSHED = false;   /* 시트를 열 때 history 칸을 하나 밀어, 안드로이드 뒤로가기로 닫기 */
 
   var RT_SUGGEST = ['물 1.5L', '영양제', '무지출', '스트레칭', '일찍 자기'];
-  var RT_CATS = [
-    { id: 'fam',   e: '🏠', name: '가족·윤봄',    short: '가족', cls: 'rtc-fam'   },
-    { id: 'money', e: '💰', name: '가계·절약',    short: '가계', cls: 'rtc-money' },
-    { id: 'trip',  e: '✈️', name: '여행·캠핑',    short: '여행', cls: 'rtc-trip'  },
-    { id: 'me',    e: '🌿', name: '나·건강·취미',  short: '나',   cls: 'rtc-me'    }
-  ];
-  var RT_GOAL_SUGGEST = {
-    fam:   ['매달 가족사진 찍기', '아이와 1박 여행', '가족 생일상 차리기', '주말 산책 10번'],
-    money: ['100만 원 모으기', '무지출 데이 20번', '고정비 10만 원 줄이기', '안 쓰는 물건 30개 정리'],
-    trip:  ['올해 여행 12번', '캠핑 5번 가기', '국내 색칠지도 20곳', '아이들과 바다 보기'],
-    me:    ['책 24권 읽기', '매일 30분 걷기', '자격증 1개 따기', '새 취미 1개 시작']
-  };
 
   /* ---------- 작은 도우미 ---------- */
-  function rtCat(id) {
-    for (var i = 0; i < RT_CATS.length; i++) { if (RT_CATS[i].id === id) return RT_CATS[i]; }
-    return RT_CATS[0];
-  }
+  /* 목표 상태는 달성(⭕ O) / 미달성(✖️ X) 두 가지. 예전 데이터의 'pass' 등은 X로 본다. */
+  function rtSt(s) { return s === 'done' ? 'done' : 'doing'; }
   function rtMK(d) { d = d || RT_MONTH; return d.getFullYear() + '-' + pad2(d.getMonth() + 1); }
   function rtDim(d) { d = d || RT_MONTH; return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); }
   function rtIsThisMonth(d) {
@@ -3280,62 +3266,62 @@
       return '<button class="rt-bcard empty" type="button" data-rtgoal="' + n + '">' +
         '<span class="rt-bnum">' + num + '</span><span class="rt-bt">＋ 목표 적기</span></button>';
     }
-    var c = rtCat(g.cat);
-    var st = g.st === 'done' ? 'done' : (g.st === 'pass' ? 'pass' : 'doing');
-    var mark = st === 'done' ? '✓' : (st === 'pass' ? '–' : '');
-    var meta = c.name;
-    if (st === 'done') meta += g.d ? ' · ' + String(g.d).slice(5).replace('-', '.') + ' 완성' : ' · 완성';
-    return '<button class="rt-bcard ' + c.cls + ' st-' + st + '" type="button" data-rtgoal="' + n + '">' +
+    var st = rtSt(g.st);
+    var meta = st === 'done'
+      ? (g.d ? String(g.d).slice(5).replace('-', '.') + ' 달성' : '달성')
+      : '미달성';
+    return '<button class="rt-bcard st-' + st + '" type="button" data-rtgoal="' + n + '">' +
       '<span class="rt-bnum">' + num + '</span>' +
-      '<span class="rt-bst" aria-hidden="true">' + mark + '</span>' +
+      '<span class="rt-bst" aria-hidden="true">' + (st === 'done' ? '✓' : '') + '</span>' +
       '<span class="rt-bt">' + esc(g.t) + '</span>' +
       '<span class="rt-bm">' + esc(meta) + '</span></button>';
+  }
+  function rtBStatMatch(g) {
+    return RT_BSTAT === 'all' || rtSt(g && g.st) === RT_BSTAT;
   }
   function rtRenderB100() {
     if (!$('#rtCards')) return;
     var yl = $('#rtYearLabel');
     if (yl) yl.textContent = RT_YEAR + '년';
     var map = RT_B100[String(RT_YEAR)] || {};
-    var done = 0, filled = 0, counts = {};
+    var done = 0, filled = 0;
     for (var i = 1; i <= 100; i++) {
       var g = map[i];
       if (!g || !g.t) continue;
       filled++;
-      if (g.cat) counts[g.cat] = (counts[g.cat] || 0) + 1;
-      if (g.st === 'done') done++;
+      if (rtSt(g.st) === 'done') done++;
     }
     if ($('#rtProgN')) $('#rtProgN').textContent = done;
     if ($('#rtProgBar')) $('#rtProgBar').style.width = done + '%';
 
-    var catHtml = '<button class="rt-catc' + (RT_BCAT === 'all' ? ' on' : '') + '" type="button" data-rtbcat="all">전체<span class="n">' + filled + '</span></button>';
-    RT_CATS.forEach(function (c) {
-      catHtml += '<button class="rt-catc' + (RT_BCAT === c.id ? ' on' : '') + '" type="button" data-rtbcat="' + c.id + '">' +
-        c.e + ' ' + c.short + '<span class="n">' + (counts[c.id] || 0) + '</span></button>';
-    });
-    if ($('#rtCats')) $('#rtCats').innerHTML = catHtml;
+    var stHtml = '<button class="rt-bstat' + (RT_BSTAT === 'all' ? ' on' : '') + '" type="button" data-rtbstat="all">전체<span class="n">' + filled + '</span></button>' +
+      '<button class="rt-bstat' + (RT_BSTAT === 'done' ? ' on' : '') + '" type="button" data-rtbstat="done"><i class="rt-lg done"></i>⭕ O<span class="n">' + done + '</span></button>' +
+      '<button class="rt-bstat' + (RT_BSTAT === 'doing' ? ' on' : '') + '" type="button" data-rtbstat="doing"><i class="rt-lg doing"></i>✖️ X<span class="n">' + (filled - done) + '</span></button>';
+    if ($('#rtBStats')) $('#rtBStats').innerHTML = stHtml;
 
     var rows = '';
     for (var n = 1; n <= 100; n++) {
       var gg = map[n];
-      if (RT_BCAT !== 'all' && (!gg || gg.cat !== RT_BCAT)) continue;
+      if (!rtBStatMatch(gg)) continue;
       rows += rtGoalCardHtml(n, gg);
     }
-    if (!rows) rows = '<p class="rt-cards-empty">이 카테고리에는 아직 목표가 없어요</p>';
-    if (RT_BCAT !== 'all') {
+    if (!rows) {
+      rows = '<p class="rt-cards-empty">' + (RT_BSTAT === 'all' ? '아직 적은 목표가 없어요' : '이 상태인 목표가 아직 없어요') + '</p>';
+    }
+    if (RT_BSTAT === 'doing') {
       rows += '<button class="rt-bcard empty rt-badd" type="button" data-rtbadd="1">' +
-        '<span class="rt-bt">＋ ' + esc(rtCat(RT_BCAT).short) + ' 목표 추가</span></button>';
+        '<span class="rt-bt">＋ 새 목표 추가</span></button>';
     }
     if ($('#rtCards')) $('#rtCards').innerHTML = rows;
 
     var gr = '';
     for (var n2 = 1; n2 <= 100; n2++) {
       var g2 = map[n2];
-      var dimc = (RT_BCAT !== 'all' && (!g2 || g2.cat !== RT_BCAT)) ? ' dim' : '';
+      var dimc = rtBStatMatch(g2) ? '' : ' dim';
       if (g2 && g2.t) {
-        var c2 = rtCat(g2.cat);
-        var s2 = g2.st === 'done' ? 'done' : (g2.st === 'pass' ? 'pass' : 'doing');
-        gr += '<button type="button" class="rt-gcell ' + c2.cls + ' st-' + s2 + dimc + '" data-rtgoal="' + n2 +
-          '" title="' + esc(rtNum3(n2) + ' ' + g2.t) + '">' + n2 + '</button>';
+        var s2 = rtSt(g2.st);
+        gr += '<button type="button" class="rt-gcell st-' + s2 + dimc + '" data-rtgoal="' + n2 +
+          '" title="' + esc(rtNum3(n2) + ' ' + g2.t + ' · ' + (s2 === 'done' ? 'O 달성' : 'X 미달성')) + '">' + n2 + '</button>';
       } else {
         gr += '<button type="button" class="rt-gcell' + dimc + '" data-rtgoal="' + n2 +
           '" title="' + rtNum3(n2) + ' 목표 적기">' + n2 + '</button>';
@@ -3343,7 +3329,7 @@
     }
     if ($('#rtGrid100')) $('#rtGrid100').innerHTML = gr;
     if ($('#rtCards')) $('#rtCards').hidden = RT_BVIEW !== 'cards';
-    if ($('#rtGrid100')) $('#rtGrid100').hidden = RT_BVIEW !== 'grid';
+    if ($('#rtGridWrap')) $('#rtGridWrap').hidden = RT_BVIEW !== 'grid';
     $$('#rtBViewSeg [data-rtbview]').forEach(function (b) {
       b.classList.toggle('on', b.getAttribute('data-rtbview') === RT_BVIEW);
     });
@@ -3469,38 +3455,23 @@
 
   /* ---------- 100 시트 ---------- */
   function rtPaintGoalPicks() {
-    $$('#rtGoalCats [data-rtcatpick]').forEach(function (b) {
-      b.classList.toggle('on', b.getAttribute('data-rtcatpick') === RT_GOAL.cat);
-    });
     $$('#rtGoalStatus [data-rtstatus]').forEach(function (b) {
-      b.classList.toggle('on', b.getAttribute('data-rtstatus') === RT_GOAL.st);
+      b.classList.toggle('on', b.getAttribute('data-rtstatus') === rtSt(RT_GOAL.st));
     });
-    var isDone = RT_GOAL.st === 'done';
+    var isDone = rtSt(RT_GOAL.st) === 'done';
     $('#rtGoalDateWrap').hidden = !isDone;
     if (isDone && !$('#rtGoalDate').value) $('#rtGoalDate').value = todayKey();
-  }
-  function rtPaintGoalChips() {
-    var box = $('#rtGoalChips');
-    if (!box) return;
-    var list = RT_GOAL_SUGGEST[RT_GOAL.cat] || [];
-    box.innerHTML = list.map(function (s) {
-      return '<button class="rt-catchip" type="button" data-rtfill-goal="' + esc(s) + '">' + esc(s) + '</button>';
-    }).join('');
   }
   function rtOpenGoal(num) {
     RT_GOAL_NUM = num;
     var g = (RT_B100[String(RT_YEAR)] || {})[num] || null;
-    RT_GOAL = {
-      cat: (g && g.cat) ? g.cat : (RT_BCAT !== 'all' ? RT_BCAT : 'fam'),
-      st: (g && g.st) ? g.st : 'doing'
-    };
+    RT_GOAL = { st: rtSt(g && g.st) };
     $('#rtGoalNum').textContent = rtNum3(num) + ' / 100';
     $('#rtGoalTitle').textContent = g ? '목표 고치기' : '목표 적기';
     $('#rtGoalText').value = g ? (g.t || '') : '';
     $('#rtGoalDate').value = (g && g.d) ? g.d : '';
     $('#rtGoalDel').hidden = !g;
     rtPaintGoalPicks();
-    rtPaintGoalChips();
     rtOpenSheet('rtGoalSheet');
     setTimeout(function () { try { $('#rtGoalText').focus(); } catch (e) {} }, 120);
   }
@@ -3553,8 +3524,8 @@
         rtRenderB100();
         return;
       }
-      if ((el = e.target.closest('[data-rtbcat]'))) {
-        RT_BCAT = el.getAttribute('data-rtbcat');
+      if ((el = e.target.closest('[data-rtbstat]'))) {
+        RT_BSTAT = el.getAttribute('data-rtbstat');
         rtRenderB100();
         return;
       }
@@ -3619,12 +3590,12 @@
       if (!RT_GOAL_NUM) return;
       var t = String($('#rtGoalText').value || '').trim().slice(0, 60);
       if (!t) { toast('목표를 적어 주세요'); return; }
-      var obj = { t: t, cat: RT_GOAL.cat, st: RT_GOAL.st, u: Date.now() };
-      if (RT_GOAL.st === 'done') obj.d = $('#rtGoalDate').value || todayKey();
+      var obj = { t: t, st: rtSt(RT_GOAL.st), u: Date.now() };
+      if (rtSt(RT_GOAL.st) === 'done') obj.d = $('#rtGoalDate').value || todayKey();
       rtPutGoal(RT_GOAL_NUM, obj);
       rtCloseSheets();
       rtRenderB100();
-      toast(RT_GOAL.st === 'done' ? '완성! 정말 잘했어요 🎉' : '목표를 저장했어요');
+      toast(RT_GOAL.st === 'done' ? '달성! 정말 잘했어요 🎉' : '목표를 저장했어요');
     });
     var gd = $('#rtGoalDel');
     if (gd) gd.addEventListener('click', function () {
@@ -3635,23 +3606,9 @@
       rtRenderB100();
       toast('목표를 지웠어요');
     });
-    var gc = $('#rtGoalChips');
-    if (gc) gc.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-rtfill-goal]');
-      if (!b) return;
-      $('#rtGoalText').value = b.getAttribute('data-rtfill-goal');
-      try { $('#rtGoalText').focus(); } catch (er) {}
-    });
-    $$('#rtGoalCats [data-rtcatpick]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        RT_GOAL.cat = b.getAttribute('data-rtcatpick');
-        rtPaintGoalPicks();
-        rtPaintGoalChips();
-      });
-    });
     $$('#rtGoalStatus [data-rtstatus]').forEach(function (b) {
       b.addEventListener('click', function () {
-        RT_GOAL.st = b.getAttribute('data-rtstatus');
+        RT_GOAL.st = rtSt(b.getAttribute('data-rtstatus'));
         rtPaintGoalPicks();
       });
     });

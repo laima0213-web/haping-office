@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=22">
+<link rel="stylesheet" href="styles.css?v=23">
 </head>
 <body>
 
@@ -309,7 +309,7 @@
         <div class="rt-progbar"><i id="rtProgBar" style="width:0%"></i></div>
       </div>
 
-      <div class="rt-cats" id="rtCats" role="group" aria-label="카테고리 고르기"></div>
+      <div class="rt-bstats" id="rtBStats" role="group" aria-label="상태별 보기"></div>
 
       <div class="rt-btools">
         <div class="rt-seg" id="rtBViewSeg">
@@ -320,9 +320,15 @@
       </div>
 
       <div class="rt-cards" id="rtCards"></div>
-      <div class="rt-grid100" id="rtGrid100" hidden></div>
+      <div id="rtGridWrap" hidden>
+        <div class="rt-legend" aria-hidden="true">
+          <span><i class="rt-lg done"></i>⭕ O (달성)</span>
+          <span><i class="rt-lg doing"></i>✖️ X (미달성)</span>
+        </div>
+        <div class="rt-grid100" id="rtGrid100"></div>
+      </div>
 
-      <p class="rt-foot">빈 칸을 눌러 목표를 적어 보세요 · 완성은 달성 날짜가 함께 남아요</p>
+      <p class="rt-foot">빈 칸을 눌러 목표를 적어 보세요 · O로 바꾸면 달성 날짜가 함께 남아요</p>
     </div>
   </section>
 
@@ -701,21 +707,11 @@
 
     <label class="rt-fl" for="rtGoalText">올해의 목표</label>
     <input class="rt-in" id="rtGoalText" type="text" maxlength="60" placeholder="예) 매달 책 2권 읽기">
-    <div class="rt-catchips" id="rtGoalChips"></div>
-
-    <span class="rt-fl">카테고리</span>
-    <div class="rt-pick cats" id="rtGoalCats">
-      <button class="c-fam" type="button" data-rtcatpick="fam">🏠 가족·윤봄</button>
-      <button class="c-money" type="button" data-rtcatpick="money">💰 가계·절약</button>
-      <button class="c-trip" type="button" data-rtcatpick="trip">✈️ 여행·캠핑</button>
-      <button class="c-me" type="button" data-rtcatpick="me">🌿 나·건강·취미</button>
-    </div>
 
     <span class="rt-fl">상태</span>
-    <div class="rt-pick" id="rtGoalStatus">
-      <button type="button" data-rtstatus="doing">진행중</button>
-      <button type="button" data-rtstatus="done">완성!</button>
-      <button type="button" data-rtstatus="pass">패스</button>
+    <div class="rt-pick oss" id="rtGoalStatus">
+      <button type="button" data-rtstatus="doing">✖️ X</button>
+      <button type="button" data-rtstatus="done">⭕ O</button>
     </div>
 
     <div id="rtGoalDateWrap" hidden>
@@ -859,6 +855,6 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=2"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
