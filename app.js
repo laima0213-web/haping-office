@@ -442,6 +442,34 @@
     var n = (TRIPS || []).filter(function (t) { return t && !t.del; }).length;
     return n ? '여행 ' + n + '번' : '여행을 담아 볼까요';
   }
+  /* ✨ 루틴·100 — 이번 달 습관 중 오늘 체크한 수 */
+  function bubRoutine() {
+    if (!Array.isArray(RT_HABITS)) return '오늘 O/X 체크';
+    var t = new Date(), mk = t.getFullYear() + '-' + pad2(t.getMonth() + 1);
+    var hs = rtMonthHabits(mk);
+    if (!hs.length) return '습관 등록하기';
+    var done = 0;
+    hs.forEach(function (h) { if (rtDayVal(mk, t.getDate(), h.id)) done++; });
+    return '오늘 ' + done + '/' + hs.length + ' 체크';
+  }
+  /* 🎁 기프티콘 — 이 폰(localStorage) 보관함만 읽어요 */
+  function bubGift() {
+    var arr = [];
+    try {
+      var p = JSON.parse(localStorage.getItem('haping_gifticons_v1') || 'null');
+      arr = Array.isArray(p) ? p : (p && Array.isArray(p.items) ? p.items : []);
+    } catch (e) { arr = []; }
+    var base = midnight(new Date()).getTime(), n = 0, soon = 0;
+    arr.forEach(function (x) {
+      if (!x || x.used === true) return;
+      var has = /^\d{4}-\d{2}-\d{2}$/.test(String(x.exp || ''));
+      var dd = has ? Math.round((midnight(parseKey(x.exp)).getTime() - base) / 86400000) : null;
+      if (dd !== null && dd < 0) return;
+      n++;
+      if (dd !== null && dd <= 7) soon++;
+    });
+    return n ? (n + '장 · 임박 ' + soon + '장') : '보관함 열기';
+  }
   function paintBubbles() {
     bubSet('family', bubFamily(DATA.state));
     /* 가계부는 mybudget@family.local 계정 소유(ledgers/…)라 비서실 로그인으로는 읽을 수 없어요(권한 없음). 숫자 대신 안내만 둡니다. */
@@ -450,6 +478,8 @@
     bubSet('fridge', bubFridge(DATA.fridge));
     bubSet('workbook', bubBooks());
     bubSet('trip', bubTrip());
+    bubSet('routine', bubRoutine());
+    bubSet('gift', bubGift());
   }
 
   /* 라운지로 돌아오면 다시 읽어 말풍선을 최신으로 (읽기 전용 · 15초에 한 번만) */
@@ -3132,6 +3162,7 @@
     }).join('');
   }
   function rtRenderQuick() {
+    bubSet('routine', bubRoutine());
     var box = $('#rtQuick');
     var isCur = rtIsThisMonth(RT_MONTH);
     var todayBox = $('#rtTodayBox');
@@ -3820,6 +3851,7 @@
       var av = $('#todayGiftAvail'); if (av) av.textContent = st.n + '장';
       var sn = $('#todayGiftSoon'); if (sn) sn.textContent = st.soon + '장';
       var sp = $('#todayGiftSoonPill'); if (sp) sp.classList.toggle('none', st.soon === 0);
+      bubSet('gift', bubGift());
 
       var blank = $('#gfBlank');
       var none = GF.length === 0;

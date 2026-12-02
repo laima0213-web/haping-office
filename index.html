@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=20">
+<link rel="stylesheet" href="styles.css?v=21">
 </head>
 <body>
 
@@ -66,15 +66,15 @@
         </span>
       </div>
       <div class="mapwrap" id="mapWrap">
-        <img class="mapimg" src="office-map.jpg" alt="하핑 비서실 6개 앱 라운지" draggable="false">
+        <img class="mapimg" src="office-map.jpg" alt="하핑 비서실 8개 앱 라운지" draggable="false">
 
         <button class="obadge b-family" type="button" data-app="family">
           <span class="obn">🏠 윤봄패밀리</span><span class="obt" data-bub="family">오늘도 화이팅!</span>
         </button>
-        <button class="obadge b-budget" type="button" data-app="budget">
+        <button class="obadge b-budget tup" type="button" data-app="budget">
           <span class="obn">💰 우리집 가계부</span><span class="obt" data-bub="budget">예산은 앱에서</span>
         </button>
-        <button class="obadge b-academy" type="button" data-app="academy">
+        <button class="obadge b-academy tup" type="button" data-app="academy">
           <span class="obn">🎒 학원 스케줄</span><span class="obt" data-bub="academy">오늘 일정은?</span>
         </button>
         <button class="obadge b-workbook" type="button" data-goto="workbook">
@@ -86,8 +86,14 @@
         <button class="obadge b-trip" type="button" data-goto="travel">
           <span class="obn">✈️ 우리집 여행</span><span class="obt" data-bub="trip">여행 지도</span>
         </button>
+        <button class="obadge b-routine tleft" type="button" data-goto="routine100">
+          <span class="obn">✨ 루틴·100</span><span class="obt" data-bub="routine">오늘 O/X 체크</span>
+        </button>
+        <button class="obadge b-gift tright" type="button" data-goto="gift">
+          <span class="obn">🎁 기프티콘</span><span class="obt" data-bub="gift">보관함 열기</span>
+        </button>
       </div>
-      <p class="mapnote">말풍선을 누르면 비서실 안에서 앱이 열려요 · 노란 병아리 문제집 · 민트 공룡 가계부</p>
+      <p class="mapnote">말풍선을 누르면 비서실 안에서 앱이 열려요 · 파랑새 루틴·100 · 강아지 기프티콘</p>
     </div>
 
     <h2 class="sech">우리 앱 바로 가기</h2>
@@ -846,6 +852,6 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=2"></script>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>
