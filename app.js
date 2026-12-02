@@ -139,6 +139,7 @@
       setConn('warn', '가족 암호를 넣으면 요약이 채워져요');
       $('#authBox').hidden = false;
       renderUnconnected();
+      rtNote();
       loadMemosRemote(true);
       return;
     }
@@ -159,6 +160,7 @@
       wbRemoteLoad();
       trRemoteLoad();
       krRemoteLoad();
+      rtRemoteLoad();
     }).catch(function () {
       setConn('err', '가족 앱 기록을 읽지 못했어요 · 잠시 뒤 다시');
       renderUnconnected();
@@ -2902,6 +2904,739 @@
   krRenderFills();
   krBadge();
   krNote();
+
+  /* ============================================================
+     11. ✨ 나의 루틴·100 (Firebase 잎 경로 office_routine 전용)
+        habits/{id} · logs/{YYYY-MM}/{day}/{habitId} · bucket100/{year}/{num}
+        — office_routine 밖의 경로는 읽지도 쓰지도 않습니다.
+     ============================================================ */
+  var RT_HAB_PATH = ROOT + '/office_routine/habits';
+  var RT_LOG_PATH = ROOT + '/office_routine/logs';
+  var RT_B100_PATH = ROOT + '/office_routine/bucket100';
+  var RT_H_LS = 'haping_office_rt_habits_v1';
+  var RT_L_LS = 'haping_office_rt_logs_v1';
+  var RT_B_LS = 'haping_office_rt_bucket100_v1';
+
+  var RT_HABITS = [];          /* [{ id, n, o, f, u }] */
+  var RT_LOGS = {};            /* { 'YYYY-MM': { day: { habitId: 'O'|'X' } } } */
+  var RT_B100 = {};            /* { '2026': { num: { t, cat, st, d, u } } } */
+  var RT_MONTHS_LOADED = {};
+  var RT_YEARS_LOADED = {};
+  var RT_VIEW = 'ox';
+  var RT_MONTH = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  var RT_YEAR = new Date().getFullYear();
+  var RT_BVIEW = 'cards';
+  var RT_BCAT = 'all';
+  var RT_HAB_EDIT = null;
+  var RT_GOAL_NUM = null;
+  var RT_GOAL = { cat: 'fam', st: 'doing' };
+  var RT_SHEET_PUSHED = false;   /* 시트를 열 때 history 칸을 하나 밀어, 안드로이드 뒤로가기로 닫기 */
+
+  var RT_SUGGEST = ['물 1.5L', '영양제', '무지출', '스트레칭', '일찍 자기'];
+  var RT_CATS = [
+    { id: 'fam',   e: '🏠', name: '가족·윤봄',    short: '가족', cls: 'rtc-fam'   },
+    { id: 'money', e: '💰', name: '가계·절약',    short: '가계', cls: 'rtc-money' },
+    { id: 'trip',  e: '✈️', name: '여행·캠핑',    short: '여행', cls: 'rtc-trip'  },
+    { id: 'me',    e: '🌿', name: '나·건강·취미',  short: '나',   cls: 'rtc-me'    }
+  ];
+  var RT_GOAL_SUGGEST = {
+    fam:   ['매달 가족사진 찍기', '아이와 1박 여행', '가족 생일상 차리기', '주말 산책 10번'],
+    money: ['100만 원 모으기', '무지출 데이 20번', '고정비 10만 원 줄이기', '안 쓰는 물건 30개 정리'],
+    trip:  ['올해 여행 12번', '캠핑 5번 가기', '국내 색칠지도 20곳', '아이들과 바다 보기'],
+    me:    ['책 24권 읽기', '매일 30분 걷기', '자격증 1개 따기', '새 취미 1개 시작']
+  };
+
+  /* ---------- 작은 도우미 ---------- */
+  function rtCat(id) {
+    for (var i = 0; i < RT_CATS.length; i++) { if (RT_CATS[i].id === id) return RT_CATS[i]; }
+    return RT_CATS[0];
+  }
+  function rtMK(d) { d = d || RT_MONTH; return d.getFullYear() + '-' + pad2(d.getMonth() + 1); }
+  function rtDim(d) { d = d || RT_MONTH; return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); }
+  function rtIsThisMonth(d) {
+    var n = new Date();
+    return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth();
+  }
+  function rtNum3(n) { return String(n).padStart(3, '0'); }
+  function rtHabitsSorted() {
+    return RT_HABITS.slice().sort(function (a, b) {
+      var oa = Number(a.o) || 0, ob = Number(b.o) || 0;
+      if (oa !== ob) return oa - ob;
+      return String(a.n || '').localeCompare(String(b.n || ''), 'ko');
+    });
+  }
+  function rtMonthHabits(mk) {
+    return rtHabitsSorted().filter(function (h) { return !h.f || String(h.f) <= mk; });
+  }
+  function rtDayVal(mk, day, hid) {
+    var m = RT_LOGS[mk];
+    if (!m) return '';
+    var d = m[day];
+    if (!d) return '';
+    var v = d[hid];
+    return (v === 'O' || v === 'X') ? v : '';
+  }
+  function rtCount(mk, hid) {
+    var m = RT_LOGS[mk] || {}, n = 0;
+    Object.keys(m).forEach(function (d) { if (m[d] && m[d][hid] === 'O') n++; });
+    return n;
+  }
+  function rtSaveFail() { toast('가족 앱에 올리지 못했어요 · 이 폰에 저장했어요'); }
+
+  /* ---------- 저장 (이 폰 + 잎 경로만) ---------- */
+  function rtLoadLocal() {
+    try {
+      var h = JSON.parse(localStorage.getItem(RT_H_LS) || '[]');
+      if (Array.isArray(h)) {
+        RT_HABITS = h.filter(function (x) {
+          return x && typeof x.id === 'string' && typeof x.n === 'string' && x.n.trim();
+        });
+      }
+    } catch (e) { RT_HABITS = []; }
+    try {
+      var l = JSON.parse(localStorage.getItem(RT_L_LS) || '{}');
+      if (l && typeof l === 'object' && !Array.isArray(l)) RT_LOGS = l;
+    } catch (e) { RT_LOGS = {}; }
+    try {
+      var b = JSON.parse(localStorage.getItem(RT_B_LS) || '{}');
+      if (b && typeof b === 'object' && !Array.isArray(b)) RT_B100 = b;
+    } catch (e) { RT_B100 = {}; }
+  }
+  function rtSaveLocal() {
+    try {
+      localStorage.setItem(RT_H_LS, JSON.stringify(RT_HABITS));
+      localStorage.setItem(RT_L_LS, JSON.stringify(RT_LOGS));
+      localStorage.setItem(RT_B_LS, JSON.stringify(RT_B100));
+    } catch (e) {}
+  }
+  function rtNote() {
+    var el = $('#rtSaveNote');
+    if (el) {
+      el.textContent = (signedIn && db)
+        ? '가족 앱과 함께 저장돼요 · 폰을 바꿔도 그대로'
+        : '이 폰에 저장돼요 · 가족 앱에 연결하면 함께 저장돼요';
+    }
+    var c = $('#rtConnect');
+    if (c) c.hidden = !!(signedIn && db);
+  }
+
+  function rtPushHabit(h) {
+    if (!signedIn || !db) { rtNote(); return; }
+    db.ref(RT_HAB_PATH + '/' + h.id).set(h).catch(rtSaveFail);
+  }
+  function rtLogSet(mk, day, hid, val) {
+    var m = RT_LOGS[mk] || (RT_LOGS[mk] = {});
+    var dd = m[day] || (m[day] = {});
+    if (val === 'O' || val === 'X') dd[hid] = val;
+    else delete dd[hid];
+    if (!Object.keys(dd).length) delete m[day];
+    if (!Object.keys(m).length) delete RT_LOGS[mk];
+    rtSaveLocal();
+    if (!signedIn || !db) { rtNote(); return; }
+    var p = RT_LOG_PATH + '/' + mk + '/' + day + '/' + hid;
+    if (val === 'O' || val === 'X') db.ref(p).set(val).catch(rtSaveFail);
+    else db.ref(p).remove().catch(function () {});
+  }
+  function rtPutGoal(num, obj) {
+    var y = String(RT_YEAR);
+    var map = RT_B100[y] || (RT_B100[y] = {});
+    if (obj) map[num] = obj; else delete map[num];
+    if (!Object.keys(map).length) delete RT_B100[y];
+    rtSaveLocal();
+    if (!signedIn || !db) { rtNote(); return; }
+    var p = RT_B100_PATH + '/' + y + '/' + num;
+    if (obj) db.ref(p).set(obj).catch(rtSaveFail);
+    else db.ref(p).remove().catch(function () {});
+  }
+
+  /* ---------- 원격 읽기·병합 ---------- */
+  function rtMergeHabits(obj) {
+    var map = {};
+    RT_HABITS.forEach(function (h) { map[h.id] = h; });
+    Object.keys(obj || {}).forEach(function (id) {
+      var r = obj[id];
+      if (!r || typeof r !== 'object' || typeof r.n !== 'string' || !r.n.trim()) return;
+      r.id = id;
+      var cur = map[id];
+      if (!cur || (Number(r.u) || 0) > (Number(cur.u) || 0)) map[id] = r;
+    });
+    RT_HABITS = Object.keys(map).map(function (k) { return map[k]; });
+  }
+  function rtMergeLogs(mk, obj) {
+    var out = {};
+    var local = RT_LOGS[mk] || {};
+    Object.keys(local).forEach(function (day) { out[day] = Object.assign({}, local[day]); });
+    Object.keys(obj || {}).forEach(function (day) {
+      var r = obj[day];
+      if (!r || typeof r !== 'object') return;
+      var merged = Object.assign({}, out[day] || {});
+      Object.keys(r).forEach(function (hid) {
+        var v = r[hid];
+        if (v === 'O' || v === 'X') merged[hid] = v;
+      });
+      out[day] = merged;
+    });
+    RT_LOGS[mk] = out;
+  }
+  function rtMergeB100(y, obj) {
+    var map = {};
+    var cur = RT_B100[y] || {};
+    Object.keys(cur).forEach(function (k) { map[k] = cur[k]; });
+    Object.keys(obj || {}).forEach(function (n) {
+      var r = obj[n];
+      if (!r || typeof r !== 'object' || typeof r.t !== 'string' || !r.t.trim()) return;
+      var c = map[n];
+      if (!c || (Number(r.u) || 0) > (Number(c.u) || 0)) map[n] = r;
+    });
+    RT_B100[y] = map;
+  }
+  function rtEnsureMonthRemote(force) {
+    if (!signedIn || !db) return;
+    var mk = rtMK(RT_MONTH);
+    if (RT_MONTHS_LOADED[mk] && !force) return;
+    RT_MONTHS_LOADED[mk] = 1;
+    db.ref(RT_LOG_PATH + '/' + mk).once('value').then(function (snap) {
+      rtMergeLogs(mk, snap.val());
+      rtSaveLocal();
+      if (rtMK(RT_MONTH) === mk) rtRenderOx();
+    }).catch(function () { RT_MONTHS_LOADED[mk] = 0; });
+  }
+  function rtLoadYear(y) {
+    if (!signedIn || !db) return;
+    var k = String(y);
+    db.ref(RT_B100_PATH + '/' + k).once('value').then(function (snap) {
+      rtMergeB100(k, snap.val());
+      RT_YEARS_LOADED[k] = 1;
+      rtSaveLocal();
+      if (String(RT_YEAR) === k) rtRenderB100();
+    }).catch(function () {});
+  }
+  function rtRemoteLoad() {
+    if (!signedIn || !db) { rtNote(); return; }
+    db.ref(RT_HAB_PATH).once('value').then(function (snap) {
+      rtMergeHabits(snap.val());
+      rtSaveLocal();
+      rtRenderAll();
+      rtNote();
+    }).catch(function () { rtNote(); });
+    rtLoadYear(RT_YEAR);
+    rtEnsureMonthRemote(true);
+  }
+
+  /* ---------- 매일 O/X 그리기 ---------- */
+  function rtPaintSuggest() {
+    var box = $('#rtSuggest');
+    if (!box) return;
+    box.innerHTML = RT_SUGGEST.map(function (s) {
+      return '<button class="rt-chip" type="button" data-rtqh="' + esc(s) + '">' + esc(s) + '</button>';
+    }).join('');
+  }
+  function rtRenderQuick() {
+    var box = $('#rtQuick');
+    var isCur = rtIsThisMonth(RT_MONTH);
+    var todayBox = $('#rtTodayBox');
+    if (todayBox) todayBox.hidden = !isCur;
+    if (!isCur || !box) return;
+    var t = new Date();
+    var label = $('#rtTodayLabel');
+    if (label) label.textContent = (t.getMonth() + 1) + '월 ' + t.getDate() + '일 오늘 체크';
+    var mk = rtMK(RT_MONTH);
+    var hs = rtMonthHabits(mk);
+    if (!hs.length) {
+      box.innerHTML = '<span class="rt-quick-empty">습관을 추가하면 여기서 바로 누를 수 있어요</span>';
+      return;
+    }
+    box.innerHTML = hs.map(function (h) {
+      var v = rtDayVal(mk, t.getDate(), h.id);
+      var st = v === 'O' ? '성공' : (v === 'X' ? '실패' : '미체크');
+      return '<button class="rt-q" type="button" data-rtq="' + esc(h.id) + '" aria-label="' + esc(h.n) + ' 오늘 ' + st + '">' +
+        '<span class="rt-qn">' + esc(h.n) + '</span>' +
+        '<span class="rt-qc' + (v ? ' v-' + v.toLowerCase() : '') + '">' + (v || '○') + '</span>' +
+      '</button>';
+    }).join('');
+  }
+  function rtRenderOx(keepScroll) {
+    if (!$('#rtMatrix')) return;
+    var scKeep = $('#rtMatrixScroll');
+    var slKeep = (keepScroll && scKeep) ? scKeep.scrollLeft : null;
+    var mk = rtMK(RT_MONTH), dim = rtDim(RT_MONTH);
+    var isCur = rtIsThisMonth(RT_MONTH);
+    var t = new Date();
+    var ml = $('#rtMonthLabel');
+    if (ml) ml.textContent = RT_MONTH.getFullYear() + '년 ' + (RT_MONTH.getMonth() + 1) + '월';
+
+    rtRenderQuick();
+
+    var hs = rtMonthHabits(mk);
+    var has = hs.length > 0;
+    var card = $('#rtMatrixCard'), empty = $('#rtEmptyCard'), topc = $('#rtTopCard');
+    if (card) card.hidden = !has;
+    if (empty) empty.hidden = has;
+    if (topc) topc.hidden = !has;
+    if (!has) {
+      $('#rtMatrix').innerHTML = '';
+      var tl = $('#rtTopList'); if (tl) tl.innerHTML = '';
+      rtPaintSuggest();
+      return;
+    }
+
+    var head = '<thead><tr><th class="rt-th-h" scope="col"><div class="rt-thh"><span>습관</span></div></th>';
+    for (var d = 1; d <= dim; d++) {
+      head += '<th class="rt-th-d' + (isCur && d === t.getDate() ? ' is-today' : '') + '" scope="col">' + d + '</th>';
+    }
+    head += '<th class="rt-th-s" scope="col">합계</th></tr></thead>';
+
+    var body = '<tbody>';
+    var tops = [];
+    hs.forEach(function (h) {
+      var ok = rtCount(mk, h.id);
+      var pct = Math.round(ok / dim * 100);
+      tops.push({ n: h.n, ok: ok, pct: pct });
+      body += '<tr><th class="rt-h" scope="row">' +
+        '<button class="rt-hname" type="button" data-rthab="' + esc(h.id) + '" title="눌러서 이름 고치기">' + esc(h.n) + '</button></th>';
+      for (var dd = 1; dd <= dim; dd++) {
+        var v = rtDayVal(mk, dd, h.id);
+        body += '<td class="rt-d"><button type="button" class="rt-cell' +
+          (v ? ' v-' + v.toLowerCase() : '') + (isCur && dd === t.getDate() ? ' is-today' : '') +
+          '" data-rtcell="1" data-h="' + esc(h.id) + '" data-d="' + dd +
+          '" aria-label="' + esc(h.n) + ' ' + dd + '일 ' + (v === 'O' ? '성공' : v === 'X' ? '실패' : '미체크') + '">' +
+          (v || '') + '</button></td>';
+      }
+      body += '<td class="rt-s"><div class="rt-sum"><b>' + ok + '<i>/' + dim + '</i></b>' +
+        '<small>(' + pct + '%)</small><span class="rt-bar"><i style="width:' + pct + '%"></i></span></div></td></tr>';
+    });
+    body += '</tbody>';
+    $('#rtMatrix').innerHTML = head + body;
+
+    tops.sort(function (a, b) { return b.ok - a.ok || b.pct - a.pct; });
+    var sub = $('#rtTopSub');
+    if (sub) sub.textContent = (RT_MONTH.getMonth() + 1) + '월 ' + dim + '일 기준';
+    var tl2 = $('#rtTopList');
+    if (tl2) {
+      tl2.innerHTML = tops.map(function (x, i) {
+        return '<li class="rt-toprow">' +
+          '<span class="rt-rank' + (i < 3 ? ' r' + (i + 1) : '') + '">' + (i + 1) + '</span>' +
+          '<span class="rt-tl-name">' + esc(x.n) + '</span>' +
+          '<span class="rt-tl-bar"><i style="width:' + x.pct + '%"></i></span>' +
+          '<span class="rt-tl-pct">' + x.pct + '%</span>' +
+          '<span class="rt-tl-cnt">' + x.ok + '/' + dim + '</span>' +
+        '</li>';
+      }).join('');
+    }
+
+    var sc = $('#rtMatrixScroll');
+    if (sc) {
+      if (slKeep !== null) {
+        sc.scrollLeft = slKeep;
+      } else if (isCur) {
+        requestAnimationFrame(function () {
+          var cell = sc.querySelector('.rt-th-d.is-today');
+          if (!cell) return;
+          var cr = cell.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+          var target = (cr.left - sr.left) + sc.scrollLeft - (sc.clientWidth / 2) + (cr.width / 2);
+          sc.scrollLeft = Math.max(0, target);
+        });
+      } else {
+        sc.scrollLeft = 0;
+      }
+    }
+  }
+
+  /* ---------- 올해 100가지 그리기 ---------- */
+  function rtGoalCardHtml(n, g) {
+    var num = rtNum3(n);
+    if (!g || !g.t) {
+      return '<button class="rt-bcard empty" type="button" data-rtgoal="' + n + '">' +
+        '<span class="rt-bnum">' + num + '</span><span class="rt-bt">＋ 목표 적기</span></button>';
+    }
+    var c = rtCat(g.cat);
+    var st = g.st === 'done' ? 'done' : (g.st === 'pass' ? 'pass' : 'doing');
+    var mark = st === 'done' ? '✓' : (st === 'pass' ? '–' : '');
+    var meta = c.name;
+    if (st === 'done') meta += g.d ? ' · ' + String(g.d).slice(5).replace('-', '.') + ' 완성' : ' · 완성';
+    return '<button class="rt-bcard ' + c.cls + ' st-' + st + '" type="button" data-rtgoal="' + n + '">' +
+      '<span class="rt-bnum">' + num + '</span>' +
+      '<span class="rt-bst" aria-hidden="true">' + mark + '</span>' +
+      '<span class="rt-bt">' + esc(g.t) + '</span>' +
+      '<span class="rt-bm">' + esc(meta) + '</span></button>';
+  }
+  function rtRenderB100() {
+    if (!$('#rtCards')) return;
+    var yl = $('#rtYearLabel');
+    if (yl) yl.textContent = RT_YEAR + '년';
+    var map = RT_B100[String(RT_YEAR)] || {};
+    var done = 0, filled = 0, counts = {};
+    for (var i = 1; i <= 100; i++) {
+      var g = map[i];
+      if (!g || !g.t) continue;
+      filled++;
+      if (g.cat) counts[g.cat] = (counts[g.cat] || 0) + 1;
+      if (g.st === 'done') done++;
+    }
+    if ($('#rtProgN')) $('#rtProgN').textContent = done;
+    if ($('#rtProgBar')) $('#rtProgBar').style.width = done + '%';
+
+    var catHtml = '<button class="rt-catc' + (RT_BCAT === 'all' ? ' on' : '') + '" type="button" data-rtbcat="all">전체<span class="n">' + filled + '</span></button>';
+    RT_CATS.forEach(function (c) {
+      catHtml += '<button class="rt-catc' + (RT_BCAT === c.id ? ' on' : '') + '" type="button" data-rtbcat="' + c.id + '">' +
+        c.e + ' ' + c.short + '<span class="n">' + (counts[c.id] || 0) + '</span></button>';
+    });
+    if ($('#rtCats')) $('#rtCats').innerHTML = catHtml;
+
+    var rows = '';
+    for (var n = 1; n <= 100; n++) {
+      var gg = map[n];
+      if (RT_BCAT !== 'all' && (!gg || gg.cat !== RT_BCAT)) continue;
+      rows += rtGoalCardHtml(n, gg);
+    }
+    if (!rows) rows = '<p class="rt-cards-empty">이 카테고리에는 아직 목표가 없어요</p>';
+    if (RT_BCAT !== 'all') {
+      rows += '<button class="rt-bcard empty rt-badd" type="button" data-rtbadd="1">' +
+        '<span class="rt-bt">＋ ' + esc(rtCat(RT_BCAT).short) + ' 목표 추가</span></button>';
+    }
+    if ($('#rtCards')) $('#rtCards').innerHTML = rows;
+
+    var gr = '';
+    for (var n2 = 1; n2 <= 100; n2++) {
+      var g2 = map[n2];
+      var dimc = (RT_BCAT !== 'all' && (!g2 || g2.cat !== RT_BCAT)) ? ' dim' : '';
+      if (g2 && g2.t) {
+        var c2 = rtCat(g2.cat);
+        var s2 = g2.st === 'done' ? 'done' : (g2.st === 'pass' ? 'pass' : 'doing');
+        gr += '<button type="button" class="rt-gcell ' + c2.cls + ' st-' + s2 + dimc + '" data-rtgoal="' + n2 +
+          '" title="' + esc(rtNum3(n2) + ' ' + g2.t) + '">' + n2 + '</button>';
+      } else {
+        gr += '<button type="button" class="rt-gcell' + dimc + '" data-rtgoal="' + n2 +
+          '" title="' + rtNum3(n2) + ' 목표 적기">' + n2 + '</button>';
+      }
+    }
+    if ($('#rtGrid100')) $('#rtGrid100').innerHTML = gr;
+    if ($('#rtCards')) $('#rtCards').hidden = RT_BVIEW !== 'cards';
+    if ($('#rtGrid100')) $('#rtGrid100').hidden = RT_BVIEW !== 'grid';
+    $$('#rtBViewSeg [data-rtbview]').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-rtbview') === RT_BVIEW);
+    });
+    var bs = $('#rtB100Sub');
+    if (bs) bs.textContent = filled ? filled + '개 적음' : '올해 100가지';
+  }
+
+  function rtRenderSwitch() {
+    $$('[data-rtview]').forEach(function (b) {
+      var on = b.getAttribute('data-rtview') === RT_VIEW;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if ($('#rtOxView')) $('#rtOxView').hidden = RT_VIEW !== 'ox';
+    if ($('#rtB100View')) $('#rtB100View').hidden = RT_VIEW !== 'b100';
+  }
+  function rtRenderAll() {
+    rtRenderSwitch();
+    rtRenderOx();
+    rtRenderB100();
+    rtNote();
+  }
+
+  /* ---------- 동작 ---------- */
+  function rtShiftMonth(delta) {
+    RT_MONTH = new Date(RT_MONTH.getFullYear(), RT_MONTH.getMonth() + delta, 1);
+    rtRenderOx();
+    rtEnsureMonthRemote();
+  }
+  function rtShiftYear(delta) {
+    RT_YEAR += delta;
+    rtRenderB100();
+    rtLoadYear(RT_YEAR);
+  }
+  function rtCycle(hid, day) {
+    var mk = rtMK(RT_MONTH);
+    var cur = rtDayVal(mk, day, hid);
+    var nxt = cur === 'O' ? 'X' : (cur === 'X' ? '' : 'O');
+    rtLogSet(mk, day, hid, nxt);
+    rtRenderOx(true);
+  }
+  function rtAddHabit(name) {
+    var n = String(name || '').trim().slice(0, 20);
+    if (!n) { toast('습관 이름을 적어 주세요'); return false; }
+    var dup = RT_HABITS.filter(function (h) { return h.n === n; })[0];
+    if (dup) { toast('이미 있는 습관이에요'); return false; }
+    var maxO = 0;
+    RT_HABITS.forEach(function (h) { maxO = Math.max(maxO, Number(h.o) || 0); });
+    var h = {
+      id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      n: n, o: maxO + 1, f: rtMK(RT_MONTH), u: Date.now()
+    };
+    RT_HABITS.push(h);
+    rtSaveLocal();
+    rtPushHabit(h);
+    rtRenderOx();
+    toast('"' + n + '" 습관을 시작했어요');
+    return true;
+  }
+  function rtRenameHabit(id, name) {
+    var h = RT_HABITS.filter(function (x) { return x.id === id; })[0];
+    if (!h) return false;
+    var n = String(name || '').trim().slice(0, 20);
+    if (!n) { toast('습관 이름을 적어 주세요'); return false; }
+    h.n = n;
+    h.u = Date.now();
+    rtSaveLocal();
+    rtPushHabit(h);
+    rtRenderOx();
+    toast('이름을 고쳤어요');
+    return true;
+  }
+  function rtDeleteHabit(id) {
+    var h = RT_HABITS.filter(function (x) { return x.id === id; })[0];
+    if (!h) return;
+    RT_HABITS = RT_HABITS.filter(function (x) { return x.id !== id; });
+    Object.keys(RT_LOGS).forEach(function (mk) {
+      Object.keys(RT_LOGS[mk]).forEach(function (day) {
+        delete RT_LOGS[mk][day][id];
+        if (!Object.keys(RT_LOGS[mk][day]).length) delete RT_LOGS[mk][day];
+      });
+      if (!Object.keys(RT_LOGS[mk]).length) delete RT_LOGS[mk];
+    });
+    rtSaveLocal();
+    if (signedIn && db) {
+      db.ref(RT_HAB_PATH + '/' + id).remove().catch(function () {
+        toast('가족 앱에서 지우지 못했어요 · 잠시 뒤 다시');
+      });
+    } else rtNote();
+    rtRenderOx();
+    toast('습관을 지웠어요');
+  }
+
+  /* ---------- 습관 시트 ---------- */
+  function rtPaintHabitChips() {
+    var box = $('#rtHabitChips');
+    if (!box) return;
+    box.innerHTML = RT_SUGGEST.map(function (s) {
+      return '<button class="rt-catchip" type="button" data-rtfill-habit="' + esc(s) + '">' + esc(s) + '</button>';
+    }).join('');
+  }
+  /* 시트 열기 — 뒤로가기(popstate)가 시트를 닫도록 history 칸을 하나 밀어 둡니다 */
+  function rtOpenSheet(id) {
+    var el = $('#' + id);
+    if (!el) return;
+    el.hidden = false;
+    if (RT_SHEET_PUSHED) return;
+    try {
+      history.pushState({ rtSheet: id }, '', location.pathname + location.search + location.hash);
+      RT_SHEET_PUSHED = true;
+    } catch (e) { RT_SHEET_PUSHED = false; }
+  }
+  function rtOpenHabit(id) {
+    RT_HAB_EDIT = id || null;
+    var h = id ? RT_HABITS.filter(function (x) { return x.id === id; })[0] : null;
+    $('#rtHabitTitle').textContent = h ? '습관 고치기' : '습관 추가';
+    $('#rtHabitName').value = h ? h.n : '';
+    $('#rtHabitDel').hidden = !h;
+    rtPaintHabitChips();
+    rtOpenSheet('rtHabitSheet');
+    setTimeout(function () { try { $('#rtHabitName').focus(); } catch (e) {} }, 120);
+  }
+
+  /* ---------- 100 시트 ---------- */
+  function rtPaintGoalPicks() {
+    $$('#rtGoalCats [data-rtcatpick]').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-rtcatpick') === RT_GOAL.cat);
+    });
+    $$('#rtGoalStatus [data-rtstatus]').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-rtstatus') === RT_GOAL.st);
+    });
+    var isDone = RT_GOAL.st === 'done';
+    $('#rtGoalDateWrap').hidden = !isDone;
+    if (isDone && !$('#rtGoalDate').value) $('#rtGoalDate').value = todayKey();
+  }
+  function rtPaintGoalChips() {
+    var box = $('#rtGoalChips');
+    if (!box) return;
+    var list = RT_GOAL_SUGGEST[RT_GOAL.cat] || [];
+    box.innerHTML = list.map(function (s) {
+      return '<button class="rt-catchip" type="button" data-rtfill-goal="' + esc(s) + '">' + esc(s) + '</button>';
+    }).join('');
+  }
+  function rtOpenGoal(num) {
+    RT_GOAL_NUM = num;
+    var g = (RT_B100[String(RT_YEAR)] || {})[num] || null;
+    RT_GOAL = {
+      cat: (g && g.cat) ? g.cat : (RT_BCAT !== 'all' ? RT_BCAT : 'fam'),
+      st: (g && g.st) ? g.st : 'doing'
+    };
+    $('#rtGoalNum').textContent = rtNum3(num) + ' / 100';
+    $('#rtGoalTitle').textContent = g ? '목표 고치기' : '목표 적기';
+    $('#rtGoalText').value = g ? (g.t || '') : '';
+    $('#rtGoalDate').value = (g && g.d) ? g.d : '';
+    $('#rtGoalDel').hidden = !g;
+    rtPaintGoalPicks();
+    rtPaintGoalChips();
+    rtOpenSheet('rtGoalSheet');
+    setTimeout(function () { try { $('#rtGoalText').focus(); } catch (e) {} }, 120);
+  }
+  function rtCloseSheets(fromPop) {
+    var a = $('#rtHabitSheet'), b = $('#rtGoalSheet');
+    var wasOpen = !!((a && !a.hidden) || (b && !b.hidden));
+    if (a) a.hidden = true;
+    if (b) b.hidden = true;
+    if (!RT_SHEET_PUSHED) { return; }
+    RT_SHEET_PUSHED = false;
+    if (fromPop !== true && wasOpen) {
+      try { history.back(); } catch (e) {}
+    }
+  }
+
+  /* ---------- 이벤트 ---------- */
+  function rtBind() {
+    var pane = $('#pane-routine100');
+    if (!pane) return;
+
+    pane.addEventListener('click', function (e) {
+      var el;
+      if ((el = e.target.closest('[data-rtcell]'))) {
+        rtCycle(el.getAttribute('data-h'), Number(el.getAttribute('data-d')));
+        return;
+      }
+      if ((el = e.target.closest('[data-rtq]'))) {
+        if (rtIsThisMonth(RT_MONTH)) rtCycle(el.getAttribute('data-rtq'), new Date().getDate());
+        return;
+      }
+      if ((el = e.target.closest('[data-rtqh]'))) {
+        rtAddHabit(el.getAttribute('data-rtqh'));
+        return;
+      }
+      if ((el = e.target.closest('[data-rtadd]'))) {
+        rtOpenHabit(null);
+        return;
+      }
+      if ((el = e.target.closest('[data-rthab]'))) {
+        rtOpenHabit(el.getAttribute('data-rthab'));
+        return;
+      }
+      if ((el = e.target.closest('[data-rtview]'))) {
+        RT_VIEW = el.getAttribute('data-rtview');
+        rtRenderAll();
+        return;
+      }
+      if ((el = e.target.closest('[data-rtbview]'))) {
+        RT_BVIEW = el.getAttribute('data-rtbview');
+        rtRenderB100();
+        return;
+      }
+      if ((el = e.target.closest('[data-rtbcat]'))) {
+        RT_BCAT = el.getAttribute('data-rtbcat');
+        rtRenderB100();
+        return;
+      }
+      if ((el = e.target.closest('[data-rtbadd]'))) {
+        var free = 1;
+        var mp = RT_B100[String(RT_YEAR)] || {};
+        while (free <= 100 && mp[free] && mp[free].t) free++;
+        if (free > 100) { toast('100칸이 모두 찼어요 🎉'); return; }
+        rtOpenGoal(free);
+        return;
+      }
+      if ((el = e.target.closest('[data-rtgoal]'))) {
+        rtOpenGoal(Number(el.getAttribute('data-rtgoal')));
+        return;
+      }
+    });
+
+    var prev = $('#rtPrev'); if (prev) prev.addEventListener('click', function () { rtShiftMonth(-1); });
+    var next = $('#rtNext'); if (next) next.addEventListener('click', function () { rtShiftMonth(1); });
+    var yp = $('#rtYearPrev'); if (yp) yp.addEventListener('click', function () { rtShiftYear(-1); });
+    var yn = $('#rtYearNext'); if (yn) yn.addEventListener('click', function () { rtShiftYear(1); });
+    var conn = $('#rtConnect');
+    if (conn) conn.addEventListener('click', function () {
+      showTab('today');
+      toast('요약 탭에서 가족 암호를 한 번만 넣어 주세요');
+    });
+
+    $$('[data-rtclose]').forEach(function (b) { b.addEventListener('click', rtCloseSheets); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') rtCloseSheets(); });
+    window.addEventListener('popstate', function () {
+      if (RT_SHEET_PUSHED) rtCloseSheets(true);
+    });
+
+    var hf = $('#rtHabitForm');
+    if (hf) hf.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var v = String($('#rtHabitName').value || '').trim();
+      if (!v) { toast('습관 이름을 적어 주세요'); return; }
+      var ok = RT_HAB_EDIT ? rtRenameHabit(RT_HAB_EDIT, v) : rtAddHabit(v);
+      if (ok) rtCloseSheets();
+    });
+    var hd = $('#rtHabitDel');
+    if (hd) hd.addEventListener('click', function () {
+      if (!RT_HAB_EDIT) return;
+      var h = RT_HABITS.filter(function (x) { return x.id === RT_HAB_EDIT; })[0];
+      if (!h) return;
+      if (!window.confirm('"' + h.n + '" 습관을 지울까요?\n이 습관의 O/X 기록도 함께 지워져요.')) return;
+      rtDeleteHabit(RT_HAB_EDIT);
+      rtCloseSheets();
+    });
+    var hc = $('#rtHabitChips');
+    if (hc) hc.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-rtfill-habit]');
+      if (!b) return;
+      $('#rtHabitName').value = b.getAttribute('data-rtfill-habit');
+      try { $('#rtHabitName').focus(); } catch (er) {}
+    });
+
+    var gf = $('#rtGoalForm');
+    if (gf) gf.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!RT_GOAL_NUM) return;
+      var t = String($('#rtGoalText').value || '').trim().slice(0, 60);
+      if (!t) { toast('목표를 적어 주세요'); return; }
+      var obj = { t: t, cat: RT_GOAL.cat, st: RT_GOAL.st, u: Date.now() };
+      if (RT_GOAL.st === 'done') obj.d = $('#rtGoalDate').value || todayKey();
+      rtPutGoal(RT_GOAL_NUM, obj);
+      rtCloseSheets();
+      rtRenderB100();
+      toast(RT_GOAL.st === 'done' ? '완성! 정말 잘했어요 🎉' : '목표를 저장했어요');
+    });
+    var gd = $('#rtGoalDel');
+    if (gd) gd.addEventListener('click', function () {
+      if (!RT_GOAL_NUM) return;
+      if (!window.confirm('이 목표를 지울까요?')) return;
+      rtPutGoal(RT_GOAL_NUM, null);
+      rtCloseSheets();
+      rtRenderB100();
+      toast('목표를 지웠어요');
+    });
+    var gc = $('#rtGoalChips');
+    if (gc) gc.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-rtfill-goal]');
+      if (!b) return;
+      $('#rtGoalText').value = b.getAttribute('data-rtfill-goal');
+      try { $('#rtGoalText').focus(); } catch (er) {}
+    });
+    $$('#rtGoalCats [data-rtcatpick]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        RT_GOAL.cat = b.getAttribute('data-rtcatpick');
+        rtPaintGoalPicks();
+        rtPaintGoalChips();
+      });
+    });
+    $$('#rtGoalStatus [data-rtstatus]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        RT_GOAL.st = b.getAttribute('data-rtstatus');
+        rtPaintGoalPicks();
+      });
+    });
+    var gt = $('#rtGoalToday');
+    if (gt) gt.addEventListener('click', function () { $('#rtGoalDate').value = todayKey(); });
+
+    /* 루틴·100 탭을 열 때마다 오늘 날짜·기록을 새로 그려요 */
+    $$('.tab').forEach(function (b) {
+      if (b.dataset.tab === 'routine100') b.addEventListener('click', function () { rtRenderAll(); });
+    });
+  }
+
+  rtLoadLocal();
+  rtBind();
+  rtRenderAll();
+  rtNote();
 
   /* ============================================================
      🖥️ 인앱 앱 뷰어 — 앱을 새 창이 아닌 비서실 안에서 열고, 뒤로가기로 돌아오기

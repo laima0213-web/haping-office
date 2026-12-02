@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=18">
+<link rel="stylesheet" href="styles.css?v=19">
 </head>
 <body>
 
@@ -35,6 +35,9 @@
   </button>
   <button class="tab" role="tab" data-tab="routine" aria-selected="false">
     <span class="tico t-green">🗓️</span><span class="tlabel">루틴</span>
+  </button>
+  <button class="tab" role="tab" data-tab="routine100" aria-selected="false">
+    <span class="tico t-sky">✨</span><span class="tlabel">루틴·100</span>
   </button>
   <button class="tab" role="tab" data-tab="memo" aria-selected="false">
     <span class="tico t-purple">📝</span><span class="tlabel">메모</span>
@@ -172,6 +175,88 @@
     <h2 class="sech">하핑이가 챙기는 정기 루틴</h2>
     <div class="rlist" id="routineList"></div>
     <p class="foot">루틴 알림은 하핑이가 정해 둔 시간에 찾아와요 ✉️</p>
+  </section>
+
+  <!-- ================= ✨ 나의 루틴·100 ================= -->
+  <section class="pane rt" id="pane-routine100" role="tabpanel" aria-labelledby="rtTitle">
+    <h2 class="rt-title" id="rtTitle">나의 루틴·100</h2>
+
+    <div class="rt-switch" role="tablist" aria-label="루틴·100 보기">
+      <button class="rt-sw on" type="button" data-rtview="ox" role="tab" aria-selected="true">매일 O/X</button>
+      <button class="rt-sw" type="button" data-rtview="b100" role="tab" aria-selected="false">올해 100가지</button>
+    </div>
+
+    <p class="rt-save" id="rtSaveNote">이 폰에 저장돼요</p>
+    <button class="rt-connect" type="button" id="rtConnect" hidden>가족 앱에 연결하고 폰 바꿔도 남게 하기 ›</button>
+
+    <!-- ── 기능 1: 매일 O/X ── -->
+    <div id="rtOxView">
+      <div class="rt-month">
+        <button class="rt-mnav" type="button" id="rtPrev" aria-label="이전 달">‹</button>
+        <div class="rt-mlabel" id="rtMonthLabel">2026년 12월</div>
+        <button class="rt-mnav" type="button" id="rtNext" aria-label="다음 달">›</button>
+      </div>
+
+      <div class="rt-today" id="rtTodayBox">
+        <div class="rt-today-h"><b id="rtTodayLabel">12월 2일 오늘 체크</b><span>한 번 누르면 O · 두 번이면 X</span></div>
+        <div class="rt-quick" id="rtQuick"></div>
+      </div>
+
+      <div class="rt-card rt-matrixcard" id="rtMatrixCard">
+        <div class="rt-cardh">
+          <h3>이번 달 기록</h3>
+          <button class="rt-addbtn" type="button" data-rtadd="1">＋ 습관 추가</button>
+        </div>
+        <div class="rt-scroll" id="rtMatrixScroll">
+          <table class="rt-matrix" id="rtMatrix"></table>
+        </div>
+      </div>
+
+      <div class="rt-card" id="rtEmptyCard" hidden>
+        <div class="rt-empty">
+          <div class="rt-et">아직 습관이 없어요</div>
+          <div class="rt-es">아래 추천을 누르면 1초 만에 시작돼요</div>
+          <div class="rt-chips" id="rtSuggest"></div>
+          <button class="rt-moreadd" type="button" data-rtadd="1">＋ 직접 적을게요</button>
+        </div>
+      </div>
+
+      <div class="rt-card" id="rtTopCard" hidden>
+        <div class="rt-cardh"><h3>이달의 달성률 TOP</h3><span class="rt-sub" id="rtTopSub"></span></div>
+        <ol class="rt-toplist" id="rtTopList"></ol>
+      </div>
+
+      <p class="rt-foot">이전 달에 만든 습관은 다음 달에도 이어져요 · 셀을 누르면 빈칸 → O → X</p>
+    </div>
+
+    <!-- ── 기능 2: 올해 100가지 ── -->
+    <div id="rtB100View" hidden>
+      <div class="rt-month">
+        <button class="rt-mnav" type="button" id="rtYearPrev" aria-label="이전 해">‹</button>
+        <div class="rt-mlabel" id="rtYearLabel">2026년</div>
+        <button class="rt-mnav" type="button" id="rtYearNext" aria-label="다음 해">›</button>
+      </div>
+
+      <div class="rt-prog">
+        <div class="rt-prog-t"><b id="rtProgN">0</b> / 100 완성</div>
+        <div class="rt-progbar"><i id="rtProgBar" style="width:0%"></i></div>
+      </div>
+
+      <div class="rt-cats" id="rtCats" role="group" aria-label="카테고리 고르기"></div>
+
+      <div class="rt-btools">
+        <div class="rt-seg" id="rtBViewSeg">
+          <button class="on" type="button" data-rtbview="cards">카드</button>
+          <button type="button" data-rtbview="grid">10×10 한눈에</button>
+        </div>
+        <span class="rt-sub" id="rtB100Sub"></span>
+      </div>
+
+      <div class="rt-cards" id="rtCards"></div>
+      <div class="rt-grid100" id="rtGrid100" hidden></div>
+
+      <p class="rt-foot">빈 칸을 눌러 목표를 적어 보세요 · 완성은 달성 날짜가 함께 남아요</p>
+    </div>
   </section>
 
   <!-- ================= 📝 메모 ================= -->
@@ -524,6 +609,64 @@
   </div>
 </div>
 
+<!-- ===== ✨ 습관 추가·수정 시트 ===== -->
+<div class="rt-sheet" id="rtHabitSheet" hidden>
+  <div class="rt-sheet-bg" data-rtclose></div>
+  <form class="rt-sheet-card" id="rtHabitForm" autocomplete="off">
+    <div class="rt-sh-h"><b id="rtHabitTitle">습관 추가</b><button class="rt-sh-x" type="button" data-rtclose aria-label="닫기">×</button></div>
+    <label class="rt-fl" for="rtHabitName">습관 이름</label>
+    <input class="rt-in" id="rtHabitName" type="text" maxlength="20" placeholder="예) 물 1.5L">
+    <div class="rt-catchips" id="rtHabitChips"></div>
+    <div class="rt-sh-btns">
+      <button class="rt-b-del" type="button" id="rtHabitDel" hidden>지우기</button>
+      <button class="rt-b-cancel" type="button" data-rtclose>닫기</button>
+      <button class="rt-b-save" type="submit">저장</button>
+    </div>
+  </form>
+</div>
+
+<!-- ===== ✨ 올해 100가지 목표 시트 ===== -->
+<div class="rt-sheet" id="rtGoalSheet" hidden>
+  <div class="rt-sheet-bg" data-rtclose></div>
+  <form class="rt-sheet-card" id="rtGoalForm" autocomplete="off">
+    <div class="rt-sh-h"><b id="rtGoalTitle">목표 적기</b><button class="rt-sh-x" type="button" data-rtclose aria-label="닫기">×</button></div>
+    <div class="rt-num" id="rtGoalNum">001 / 100</div>
+
+    <label class="rt-fl" for="rtGoalText">올해의 목표</label>
+    <input class="rt-in" id="rtGoalText" type="text" maxlength="60" placeholder="예) 매달 책 2권 읽기">
+    <div class="rt-catchips" id="rtGoalChips"></div>
+
+    <span class="rt-fl">카테고리</span>
+    <div class="rt-pick cats" id="rtGoalCats">
+      <button class="c-fam" type="button" data-rtcatpick="fam">🏠 가족·윤봄</button>
+      <button class="c-money" type="button" data-rtcatpick="money">💰 가계·절약</button>
+      <button class="c-trip" type="button" data-rtcatpick="trip">✈️ 여행·캠핑</button>
+      <button class="c-me" type="button" data-rtcatpick="me">🌿 나·건강·취미</button>
+    </div>
+
+    <span class="rt-fl">상태</span>
+    <div class="rt-pick" id="rtGoalStatus">
+      <button type="button" data-rtstatus="doing">진행중</button>
+      <button type="button" data-rtstatus="done">완성!</button>
+      <button type="button" data-rtstatus="pass">패스</button>
+    </div>
+
+    <div id="rtGoalDateWrap" hidden>
+      <label class="rt-fl" for="rtGoalDate">달성 날짜</label>
+      <div class="rt-daterow">
+        <input class="rt-in" id="rtGoalDate" type="date">
+        <button class="rt-todaybtn" type="button" id="rtGoalToday">오늘</button>
+      </div>
+    </div>
+
+    <div class="rt-sh-btns">
+      <button class="rt-b-del" type="button" id="rtGoalDel" hidden>지우기</button>
+      <button class="rt-b-cancel" type="button" data-rtclose>닫기</button>
+      <button class="rt-b-save" type="submit">저장</button>
+    </div>
+  </form>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -532,6 +675,6 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=2"></script>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>
