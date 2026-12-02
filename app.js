@@ -70,6 +70,28 @@
     });
   })();
 
+  /* 1-c. 💬 말풍선 ON/OFF (기본 ON · 이 폰에 기억) */
+  (function () {
+    var BUBBLE_LS = 'haping_office_bubble_v1';
+    var wrap = $('#mapWrap'), btn = $('#mapBubble');
+    if (!wrap || !btn) return;
+    var on = true;
+    try { on = localStorage.getItem(BUBBLE_LS) !== 'off'; } catch (e) {}
+    function paint() {
+      wrap.classList.toggle('nobubble', !on);
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var lab = btn.querySelector('b');
+      if (lab) lab.textContent = on ? 'ON' : 'OFF';
+    }
+    paint();
+    btn.addEventListener('click', function () {
+      on = !on;
+      paint();
+      try { localStorage.setItem(BUBBLE_LS, on ? 'on' : 'off'); } catch (e) {}
+    });
+  })();
+
   /* ============================================================
      2. 가족 앱 연결 (읽기 전용)
      ============================================================ */
@@ -288,6 +310,7 @@
     setSum('family', '오늘 기록은 앱에서');
     setSum('academy', '오늘 일정은 앱에서');
     setSum('fridge', '냉장고 속은 앱에서');
+    paintBubbles();
   }
 
   function setSum(key, text) {
@@ -364,6 +387,108 @@
     setSum('fridge', '냉장 ' + s.fridge + ' · 냉동 ' + s.freezer + (s.soon.length ? ' · 임박 ' + s.soon.length : ''));
   }
 
+  /* ---------- 💬 라운지 말풍선 — 앱이 읽은 실제 상태를 짧게 ---------- */
+  function bubSet(key, text) {
+    var el = document.querySelector('[data-bub="' + key + '"]');
+    if (!el || el.textContent === text) return;
+    el.textContent = text;
+    el.classList.remove('upd');
+    void el.offsetWidth;
+    el.classList.add('upd');
+  }
+  function bubFamily(st) {
+    if (!st) return '오늘도 화이팅!';
+    var ids = kidIds(st);
+    if (!ids.length) return '오늘도 화이팅!';
+    var text = ids.map(function (id) { return kidName(st, id) + ' ' + fmtNum(kidPoint(st, id)) + 'P'; }).join(' · ');
+    return text.length > 20 ? '오늘도 화이팅!' : text;
+  }
+  function bubAcademy(ac) {
+    if (!ac || !(ac.academies || []).length) return '아직 일정이 없어요';
+    var rows = academyToday(ac);
+    return rows.length ? '오늘 일정 ' + rows.length + '개' : '오늘 일정 없어요';
+  }
+  function bubFridge(f) {
+    var s = fridgeSummary(f);
+    if (!s.fridge && !s.freezer) return '냉장고가 비었어요';
+    return s.soon.length ? '임박 재료 ' + s.soon.length + '개' : '신선해요!';
+  }
+  function bubBooks() {
+    var doing = 0, done = 0;
+    (books || []).forEach(function (b) {
+      var st = (b && b.status) || 'doing';
+      if (st === 'doing') doing++;
+      else if (st === 'done') done++;
+    });
+    if (doing) return '진행 중 ' + doing + '권';
+    if (done) return '다 읽었어요';
+    return '아직 비어 있어요';
+  }
+  function bubTrip() {
+    var today = todayKey(), next = null;
+    (TRIPS || []).forEach(function (t) {
+      if (!t || t.del || !t.start) return;
+      var s = String(t.start);
+      if (s >= today && (!next || s < String(next.start))) next = t;
+    });
+    if (next) {
+      var dd = Math.round((parseKey(next.start) - midnight(new Date())) / 86400000);
+      return dd === 0 ? '오늘 떠나요!' : '여행 D-' + dd;
+    }
+    var colored = Object.keys(KR || {}).filter(function (c) { return KR[c] && KR[c].col && !KR[c].del; }).length;
+    if (colored) return '방문 지역 ' + colored + '곳';
+    var n = (TRIPS || []).filter(function (t) { return t && !t.del; }).length;
+    return n ? '여행 ' + n + '번' : '여행을 담아 볼까요';
+  }
+  function paintBubbles() {
+    bubSet('family', bubFamily(DATA.state));
+    /* 가계부는 mybudget@family.local 계정 소유(ledgers/…)라 비서실 로그인으로는 읽을 수 없어요(권한 없음). 숫자 대신 안내만 둡니다. */
+    bubSet('budget', '예산은 앱에서');
+    bubSet('academy', bubAcademy(DATA.academy));
+    bubSet('fridge', bubFridge(DATA.fridge));
+    bubSet('workbook', bubBooks());
+    bubSet('trip', bubTrip());
+  }
+
+  /* 라운지로 돌아오면 다시 읽어 말풍선을 최신으로 (읽기 전용 · 15초에 한 번만) */
+  var BUB_AT = 0, BUB_BUSY = false;
+  function bubbleRefresh(deep) {
+    if (!signedIn || !db || BUB_BUSY) return;
+    var nowMs = Date.now();
+    if (nowMs - BUB_AT < 15000) return;
+    BUB_AT = nowMs;
+    BUB_BUSY = true;
+    var jobs = [
+      db.ref(ROOT + '/state').once('value'),
+      db.ref(ROOT + '/academy/yunbom_schedule_v1').once('value'),
+      db.ref(ROOT + '/fridge/eunhye_fridge_v1').once('value')
+    ];
+    if (deep) {
+      jobs.push(db.ref(WB_PATH).once('value'));
+      jobs.push(db.ref(TR_PATH).once('value'));
+      jobs.push(db.ref(KR_PATH).once('value'));
+    }
+    Promise.all(jobs).then(function (res) {
+      DATA.state = res[0].val();
+      DATA.academy = res[1].val();
+      DATA.fridge = res[2].val();
+      if (deep) {
+        wbMergeRemote(res[3].val());
+        wbSaveLocal();
+        var all = res[4].val() || {};
+        Object.keys(all).forEach(function (id) {
+          var r = all[id];
+          if (r && typeof r === 'object') { delete r.planB; delete r.pack; }
+        });
+        trMergeRemote(all);
+        trSaveLocal();
+        krMergeRemote(res[5].val());
+        krSaveLocal();
+      }
+      paintBubbles();
+    }).catch(function () {}).then(function () { BUB_BUSY = false; });
+  }
+
   function renderAll() {
     renderKids(DATA.state);
     renderAcademy(DATA.academy);
@@ -372,6 +497,7 @@
       var ids = kidIds(DATA.state);
       setSum('family', ids.map(function (id) { return kidName(DATA.state, id) + ' ' + kidPoint(DATA.state, id) + 'P'; }).join(' · '));
     }
+    paintBubbles();
   }
 
   /* ============================================================
@@ -644,6 +770,7 @@
       wbSaveLocal();
       wbRender();
       wbNote();
+      paintBubbles();
     }).catch(function () { wbNote(); });
   }
   function wbNote() {
@@ -1224,6 +1351,7 @@
       trRenderList();
       if (TRV.id) trOpenTrip(TRV.id, true);
       trNote();
+      paintBubbles();
       trSeedPushOnce(all);
     }).catch(function () { trNote(); });
   }
@@ -2490,6 +2618,7 @@
       krSaveLocal();
       krRenderFills();
       krNote();
+      paintBubbles();
       krSeedPushOnce(v);
     }).catch(function () { krNote(); });
   }
@@ -2741,12 +2870,24 @@
     }
   }
 
-  /* 탭 이동 시 여행 화면 갱신 */
+  /* 탭 이동 시 여행 화면 갱신 · 라운지로 돌아오면 말풍선 최신으로 */
   var trBaseShowTab = showTab;
   showTab = function (name) {
     trBaseShowTab(name);
     if (name === 'travel') trOnShow();
+    if (name === 'map') bubbleRefresh(false);
   };
+
+  /* 폰으로 다시 들어오면 말풍선을 전부 다시 읽어 최신 상태로 (읽기 전용) */
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) bubbleRefresh(true);
+  });
+
+  /* 라운지를 보고 있는 동안에는 3분에 한 번만 가볍게 다시 읽어요 (작은 경로 3개) */
+  setInterval(function () {
+    var pane = $('#pane-map');
+    if (!document.hidden && pane && pane.classList.contains('on')) bubbleRefresh(false);
+  }, 180000);
 
   trLoadLocal();
   trExLoadLocal();

@@ -76,7 +76,8 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 /* ---------- 오피스 맵 (아늑한 6인 라운지) ---------- */
 .mapcard{background:var(--card);border-radius:26px;padding:8px 8px 4px;box-shadow:var(--shadow)}
 .maptop{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 5px 7px}
-.maplabel{font-family:"Jua",sans-serif;font-size:12.5px;color:#8A6A50;letter-spacing:-.2px}
+.maplabel{font-family:"Jua",sans-serif;font-size:12.5px;color:#8A6A50;letter-spacing:-.2px;flex:0 0 auto}
+.maptools{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}
 .motionbtn{
   display:inline-flex;align-items:center;gap:4px;border:0;cursor:pointer;
   background:#F4EEE3;color:#96795E;border-radius:999px;padding:5px 10px 6px;
@@ -89,37 +90,59 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .motionbtn:active{transform:scale(.97)}
 .mapwrap{position:relative;border-radius:20px;overflow:hidden;background:#F7EEE1}
 .mapimg{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
-/* 6개 방 · 동물 머리 위 클릭 말풍선 */
+/* 6개 방 · 동물 머리 위 클릭 말풍선 (방 이름 + 지금 상태 두 줄) */
 .obadge{
   position:absolute;transform:translate(-50%,calc(-100% - 3px));
-  border:0;white-space:nowrap;cursor:pointer;
-  background:rgba(255,253,249,.97);border-radius:999px;padding:4px 9px 5px;
-  box-shadow:0 5px 13px rgba(140,105,78,.25),0 0 0 1.5px rgba(255,255,255,.85) inset;
-  font-family:"Jua",sans-serif;font-size:clamp(10.5px,2.95vw,12.5px);color:#6B4B36;
-  letter-spacing:-.3px;line-height:1.25;
-  transition:transform .15s ease,box-shadow .15s ease;
+  border:0;cursor:pointer;text-align:center;
+  display:flex;flex-direction:column;align-items:center;gap:0;
+  max-width:42%;padding:2px 8px 3px;
+  background:rgba(255,253,249,.97);border-radius:11px;
+  box-shadow:0 5px 13px rgba(140,105,78,.22),0 0 0 1.5px rgba(255,255,255,.85) inset;
+  line-height:1.2;
+  transition:transform .15s ease,box-shadow .15s ease,opacity .2s ease,visibility .2s ease;
   animation:bubbleFloat 3.8s ease-in-out infinite;
+}
+.obn{
+  display:block;font-family:"Jua",sans-serif;font-size:8.5px;color:#B09A86;
+  letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
+}
+.obt{
+  display:block;font-family:"Jua",sans-serif;font-size:clamp(10px,2.75vw,11.5px);color:#6B4B36;
+  letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
 }
 .obadge::after{
   content:"";position:absolute;left:50%;bottom:-4px;width:7px;height:7px;
   transform:translateX(-50%) rotate(45deg);background:rgba(255,253,249,.97);border-radius:1px;
 }
 .obadge:active{transform:translate(-50%,calc(-100% - 3px)) scale(.96)}
+/* 상태 문구가 바뀔 때 살짝 떠오르기 */
+@keyframes bubUpd{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.obt.upd{animation:bubUpd .4s ease}
 /* 둥실둥실 — translate 속성만 움직여 위치·눌림 효과와 싸우지 않게 */
 @keyframes bubbleFloat{
   0%,100%{translate:0 0}
   50%{translate:0 -3.6px}
 }
 .mapwrap.nomotion .obadge{animation:none;translate:0 0}
+/* 💬 말풍선 OFF — 지도만 깔끔하게 */
+.mapwrap.nobubble .obadge{opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,calc(-100% - 3px)) scale(.94)}
 @media (prefers-reduced-motion:reduce){.obadge{animation:none;translate:0 0}}
 /* 위치: 왼쪽 위 하얀 토끼 · 왼쪽 아래 판다 · 아래 책상 공룡 · 오른쪽 아래 곰 · 가운데 핑크 토끼 · 오른쪽 위 병아리 */
 .b-family{left:26.9%;top:21.8%;animation-delay:-.2s}
-.b-trip{left:20.6%;top:50.2%;background:#E7F1FB;color:#46709B;box-shadow:0 5px 13px rgba(110,150,200,.3),0 0 0 1.5px rgba(255,255,255,.9) inset;animation-delay:-1.4s}
+.b-family .obn{color:#C98E9C}
+.b-trip{left:20.6%;top:50.2%;background:#E7F1FB;box-shadow:0 5px 13px rgba(110,150,200,.3),0 0 0 1.5px rgba(255,255,255,.9) inset;animation-delay:-1.4s}
+.b-trip .obn{color:#7FA3C9}
+.b-trip .obt{color:#46709B}
 .b-trip::after{background:#E7F1FB}
 .b-budget{left:42.3%;top:64.4%;animation-delay:-2.6s}
+.b-budget .obn{color:#7FA98F}
 .b-fridge{left:72.4%;top:56.2%;animation-delay:-3.2s}
+.b-fridge .obn{color:#B08A66}
 .b-academy{left:58.4%;top:34.6%;animation-delay:-.9s}
-.b-workbook{left:62.2%;top:24%;background:#EAF7EF;color:#4B7A62;box-shadow:0 5px 13px rgba(96,150,120,.3),0 0 0 1.5px rgba(255,255,255,.9) inset;animation-delay:-2.1s}
+.b-academy .obn{color:#C88C9A}
+.b-workbook{left:62.2%;top:24%;background:#EAF7EF;box-shadow:0 5px 13px rgba(96,150,120,.3),0 0 0 1.5px rgba(255,255,255,.9) inset;animation-delay:-2.1s}
+.b-workbook .obn{color:#6E9C82}
+.b-workbook .obt{color:#4B7A62}
 .b-workbook::after{background:#EAF7EF}
 .mapnote{text-align:center;font-size:11px;color:var(--ink3);margin:7px 0 6px;word-break:keep-all;line-height:1.45}
 
@@ -231,7 +254,11 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 
 /* 아주 좁은 폰(≤340px)에서도 배지 글씨가 잘리지 않게 */
 @media (max-width:340px){
-  .obadge{font-size:10px;padding:3px 7px 4px}
+  .obadge{padding:2px 6px 3px}
+  .obn{font-size:8px}
+  .obt{font-size:10px}
+  .maptools{gap:4px}
+  .motionbtn{font-size:10px;padding:4px 8px 5px}
   .tlabel{font-size:10.5px}
   .tab .tico{width:38px;height:38px;font-size:17px}
 }
