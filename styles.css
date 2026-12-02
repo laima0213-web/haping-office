@@ -40,21 +40,23 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .sub{margin-top:4px;font-size:12px;color:var(--ink3)}
 
 /* ---------- 탭 ---------- */
-.tabs{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;margin-bottom:14px}
+/* 8개 탭 — 390px 폰에서 넘침 없이 4×2로 */
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:12px}
 .tab{
-  border:2px solid transparent;border-radius:18px;background:transparent;min-width:0;
-  padding:8px 1px 7px;display:flex;flex-direction:column;align-items:center;gap:4px;
+  border:2px solid transparent;border-radius:14px;background:transparent;min-width:0;
+  padding:7px 3px;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:5px;
   transition:transform .16s ease,box-shadow .16s ease,background .16s ease;
 }
 .tab .tico{
-  width:34px;height:34px;border-radius:12px;display:grid;place-items:center;font-size:16px;
+  width:26px;height:26px;border-radius:9px;display:grid;place-items:center;font-size:13px;flex:0 0 26px;
   box-shadow:inset 0 -2px 0 rgba(255,255,255,.55);
   transition:transform .16s ease;
 }
 .t-pink{background:var(--pink)} .t-yellow{background:var(--yellow)}
 .t-green{background:var(--green)} .t-purple{background:var(--purple)}
 .t-mint{background:var(--mint)} .t-sky{background:var(--sky)}
-.tlabel{font-family:"Jua",sans-serif;font-size:9.5px;color:var(--ink2);white-space:nowrap;letter-spacing:-.4px}
+.t-gift{background:#FFE3CE}
+.tlabel{font-family:"Jua",sans-serif;font-size:10.5px;color:var(--ink2);white-space:nowrap;letter-spacing:-.5px}
 .tab.on{background:var(--card);box-shadow:var(--shadow-s);transform:translateY(-1px)}
 .tab.on .tico{transform:scale(1.04)}
 .tab.on .tlabel{color:var(--ink)}
@@ -259,8 +261,9 @@ button{font-family:inherit;color:inherit;cursor:pointer}
   .obt{font-size:10px}
   .maptools{gap:4px}
   .motionbtn{font-size:10px;padding:4px 8px 5px}
-  .tlabel{font-size:10.5px}
-  .tab .tico{width:38px;height:38px;font-size:17px}
+  .tlabel{font-size:9.5px;letter-spacing:-.6px}
+  .tab{gap:4px;padding:7px 2px}
+  .tab .tico{width:23px;height:23px;flex-basis:23px;font-size:12px;border-radius:8px}
 }
 
 /* ============================================================
@@ -883,3 +886,174 @@ body.avon{overflow:hidden}
   .rt-th-h{min-width:80px;width:80px;max-width:80px}
   .rt-hname{max-width:75px}
 }
+
+/* ============================================================
+   🎁 기프티콘 보관함 (어른용 심플·모던)
+   ============================================================ */
+.gf{color:#111827;font-family:"Noto Sans KR",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif}
+.gfhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 2px 9px}
+.gftitle{font-family:inherit;font-size:19px;font-weight:800;letter-spacing:-.7px;color:#111827;margin:0}
+.gfmini{border:1px solid #E5E7EB;background:#fff;border-radius:999px;padding:6px 11px;font-family:inherit;font-size:11.5px;font-weight:700;color:#4B5563;white-space:nowrap;box-shadow:0 1px 3px rgba(17,24,39,.04)}
+.gfmini:active{background:#F3F4F6}
+
+/* 상단 요약 2칸 */
+.gfsum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.gfsumc{background:#fff;border-radius:16px;padding:10px 13px 11px;box-shadow:0 2px 9px rgba(17,24,39,.05)}
+.gfsuml{display:block;font-size:11px;font-weight:700;color:#9CA3AF;letter-spacing:-.2px}
+.gfsumv{display:block;margin-top:2px;font-size:15.5px;font-weight:800;letter-spacing:-.6px;color:#111827;font-variant-numeric:tabular-nums}
+.gfsumc.hot{background:#FFF1F1;box-shadow:0 2px 9px rgba(239,68,68,.10)}
+.gfsumc.hot .gfsumv{color:#EF4444}
+
+/* 필터 칩 */
+.gffilters{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px}
+.gfchip{border:1px solid #E5E7EB;background:#fff;color:#6B7280;border-radius:999px;padding:6px 11px;font-family:inherit;font-size:11.5px;font-weight:700;letter-spacing:-.3px;white-space:nowrap;transition:background .14s,color .14s,border-color .14s}
+.gfchip.on{background:#111827;border-color:#111827;color:#fff}
+.gfchip:active{transform:scale(.97)}
+.gfchip.gfu{}
+.gfchip.gfu b{font-weight:800;font-size:10.5px;background:#F3F4F6;color:#6B7280;border-radius:999px;padding:1px 5px 2px;margin-left:2px}
+.gfchip.gfu.on b{background:rgba(255,255,255,.2);color:#fff}
+
+/* 검색 */
+.gffind{width:100%;border:1px solid #E5E7EB;background:#fff;border-radius:13px;padding:10px 13px;font-family:inherit;font-size:13px;color:#111827;margin-bottom:10px;box-shadow:0 1px 3px rgba(17,24,39,.04)}
+.gffind::placeholder{color:#B0B6BF}
+.gffind:focus{outline:none;border-color:#9CA3AF}
+
+/* 목록 카드 */
+.gflist{display:flex;flex-direction:column;gap:9px}
+.gfc{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 10px rgba(17,24,39,.07)}
+.gfch{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 13px;color:#fff}
+.gfcb{font-size:12.5px;font-weight:800;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gfce{font-size:10.5px;font-weight:600;opacity:.9;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gfcbody{padding:9px 13px 10px}
+.gfctop{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.gfccat{display:block;font-size:10px;font-weight:700;color:#9CA3AF;letter-spacing:-.1px}
+.gfcname{display:block;margin-top:2px;font-size:13.5px;font-weight:700;color:#111827;letter-spacing:-.3px;line-height:1.32;word-break:break-all}
+.gfdd{flex:0 0 auto;font-size:11.5px;font-weight:800;color:#6B7280;font-variant-numeric:tabular-nums;padding-top:9px}
+.gfdd.warn{color:#EF4444}
+.gfdd.today{background:#EF4444;color:#fff;border-radius:999px;padding:3px 8px;margin-top:6px;font-size:11px}
+.gfdd.exp{color:#B0B6BF}
+.gfcfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;border-top:1px dashed #EEF0F3;padding-top:8px}
+.gfcval{font-size:11.5px;font-weight:700;color:#6B7280;letter-spacing:-.2px}
+.gfopen{border:0;background:#111827;color:#fff;border-radius:999px;padding:6px 13px 7px;font-family:inherit;font-size:11.5px;font-weight:700;letter-spacing:-.2px}
+.gfopen:active{transform:scale(.97)}
+.gfc.used{opacity:.6}
+.gfc.used .gfch{filter:saturate(.55)}
+.gfc.used .gfopen{background:#9CA3AF}
+
+/* 빈 상태 */
+.gfblank{background:#fff;border-radius:18px;padding:26px 16px 24px;text-align:center;box-shadow:0 2px 10px rgba(17,24,39,.05)}
+.gfblankico{font-size:34px;line-height:1;margin-bottom:8px}
+.gfblank b{display:block;font-size:13.5px;font-weight:800;color:#374151;letter-spacing:-.3px}
+.gfblank span{display:block;margin-top:4px;font-size:11.5px;color:#9CA3AF}
+.gfblank[hidden]{display:none}
+
+/* 추가 버튼 */
+.gfadd{width:100%;margin-top:11px;border:0;background:#111827;color:#fff;border-radius:14px;padding:12px 0;font-family:inherit;font-size:13.5px;font-weight:800;letter-spacing:-.3px}
+.gfadd:active{transform:scale(.99);background:#1F2937}
+
+/* 저장 안내·백업 */
+.gfsave{margin:13px 2px 4px;text-align:center}
+.gfsavenote{margin:0;font-size:10.5px;color:#9CA3AF;line-height:1.5}
+.gfsavenote b{color:#6B7280}
+.gfsavebtns{display:flex;justify-content:center;gap:6px;margin-top:7px}
+.gfsavebtns button{border:1px solid #E5E7EB;background:#fff;border-radius:999px;padding:5px 12px;font-family:inherit;font-size:11px;font-weight:700;color:#6B7280}
+.gfsavebtns button:active{background:#F3F4F6}
+
+/* 오늘 요약 카드 */
+.gfs-row{display:flex;align-items:center;gap:6px;width:100%;border:0;background:#F7F8FA;border-radius:14px;padding:9px 10px}
+.gfs-pill{font-size:11.5px;font-weight:700;color:#6B7280;background:#fff;border-radius:999px;padding:5px 10px;letter-spacing:-.2px;white-space:nowrap;flex:0 0 auto}
+.gfs-pill b{font-weight:800;color:#111827;font-variant-numeric:tabular-nums}
+.gfs-pill.urgent b{color:#EF4444}
+.gfs-pill.urgent.none b{color:#111827}
+.gfs-go{margin-left:auto;font-size:11.5px;font-weight:800;color:#9CA3AF;white-space:nowrap;flex:0 0 auto}
+
+input[type=file][hidden]{display:none}
+
+/* ---------- 시트 · 모달 공통 ---------- */
+.gfmodal{position:fixed;inset:0;z-index:66;display:flex;align-items:flex-end;justify-content:center}
+.gfmodal[hidden]{display:none}
+.gfmodal-bg{position:absolute;inset:0;background:rgba(17,24,39,.42)}
+.gfcard{
+  position:relative;width:100%;max-width:520px;max-height:92vh;overflow:auto;
+  background:#fff;border-radius:22px 22px 0 0;padding:15px 16px calc(15px + env(safe-area-inset-bottom));
+  box-shadow:0 -10px 30px rgba(17,24,39,.22);color:#111827;
+  font-family:"Noto Sans KR",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;
+}
+.gfcard-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.gfcard-h b{font-size:15px;font-weight:800;letter-spacing:-.4px}
+.gfx{border:0;background:#F1F3F7;border-radius:10px;width:30px;height:30px;font-size:17px;line-height:1;color:#6B7280;font-family:inherit}
+
+/* 사진 */
+.gfshot{display:block;width:100%;border:1.5px dashed #DDE1E7;background:#FAFBFC;border-radius:14px;padding:0;overflow:hidden;margin:4px 0 2px}
+.gfshot img[hidden]{display:none}
+.gfshot img{display:block;width:100%;max-height:230px;object-fit:contain;background:#F3F4F6}
+.gfshotempty{display:flex;flex-direction:column;align-items:center;gap:1px;padding:17px 10px;color:#6B7280}
+.gfshotempty i{font-style:normal;font-size:21px;line-height:1.2}
+.gfshotempty b{font-size:12.5px;font-weight:700}
+.gfshotempty em{font-style:normal;font-size:11px;color:#9CA3AF}
+.gfshotrow{display:flex;gap:6px;justify-content:flex-end;margin-bottom:2px}
+.gfshotrow button{border:1px solid #E5E7EB;background:#fff;border-radius:999px;padding:4px 10px;font-family:inherit;font-size:10.5px;font-weight:700;color:#6B7280}
+.gfshotrow[hidden]{display:none}
+
+/* 입력 */
+.gffl{display:block;font-size:11.5px;font-weight:700;color:#6B7280;margin:11px 0 5px;letter-spacing:-.2px}
+.gffl em{font-style:normal;font-weight:600;color:#B0B6BF;font-size:10.5px}
+.gfin{width:100%;border:1px solid #E3E8F0;border-radius:12px;padding:10px 12px;font-family:inherit;font-size:14px;color:#111827;background:#FBFCFE}
+.gfin:focus{outline:2px solid #C7D8FF;outline-offset:-1px;border-color:#A9C4FF;background:#fff}
+.gfare{resize:vertical;min-height:56px;font-size:13px;line-height:1.5}
+.gfrow{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.gfchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.gfchips button{border:1px solid #E3E8F0;background:#fff;border-radius:999px;padding:5px 10px;font-family:inherit;font-size:11.5px;font-weight:600;color:#4B5563}
+.gfchips button:active{background:#EFF4FF;border-color:#C7D8FF;color:#2563EB}
+.gfseg{display:flex;gap:6px}
+.gfseg button{flex:1;border:1px solid #E3E8F0;background:#fff;border-radius:12px;padding:9px 4px 10px;font-family:inherit;font-size:12px;font-weight:700;color:#4B5563;letter-spacing:-.3px}
+.gfseg button.on{background:#111827;border-color:#111827;color:#fff}
+
+/* 시트 버튼 */
+.gfbtns{display:flex;gap:8px;margin-top:16px}
+.gfbtns button{border:0;border-radius:13px;padding:12px 0;font-family:inherit;font-size:14px;font-weight:800;flex:1;letter-spacing:-.3px}
+.gfbtns button[hidden]{display:none}
+.gfcancel{background:#F1F3F7;color:#6B7280}
+.gfsavebtn{background:#111827;color:#fff;flex:1.6 !important}
+.gfdel{background:#FEF2F2;color:#DC2626;flex:.8 !important}
+
+/* ---------- 쿠폰 열기 ---------- */
+.gfv-top{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#3B82F6;color:#fff;border-radius:12px;padding:10px 13px;margin:2px 0 11px}
+.gfv-brand{font-size:14px;font-weight:800;letter-spacing:-.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gfv-exp{font-size:11px;font-weight:600;opacity:.92;white-space:nowrap}
+.gfv-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.gfv-cat{font-size:10.5px;font-weight:700;color:#9CA3AF}
+.gfv-dday{font-size:11.5px;font-weight:800;color:#6B7280}
+.gfv-dday.warn{color:#EF4444}
+.gfv-dday.today{background:#EF4444;color:#fff;border-radius:999px;padding:2px 8px}
+.gfv-dday.exp{color:#B0B6BF}
+.gfv-name{display:block;margin-top:3px;font-size:16px;font-weight:800;letter-spacing:-.5px;line-height:1.35;color:#111827;word-break:break-all}
+.gfv-imgwrap{margin-top:11px;border-radius:14px;overflow:hidden;background:#F3F4F6}
+.gfv-imgwrap img{display:block;width:100%;max-height:300px;object-fit:contain}
+.gfv-imgwrap[hidden]{display:none}
+.gfv-imgempty{margin:11px 0 0;font-size:11px;color:#9CA3AF;background:#F7F8FA;border-radius:12px;padding:10px 12px;line-height:1.45}
+.gfv-imgempty[hidden]{display:none}
+.gfv-codebox{display:flex;align-items:center;gap:8px;background:#F7F8FA;border-radius:13px;padding:10px 12px;margin-top:11px}
+.gfv-codel{font-size:10.5px;font-weight:700;color:#9CA3AF;white-space:nowrap}
+.gfv-code{flex:1;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px;font-weight:700;color:#111827;letter-spacing:.3px;word-break:break-all}
+.gfv-copy{border:0;background:#111827;color:#fff;border-radius:999px;padding:6px 11px;font-family:inherit;font-size:11px;font-weight:700;white-space:nowrap}
+.gfv-codebox.none .gfv-code{color:#B0B6BF;font-size:12px;font-weight:600}
+.gfv-codebox.none .gfv-copy{display:none}
+.gfv-balbox{margin-top:11px;background:#F7F8FA;border-radius:13px;padding:11px 12px}
+.gfv-balbox[hidden]{display:none}
+.gfv-balline{display:flex;align-items:center;justify-content:space-between}
+.gfv-balline span{font-size:11.5px;font-weight:700;color:#6B7280}
+.gfv-balline b{font-size:16px;font-weight:800;color:#111827;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.gfv-balrow{display:flex;gap:6px;margin-top:8px}
+.gfv-balrow .gfin{padding:8px 10px;font-size:13px;background:#fff}
+.gfv-balset{border:0;background:#fff;border:1px solid #E5E7EB;border-radius:11px;padding:0 12px;font-family:inherit;font-size:11.5px;font-weight:700;color:#374151;white-space:nowrap}
+.gfv-hist{margin-top:7px;font-size:10.5px;color:#9CA3AF;line-height:1.6}
+.gfv-memo{margin:11px 0 0;font-size:12px;color:#4B5563;background:#F7F8FA;border-radius:12px;padding:9px 12px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.gfv-memo[hidden],.gfv-used[hidden]{display:none}
+.gfv-used{margin:9px 0 0;font-size:11.5px;font-weight:700;color:#6B7280;background:#F1F3F7;border-radius:12px;padding:8px 12px}
+.gfv-btns{display:flex;gap:7px;margin-top:15px}
+.gfv-btns button{border:0;border-radius:13px;padding:12px 0;font-family:inherit;font-size:13px;font-weight:800;letter-spacing:-.3px;flex:1}
+.gfv-use{background:#111827;color:#fff;flex:1.5 !important}
+.gfv-use.undo{background:#EFF6FF;color:#2563EB}
+.gfv-edit{background:#F1F3F7;color:#374151}
+.gfv-del{background:#FEF2F2;color:#DC2626}

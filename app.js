@@ -3639,6 +3639,630 @@
   rtNote();
 
   /* ============================================================
+     🎁 기프티콘 보관함 — 사진·쿠폰번호는 이 폰(localStorage)에만
+     · 공개 Firebase에는 무슨 일이 있어도 올리지 않습니다.
+     ============================================================ */
+  (function () {
+    var GF_LS = 'haping_gifticons_v1';
+    var GF_CAT = { cafe: '카페·음료', mart: '배달·마트', beauty: '뷰티·쇼핑', etc: '기타' };
+    var GF_BRAND_CHIPS = ['스타벅스', '메가커피', 'CU', 'GS25', '올리브영', '배민'];
+
+    var GF = [];
+    var GF_UI = { cat: 'all', used: false, q: '' };
+    var GF_EDIT = null, GF_VIEW_ID = null, GF_PHOTO = '', GF_FORM_TYPE = 'ex', GF_PUSH = false, GF_CAT_MANUAL = false;
+
+    /* --- 브랜드 색 --- */
+    function gfColor(brand) {
+      var s = String(brand || '').replace(/[\s·]/g, '').toLowerCase();
+      if (/스타벅스|starbucks/.test(s)) return '#00704A';
+      if (/투썸|할리스/.test(s)) return '#DC2626';
+      if (/메가|컴포즈|이디야/.test(s)) return '#F59E0B';
+      if (/(^|·)cu($|·)|씨유|gs25|세븐일레븐|7eleven/.test(s)) return '#F97316';
+      if (/배민|배달의민족|요기요/.test(s)) return '#14B8A6';
+      if (/올리브영|oliveyoung/.test(s)) return '#84CC16';
+      return '#3B82F6';
+    }
+
+    function gfGuessCat(brand, name) {
+      var s = String(brand || '') + ' ' + String(name || '');
+      if (/스타벅스|메가|컴포즈|이디야|투썸|할리스|커피|카페|아메리카노|라떼|던킨|파리바게|뚜레쥬르|베이글|빵|주스|음료|쉐이크/.test(s)) return 'cafe';
+      if (/CU|GS25|세븐일레븐|이마트|홈플러스|마트|편의점|배민|배달|요기요|쿠팡이츠|치킨|피자|김밥|떡볶이/.test(s)) return 'mart';
+      if (/올리브영|화장품|뷰티|다이소|무신사|유니클로|백화점|쇼핑|스타필드|세제|생활/.test(s)) return 'beauty';
+      return 'etc';
+    }
+
+    function gfDD(exp) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(exp || ''))) return null;
+      var a = midnight(parseKey(exp)).getTime();
+      var b = midnight(new Date()).getTime();
+      return Math.round((a - b) / 86400000);
+    }
+
+    function gfDDText(it) {
+      if (it.used) return { t: '사용완료', k: 'exp' };
+      var d = gfDD(it.exp);
+      if (d === null) return { t: '—', k: 'exp' };
+      if (d < 0) return { t: '만료', k: 'exp' };
+      if (d === 0) return { t: 'D-DAY', k: 'today' };
+      return { t: 'D-' + d, k: d <= 7 ? 'warn' : '' };
+    }
+
+    /* --- 읽기·쓰기 --- */
+    function gfNorm(x) {
+      if (!x || typeof x !== 'object') return null;
+      var id = String(x.id || ('g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)));
+      var brand = String(x.brand || '').trim();
+      var name = String(x.name || '').trim();
+      if (!brand && !name) return null;
+      var type = x.type === 'amt' ? 'amt' : 'ex';
+      var amount = Math.max(0, Math.round(Number(x.amount) || 0));
+      var balance = type === 'amt' ? Math.max(0, Math.round(Number(x.balance != null ? x.balance : amount) || 0)) : null;
+      if (balance !== null && amount && balance > amount) balance = amount;
+      return {
+        id: id,
+        brand: brand || '기프티콘',
+        name: name || '상품',
+        cat: GF_CAT[x.cat] ? x.cat : 'etc',
+        type: type, amount: amount, balance: balance,
+        exp: /^\d{4}-\d{2}-\d{2}$/.test(String(x.exp || '')) ? x.exp : '',
+        code: String(x.code || ''), memo: String(x.memo || ''),
+        img: typeof x.img === 'string' && /^data:image\//.test(x.img) ? x.img : '',
+        used: x.used === true,
+        usedAt: x.used === true ? (Number(x.usedAt) || Date.now()) : null,
+        hist: Array.isArray(x.hist) ? x.hist.slice(-12).map(function (h) {
+          return { t: Number(h && h.t) || 0, v: Math.max(0, Number(h && h.v) || 0) };
+        }) : [],
+        c: Number(x.c) || Date.now(),
+        u: Number(x.u) || Date.now()
+      };
+    }
+
+    function gfLoad() {
+      var raw = null;
+      try { raw = localStorage.getItem(GF_LS); } catch (e) {}
+      if (!raw) { GF = []; return; }
+      try {
+        var p = JSON.parse(raw);
+        var arr = Array.isArray(p) ? p : (p && Array.isArray(p.items) ? p.items : []);
+        GF = arr.map(gfNorm).filter(Boolean);
+      } catch (e) { GF = []; }
+    }
+
+    function gfPersist() {
+      try { localStorage.setItem(GF_LS, JSON.stringify(GF)); return true; }
+      catch (e) { toast('폰 저장 공간이 부족해요 · 사진을 줄이거나 백업 후 지워 주세요'); return false; }
+    }
+
+    /* --- 요약·정렬·필터 --- */
+    function gfStats() {
+      var act = GF.filter(function (x) {
+        var d = gfDD(x.exp);
+        return !x.used && (d === null || d >= 0);
+      });
+      var total = act.reduce(function (s, x) {
+        return s + (x.type === 'amt' ? (Number(x.balance) || 0) : (Number(x.amount) || 0));
+      }, 0);
+      var soon = act.filter(function (x) { var d = gfDD(x.exp); return d !== null && d <= 7; }).length;
+      return { n: act.length, total: total, soon: soon };
+    }
+
+    function gfSort(list) {
+      function grp(x) { if (x.used) return 3; var d = gfDD(x.exp); return (d !== null && d < 0) ? 2 : 1; }
+      function key(x) { var d = gfDD(x.exp); return d === null ? 99999 : d; }
+      return list.slice().sort(function (a, b) {
+        var ga = grp(a), gb = grp(b);
+        if (ga !== gb) return ga - gb;
+        var ka = key(a), kb = key(b);
+        if (ga === 2) return (kb === 99999 ? -1 : ka === 99999 ? 1 : kb - ka);
+        if (ka !== kb) return ka - kb;
+        return (Number(b.c) || 0) - (Number(a.c) || 0);
+      });
+    }
+
+    function gfFiltered() {
+      var q = String(GF_UI.q || '').trim().toLowerCase();
+      return gfSort(GF.filter(function (x) {
+        if (GF_UI.used ? !x.used : x.used) return false;
+        if (GF_UI.cat !== 'all' && (x.cat || 'etc') !== GF_UI.cat) return false;
+        if (q) {
+          var hay = [x.brand, x.name, x.code, x.memo].join(' ').toLowerCase();
+          if (hay.indexOf(q) < 0) return false;
+        }
+        return true;
+      }));
+    }
+
+    /* --- 그리기 --- */
+    var gfEsc = function (v) { return esc(v); };
+
+    function gfCard(it) {
+      var col = gfColor(it.brand);
+      var dd = gfDDText(it);
+      var value = it.type === 'amt'
+        ? ('잔액 ' + fmtNum(it.balance == null ? it.amount : it.balance) + '원')
+        : '교환권';
+      var expTxt = it.exp ? '~' + it.exp.replace(/-/g, '.') : '만료일 없음';
+      return '<article class="gfc' + (it.used ? ' used' : '') + '">' +
+        '<div class="gfch" style="background:' + col + '">' +
+          '<span class="gfcb">' + gfEsc(it.brand) + '</span>' +
+          '<span class="gfce">' + gfEsc(expTxt) + '</span>' +
+        '</div>' +
+        '<div class="gfcbody">' +
+          '<div class="gfctop">' +
+            '<div style="min-width:0">' +
+              '<span class="gfccat">' + gfEsc(GF_CAT[it.cat] || '기타') + '</span>' +
+              '<b class="gfcname">' + gfEsc(it.name) + '</b>' +
+            '</div>' +
+            '<span class="gfdd' + (dd.k ? ' ' + dd.k : '') + '">' + dd.t + '</span>' +
+          '</div>' +
+          '<div class="gfcfoot">' +
+            '<span class="gfcval">' + value + '</span>' +
+            '<button class="gfopen" type="button" data-gfopen="' + it.id + '">' + (it.used ? '보기' : '쿠폰 열기') + '</button>' +
+          '</div>' +
+        '</div>' +
+      '</article>';
+    }
+
+    function gfRender() {
+      var list = gfFiltered();
+      var box = $('#gfList');
+      if (!box) return;
+      box.innerHTML = list.map(gfCard).join('');
+
+      var st = gfStats();
+      $('#gfSumAvail').textContent = st.n + '장 · ' + fmtNum(st.total) + '원';
+      $('#gfSumSoon').textContent = st.soon + '장 임박';
+      $('#gfSumSoonCard').classList.toggle('hot', st.soon > 0);
+
+      var usedN = GF.filter(function (x) { return x.used; }).length;
+      $('#gfUsedN').textContent = usedN;
+
+      var av = $('#todayGiftAvail'); if (av) av.textContent = st.n + '장';
+      var sn = $('#todayGiftSoon'); if (sn) sn.textContent = st.soon + '장';
+      var sp = $('#todayGiftSoonPill'); if (sp) sp.classList.toggle('none', st.soon === 0);
+
+      var blank = $('#gfBlank');
+      var none = GF.length === 0;
+      blank.hidden = list.length > 0;
+      $('#gfBlankTitle').textContent = none ? '아직 담긴 기프티콘이 없어요' : '조건에 맞는 기프티콘이 없어요';
+      $('#gfBlankSub').textContent = none ? '사진만 찍어 두면 만료일을 챙겨 드려요' : '검색어나 필터를 바꿔 보세요';
+
+      $$('#gfFilters [data-gfcat]').forEach(function (b) {
+        var on = GF_UI.cat === b.getAttribute('data-gfcat');
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      var ub = $('#gfFilters [data-gfused]');
+      if (ub) {
+        ub.classList.toggle('on', GF_UI.used);
+        ub.setAttribute('aria-pressed', GF_UI.used ? 'true' : 'false');
+      }
+    }
+
+    /* --- 모달 열기·닫기 (안드로이드 뒤로가기는 모달만 닫기) --- */
+    function gfLock() {
+      var open = !$('#gfSheet').hidden || !$('#gfView').hidden;
+      document.body.style.overflow = open ? 'hidden' : '';
+    }
+    function gfOpenModal(el) {
+      el.hidden = false;
+      gfLock();
+      if (GF_PUSH) return;
+      try {
+        history.pushState({ gfModal: 1 }, '', location.pathname + location.search + location.hash);
+        GF_PUSH = true;
+      } catch (e) { GF_PUSH = false; }
+    }
+    function gfCloseModals(fromPop) {
+      var was = GF_PUSH;
+      var a = $('#gfSheet'), b = $('#gfView');
+      if (a) a.hidden = true;
+      if (b) b.hidden = true;
+      GF_EDIT = null; GF_VIEW_ID = null;
+      gfLock();
+      GF_PUSH = false;
+      if (!was) return;
+      if (fromPop !== true) { try { history.back(); } catch (e) {} }
+    }
+    window.addEventListener('popstate', function () {
+      if (GF_PUSH) gfCloseModals(true);
+    });
+
+    /* --- 사진 800px JPEG --- */
+    function gfShrink(file, cb) {
+      var fr = new FileReader();
+      fr.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var w = img.naturalWidth, h = img.naturalHeight, max = 800;
+          if (w > max || h > max) {
+            var r = Math.min(max / w, max / h);
+            w = Math.round(w * r); h = Math.round(h * r);
+          }
+          var cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          var cx = cv.getContext('2d');
+          cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, w, h);
+          cx.drawImage(img, 0, 0, w, h);
+          try { cb(cv.toDataURL('image/jpeg', 0.72)); } catch (e) { cb(null); }
+        };
+        img.onerror = function () { cb(null); };
+        img.src = fr.result;
+      };
+      fr.onerror = function () { cb(null); };
+      fr.readAsDataURL(file);
+    }
+
+    /* --- 추가·수정 시트 --- */
+    function gfPaintPhoto() {
+      var img = $('#gfPhotoImg'), empty = $('#gfPhotoEmpty'), tools = $('#gfPhotoTools');
+      if (GF_PHOTO) {
+        img.src = GF_PHOTO; img.hidden = false; empty.hidden = true; tools.hidden = false;
+      } else {
+        img.removeAttribute('src'); img.hidden = true; empty.hidden = false; tools.hidden = true;
+      }
+    }
+    function gfPaintType() {
+      $$('#gfType [data-gftype]').forEach(function (b) {
+        b.classList.toggle('on', b.getAttribute('data-gftype') === GF_FORM_TYPE);
+      });
+      $('#gfAmountLabel').textContent = GF_FORM_TYPE === 'amt' ? '충전 금액(원)' : '금액(원)';
+      $('#gfAmount').required = GF_FORM_TYPE === 'amt';
+    }
+    function gfPaintBrandChips() {
+      var box = $('#gfBrandChips');
+      box.innerHTML = GF_BRAND_CHIPS.map(function (b) {
+        return '<button type="button" data-gfbrand="' + gfEsc(b) + '">' + gfEsc(b) + '</button>';
+      }).join('');
+    }
+    function gfOpenSheet(id) {
+      GF_EDIT = id || null;
+      var it = id ? GF.filter(function (x) { return x.id === id; })[0] : null;
+      GF_FORM_TYPE = it ? it.type : 'ex';
+      GF_PHOTO = it && it.img ? it.img : '';
+      $('#gfFormTitle').textContent = it ? '기프티콘 수정' : '기프티콘 추가';
+      $('#gfBrand').value = it ? it.brand : '';
+      $('#gfName').value = it ? it.name : '';
+      $('#gfCat').value = it ? (it.cat || 'etc') : 'cafe';
+      $('#gfAmount').value = it && it.amount ? it.amount : '';
+      $('#gfExp').value = it ? it.exp : '';
+      $('#gfCode').value = it ? it.code : '';
+      $('#gfMemo').value = it ? it.memo : '';
+      $('#gfDel').hidden = !it;
+      GF_CAT_MANUAL = !!it;
+      gfPaintType();
+      gfPaintPhoto();
+      gfPaintBrandChips();
+      gfOpenModal($('#gfSheet'));
+      var sc = $('#gfSheet .gfcard'); if (sc) sc.scrollTop = 0;
+    }
+
+    /* --- 쿠폰 열기 --- */
+    function gfPaintView(it) {
+      $('#gfvTop').style.background = gfColor(it.brand);
+      $('#gfvBrand').textContent = it.brand;
+      $('#gfvExp').textContent = it.exp ? '~' + it.exp.replace(/-/g, '.') : '만료일 없음';
+      $('#gfvCat').textContent = GF_CAT[it.cat] || '기타';
+      var dd = gfDDText(it), dEl = $('#gfvDday');
+      dEl.textContent = dd.t;
+      dEl.className = 'gfv-dday' + (dd.k ? ' ' + dd.k : '');
+      $('#gfvName').textContent = it.name;
+
+      if (it.img) {
+        $('#gfvImg').src = it.img;
+        $('#gfvImgWrap').hidden = false;
+        $('#gfvImgNone').hidden = true;
+      } else {
+        $('#gfvImg').removeAttribute('src');
+        $('#gfvImgWrap').hidden = true;
+        $('#gfvImgNone').hidden = false;
+      }
+
+      var cb = $('#gfvCodeBox');
+      if (it.code) {
+        cb.classList.remove('none');
+        $('#gfvCode').textContent = it.code;
+      } else {
+        cb.classList.add('none');
+        $('#gfvCode').textContent = '쿠폰번호 없이 저장됨';
+      }
+
+      var bb = $('#gfvBalBox');
+      if (it.type === 'amt') {
+        bb.hidden = false;
+        $('#gfvBal').textContent = fmtNum(it.balance == null ? it.amount : it.balance) + '원';
+        $('#gfvBalInput').value = (it.balance == null ? it.amount : it.balance);
+        $('#gfvHist').innerHTML = (it.hist || []).slice(-4).reverse().map(function (h) {
+          var d = new Date(Number(h.t) || Date.now());
+          return (d.getMonth() + 1) + '.' + d.getDate() + ' · ' + fmtNum(h.v) + '원';
+        }).join(' · ');
+      } else bb.hidden = true;
+
+      var memo = $('#gfvMemo');
+      memo.hidden = !it.memo;
+      memo.textContent = it.memo;
+
+      var used = $('#gfvUsed');
+      used.hidden = !it.used;
+      if (it.used) {
+        var ud = new Date(Number(it.usedAt) || Date.now());
+        used.textContent = '✔ ' + (ud.getMonth() + 1) + '월 ' + ud.getDate() + '일에 사용 완료했어요';
+      }
+      var ub = $('#gfvUse');
+      ub.textContent = it.used ? '사용 완료 되돌리기' : '사용 완료 처리';
+      ub.classList.toggle('undo', it.used);
+    }
+    function gfOpenView(id) {
+      var it = GF.filter(function (x) { return x.id === id; })[0];
+      if (!it) return;
+      GF_VIEW_ID = id;
+      gfPaintView(it);
+      gfOpenModal($('#gfView'));
+      var sv = $('#gfView .gfcard'); if (sv) sv.scrollTop = 0;
+    }
+
+    /* --- 복사 --- */
+    function gfCopyOld(text) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length);
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) { return false; }
+    }
+    function gfCopy(text) {
+      function ok() { toast('쿠폰번호를 복사했어요'); }
+      function fail() { toast('복사가 안 됐어요 · 길게 눌러 복사해 주세요'); }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(ok).catch(function () { gfCopyOld(text) ? ok() : fail(); });
+      } else { gfCopyOld(text) ? ok() : fail(); }
+    }
+
+    /* --- 백업·불러오기 --- */
+    function gfExport() {
+      if (!GF.length) { toast('내보낼 기프티콘이 없어요'); return; }
+      try {
+        var data = { app: 'haping-office', kind: 'gifticons', v: 1, exportedAt: new Date().toISOString(), items: GF };
+        var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = '기프티콘보관함-' + todayKey().replace(/-/g, '') + '.json';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} if (a.parentNode) a.parentNode.removeChild(a); }, 1500);
+        toast('백업 파일을 내려받았어요');
+      } catch (e) { toast('백업 파일을 만들지 못했어요'); }
+    }
+
+    /* --- 이벤트 --- */
+    function gfBind() {
+      var pane = $('#pane-gift');
+      if (!pane) return;
+
+      pane.addEventListener('click', function (e) {
+        var el;
+        if ((el = e.target.closest('[data-gfopen]'))) { gfOpenView(el.getAttribute('data-gfopen')); return; }
+        if ((el = e.target.closest('[data-gfcat]'))) {
+          var c = el.getAttribute('data-gfcat');
+          GF_UI.cat = (GF_UI.cat === c) ? 'all' : c;
+          gfRender();
+          return;
+        }
+        if ((el = e.target.closest('[data-gfused]'))) { GF_UI.used = !GF_UI.used; gfRender(); return; }
+        if ((el = e.target.closest('[data-gfsort]'))) { toast('만료 임박한 순서로 보여 드려요'); return; }
+        if (e.target.closest('[data-gfadd]')) { gfOpenSheet(null); return; }
+      });
+
+      $('#gfAdd').addEventListener('click', function () { gfOpenSheet(null); });
+
+      $('#gfSearch').addEventListener('input', function () {
+        GF_UI.q = this.value || '';
+        gfRender();
+      });
+
+      /* 필터 칩을 두 번 누르면 카테고리 해제 */
+      $$('[data-gfclose]').forEach(function (b) { b.addEventListener('click', function () { gfCloseModals(); }); });
+      $$('[data-gfviewclose]').forEach(function (b) { b.addEventListener('click', function () { gfCloseModals(); }); });
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        if (!$('#gfSheet').hidden || !$('#gfView').hidden) gfCloseModals();
+      });
+
+      /* 사진 */
+      var fi = $('#gfPhotoInput');
+      function pick() { try { fi.value = ''; fi.click(); } catch (e) {} }
+      $('#gfPhotoPick').addEventListener('click', pick);
+      $('#gfPhotoChange').addEventListener('click', pick);
+      $('#gfPhotoDel').addEventListener('click', function () { GF_PHOTO = ''; gfPaintPhoto(); });
+      fi.addEventListener('change', function () {
+        var f = fi.files && fi.files[0];
+        if (!f) return;
+        if (!/^image\//.test(f.type)) { toast('사진 파일만 넣을 수 있어요'); return; }
+        gfShrink(f, function (data) {
+          if (!data) { toast('사진을 읽지 못했어요'); return; }
+          GF_PHOTO = data;
+          gfPaintPhoto();
+        });
+      });
+
+      /* 브랜드 칩·종류 */
+      $('#gfBrandChips').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-gfbrand]');
+        if (!b) return;
+        var name = b.getAttribute('data-gfbrand');
+        $('#gfBrand').value = name;
+        GF_CAT_MANUAL = false;
+        $('#gfCat').value = gfGuessCat(name, $('#gfName').value);
+      });
+      $('#gfType').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-gftype]');
+        if (!b) return;
+        GF_FORM_TYPE = b.getAttribute('data-gftype');
+        gfPaintType();
+      });
+      function guessCat() {
+        if (GF_CAT_MANUAL) return;
+        $('#gfCat').value = gfGuessCat($('#gfBrand').value, $('#gfName').value);
+      }
+      $('#gfBrand').addEventListener('blur', guessCat);
+      $('#gfName').addEventListener('blur', guessCat);
+      $('#gfCat').addEventListener('change', function () { GF_CAT_MANUAL = true; });
+
+      /* 저장 */
+      $('#gfForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var brand = $('#gfBrand').value.trim();
+        var name = $('#gfName').value.trim();
+        var exp = $('#gfExp').value;
+        var amount = Math.max(0, Math.round(Number($('#gfAmount').value) || 0));
+        if (!brand) { toast('브랜드를 적어 주세요'); $('#gfBrand').focus(); return; }
+        if (!name) { toast('상품명을 적어 주세요'); $('#gfName').focus(); return; }
+        if (!exp) { toast('만료일을 골라 주세요'); $('#gfExp').focus(); return; }
+        if (GF_FORM_TYPE === 'amt' && !amount) { toast('충전 금액을 적어 주세요'); $('#gfAmount').focus(); return; }
+
+        var base = GF_EDIT ? GF.filter(function (x) { return x.id === GF_EDIT; })[0] : null;
+        var ts = Date.now();
+        var item = {
+          id: base ? base.id : ('g' + ts.toString(36) + Math.random().toString(36).slice(2, 6)),
+          brand: brand, name: name,
+          cat: $('#gfCat').value || 'etc',
+          type: GF_FORM_TYPE, amount: amount,
+          balance: GF_FORM_TYPE === 'amt' ? Math.min(amount, base && base.type === 'amt' ? (Number(base.balance) || 0) : amount) : null,
+          exp: exp,
+          code: $('#gfCode').value.trim(),
+          memo: $('#gfMemo').value.trim(),
+          img: GF_PHOTO,
+          used: base ? base.used : false,
+          usedAt: base ? base.usedAt : null,
+          hist: base ? (base.hist || []).slice() : [],
+          c: base ? base.c : ts,
+          u: ts
+        };
+        if (base && base.type === 'amt' && GF_FORM_TYPE === 'amt' && amount !== base.amount) {
+          item.hist = item.hist.concat([{ t: ts, v: item.balance }]).slice(-12);
+        }
+        GF = base
+          ? GF.map(function (x) { return x.id === base.id ? item : x; })
+          : [item].concat(GF);
+        if (!gfPersist()) return;
+        gfCloseModals();
+        gfRender();
+        toast(base ? '기프티콘을 고쳤어요' : '기프티콘을 담았어요 🎁');
+      });
+
+      /* 시트 안 삭제 */
+      $('#gfDel').addEventListener('click', function () {
+        if (!GF_EDIT) return;
+        var it = GF.filter(function (x) { return x.id === GF_EDIT; })[0];
+        if (!it) return;
+        if (!window.confirm('이 기프티콘을 지울까요?')) return;
+        GF = GF.filter(function (x) { return x.id !== it.id; });
+        if (!gfPersist()) return;
+        gfCloseModals();
+        gfRender();
+        toast('기프티콘을 지웠어요');
+      });
+
+      /* 쿠폰 열기 안 버튼 */
+      $('#gfvCopy').addEventListener('click', function () {
+        var it = GF.filter(function (x) { return x.id === GF_VIEW_ID; })[0];
+        if (!it || !it.code) return;
+        gfCopy(it.code);
+      });
+      $('#gfvBalSave').addEventListener('click', function () {
+        var it = GF.filter(function (x) { return x.id === GF_VIEW_ID; })[0];
+        if (!it) return;
+        var v = Math.round(Number($('#gfvBalInput').value));
+        if (!isFinite(v) || v < 0 || $('#gfvBalInput').value === '') { toast('남은 금액을 숫자로 적어 주세요'); return; }
+        if (it.amount && v > it.amount) { toast('충전 금액보다 클 수 없어요'); return; }
+        it.balance = v;
+        it.u = Date.now();
+        it.hist = (it.hist || []).concat([{ t: Date.now(), v: v }]).slice(-12);
+        if (!gfPersist()) return;
+        gfPaintView(it);
+        gfRender();
+        toast('잔액을 ' + fmtNum(v) + '원으로 고쳤어요');
+      });
+      $('#gfvBalInput').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); $('#gfvBalSave').click(); }
+      });
+      $('#gfvUse').addEventListener('click', function () {
+        var it = GF.filter(function (x) { return x.id === GF_VIEW_ID; })[0];
+        if (!it) return;
+        it.used = !it.used;
+        it.usedAt = it.used ? Date.now() : null;
+        it.u = Date.now();
+        if (!gfPersist()) return;
+        gfPaintView(it);
+        gfRender();
+        toast(it.used ? '사용 완료로 표시했어요' : '사용 완료를 되돌렸어요');
+      });
+      $('#gfvEdit').addEventListener('click', function () {
+        var id = GF_VIEW_ID;
+        if (!id) return;
+        $('#gfView').hidden = true;
+        gfOpenSheet(id);
+      });
+      $('#gfvDel').addEventListener('click', function () {
+        var it = GF.filter(function (x) { return x.id === GF_VIEW_ID; })[0];
+        if (!it) return;
+        if (!window.confirm('이 기프티콘을 지울까요?')) return;
+        GF = GF.filter(function (x) { return x.id !== it.id; });
+        if (!gfPersist()) return;
+        gfCloseModals();
+        gfRender();
+        toast('기프티콘을 지웠어요');
+      });
+
+      /* 백업·불러오기 */
+      $('#gfBackup').addEventListener('click', gfExport);
+      $('#gfExport').addEventListener('click', gfExport);
+      $('#gfImport').addEventListener('click', function () { try { $('#gfImpFile').click(); } catch (e) {} });
+      $('#gfImpFile').addEventListener('change', function (e) {
+        var f = e.target.files && e.target.files[0];
+        if (!f) return;
+        var fr = new FileReader();
+        fr.onload = function () {
+          var items = [];
+          try {
+            var p = JSON.parse(String(fr.result || ''));
+            var arr = Array.isArray(p) ? p : (p && Array.isArray(p.items) ? p.items : []);
+            items = arr.map(gfNorm).filter(Boolean);
+          } catch (err) { toast('백업 파일을 읽지 못했어요'); return; }
+          if (!items.length) { toast('불러올 기프티콘이 없어요'); return; }
+          if (!window.confirm(items.length + '장을 불러올까요? 같은 기프티콘은 덮어써요.')) return;
+          items.forEach(function (n) {
+            var at = -1;
+            GF.forEach(function (x, k) { if (x.id === n.id) at = k; });
+            if (at >= 0) GF[at] = n; else GF.unshift(n);
+          });
+          if (!gfPersist()) return;
+          gfRender();
+          toast(items.length + '장을 불러왔어요');
+        };
+        fr.onerror = function () { toast('백업 파일을 읽지 못했어요'); };
+        fr.readAsText(f);
+        e.target.value = '';
+      });
+
+      /* 기프티콘 탭을 열 때마다 D-day·요약 새로 그리기 */
+      $$('.tab').forEach(function (b) {
+        if (b.dataset.tab === 'gift') b.addEventListener('click', function () { gfRender(); });
+      });
+    }
+
+    gfLoad();
+    gfBind();
+    gfRender();
+  })();
+
+  /* ============================================================
      🖥️ 인앱 앱 뷰어 — 앱을 새 창이 아닌 비서실 안에서 열고, 뒤로가기로 돌아오기
      ============================================================ */
   (function () {
