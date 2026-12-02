@@ -1150,13 +1150,14 @@ input[type=file][hidden]{display:none}
 .gfv-edit{background:#F1F3F7;color:#374151}
 .gfv-del{background:#FEF2F2;color:#DC2626}
 
-/* 오뮤 다예쁨체 — 💛 이런마음 글씨체 */
+/* 온글잎 류뚱체 — 💛 이런마음 글씨체 (120% 크기) */
 @font-face{
   font-family:'Ownglyph_ryuttung-Rg';
   src:url('https://cdn.jsdelivr.net/gh/projectnoonnu/2405-2@1.0/Ownglyph_ryuttung-Rg.woff2') format('woff2');
   font-weight:normal;
   font-style:normal;
   font-display:swap;
+  size-adjust:120%;
 }
 /* ============================================================
    💛 이런마음 — 폴더형 글귀 보관함 (온글잎 류뚱체 · 크림 파스텔)
