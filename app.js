@@ -161,6 +161,7 @@
       trRemoteLoad();
       krRemoteLoad();
       rtRemoteLoad();
+      mdRemoteLoad();
     }).catch(function () {
       setConn('err', '가족 앱 기록을 읽지 못했어요 · 잠시 뒤 다시');
       renderUnconnected();
@@ -4468,6 +4469,576 @@
     var m = /^#app-(family|budget|academy|fridge)$/.exec(location.hash || '');
     if (m) open(m[1], true);
   })();
+
+  /* ============================================================
+     12. 💛 이런마음 — 폴더형 글귀 보관함 (Firebase 잎 경로 office_mind 전용)
+     ============================================================ */
+  var MD_PATH = ROOT + '/office_mind';
+  var MD_F_LS = 'haping_office_mind_folders_v1';
+  var MD_Q_LS = 'haping_office_mind_quotes_v1';
+  var MD_SEEDED = 'haping_office_mind_seeded_v1';
+  var MD_PUSHED = 'haping_office_mind_pushed_v1';
+  var MD_SEED_U = 1764000000000;                 /* 기본 폴더를 처음 만들 때 쓰는 고정 시각 */
+  var MD_COLORS = ['#FED7AA', '#A7F3D0', '#FEF08A', '#E9D5FF', '#FBCFE8', '#BFDBFE'];
+  var MD_FOLDERS = [];                           /* {id,n,col,o,c,u,del} */
+  var MD_QUOTES = [];                            /* {id,f,t,p,h,c,u,del} */
+  var mdLoaded = false;
+  var mdFolder = null;                           /* 열어 둔 폴더 id */
+  var mdFav = false;
+  var mdEditF = null, mdEditQ = null, mdFormPhoto = null, mdFormCol = 0;
+  var mdStack = [];                              /* 열려 있는 시트 — 뒤로가기가 위에서 하나씩 닫음 */
+  var mdSkipPop = 0;
+
+  function mdUid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+  function mdFolderOk(f) { return !!f && typeof f.id === 'string' && typeof f.n === 'string' && !!f.n.trim(); }
+  function mdQuoteOk(q) { return !!q && typeof q.id === 'string' && typeof q.t === 'string'; }
+  function mdCol(f) { return MD_COLORS[((Number(f && f.col) || 0) % MD_COLORS.length + MD_COLORS.length) % MD_COLORS.length]; }
+
+  /* ---------- 저장 (이 폰 + office_mind 폴더/글귀 잎만) ---------- */
+  function mdLoadLocal() {
+    if (mdLoaded) return;
+    mdLoaded = true;
+    try {
+      var f = JSON.parse(localStorage.getItem(MD_F_LS) || '[]');
+      if (Array.isArray(f)) MD_FOLDERS = f.filter(function (x) { return !!x && typeof x.id === 'string'; });
+    } catch (e) { MD_FOLDERS = []; }
+    try {
+      var q = JSON.parse(localStorage.getItem(MD_Q_LS) || '[]');
+      if (Array.isArray(q)) MD_QUOTES = q.filter(function (x) { return !!x && typeof x.id === 'string'; });
+    } catch (e) { MD_QUOTES = []; }
+    mdSeed();
+  }
+  function mdSeed() {
+    var flag = null;
+    try { flag = localStorage.getItem(MD_SEEDED); } catch (e) {}
+    if (flag === '1') return;
+    if (!MD_FOLDERS.length) {
+      MD_FOLDERS = [
+        { id: 'mf1', n: '마음에 남는 말', col: 0, o: 1, c: MD_SEED_U, u: MD_SEED_U },
+        { id: 'mf2', n: '다시 꺼내볼 글귀', col: 2, o: 2, c: MD_SEED_U, u: MD_SEED_U }
+      ];
+      mdSaveLocal();
+    }
+    try { localStorage.setItem(MD_SEEDED, '1'); } catch (e) {}
+  }
+  function mdSaveLocal() {
+    try {
+      localStorage.setItem(MD_F_LS, JSON.stringify(MD_FOLDERS));
+      localStorage.setItem(MD_Q_LS, JSON.stringify(MD_QUOTES));
+    } catch (e) {
+      toast('이 폰 저장 공간이 부족해요 · 사진이 많은 글귀를 지워 주세요');
+    }
+  }
+  function mdPushF(f) {
+    mdSaveLocal();
+    if (!signedIn || !db) { mdNote(); return; }
+    db.ref(MD_PATH + '/folders/' + f.id).set(f).catch(function () {
+      toast('가족 앱에 올리지 못했어요 · 이 폰에 저장했어요');
+    });
+  }
+  function mdPushQ(q) {
+    mdSaveLocal();
+    if (!signedIn || !db) { mdNote(); return; }
+    db.ref(MD_PATH + '/quotes/' + q.id).set(q).catch(function () {
+      toast('가족 앱에 올리지 못했어요 · 이 폰에 저장했어요');
+    });
+  }
+
+  /* ---------- 가족 앱과 맞추기 ---------- */
+  function mdMergeFolder(map, id, r) {
+    if (!r || typeof r !== 'object') return;
+    r.id = id;
+    var cur = map[id];
+    if (r.del) {
+      if (!cur || (Number(r.u) || 0) >= (Number(cur.u) || 0)) {
+        map[id] = { id: id, n: r.n || '', col: Number(r.col) || 0, o: Number(r.o) || 0, del: true, u: Number(r.u) || 0 };
+      }
+      return;
+    }
+    if (!mdFolderOk(r)) return;
+    if (!cur || (Number(r.u) || 0) > (Number(cur.u) || 0)) map[id] = r;
+  }
+  function mdMergeQuote(map, id, r) {
+    if (!r || typeof r !== 'object') return;
+    r.id = id;
+    var cur = map[id];
+    if (r.del) {
+      if (!cur || (Number(r.u) || 0) >= (Number(cur.u) || 0)) {
+        map[id] = { id: id, f: r.f || '', t: '', del: true, u: Number(r.u) || 0 };
+      }
+      return;
+    }
+    if (!mdQuoteOk(r)) return;
+    if (!cur || (Number(r.u) || 0) > (Number(cur.u) || 0)) map[id] = r;
+  }
+  function mdMergeRemote(fs, qs) {
+    var fm = {};
+    MD_FOLDERS.forEach(function (f) { fm[f.id] = f; });
+    Object.keys(fs || {}).forEach(function (id) { mdMergeFolder(fm, id, fs[id]); });
+    var qm = {};
+    MD_QUOTES.forEach(function (q) { qm[q.id] = q; });
+    Object.keys(qs || {}).forEach(function (id) { mdMergeQuote(qm, id, qs[id]); });
+    MD_FOLDERS = Object.keys(fm).map(function (k) { return fm[k]; });
+    MD_QUOTES = Object.keys(qm).map(function (k) { return qm[k]; });
+  }
+  function mdRemoteLoad() {
+    if (!signedIn || !db) { mdNote(); return; }
+    mdLoadLocal();
+    db.ref(MD_PATH).once('value').then(function (snap) {
+      var all = snap.val() || {};
+      mdMergeRemote(all.folders || {}, all.quotes || {});
+      mdSaveLocal();
+      mdRender();
+      mdNote();
+      mdPushLocalOnce(all);
+    }).catch(function () { mdNote(); });
+  }
+  /* 연결 전에 이 폰에 적어 둔 폴더·글귀를 처음 한 번만 가족 앱으로 올림 */
+  function mdPushLocalOnce(all) {
+    if (!signedIn || !db) return;
+    var done = null;
+    try { done = localStorage.getItem(MD_PUSHED); } catch (e) {}
+    if (done === '1') return;
+    var rf = (all && all.folders) || {}, rq = (all && all.quotes) || {};
+    var jobs = [];
+    mdLiveF().forEach(function (f) { if (!rf[f.id]) jobs.push(['folders', f]); });
+    mdLiveQ().forEach(function (q) { if (!rq[q.id]) jobs.push(['quotes', q]); });
+    if (!jobs.length) { try { localStorage.setItem(MD_PUSHED, '1'); } catch (e) {} return; }
+    var left = jobs.length;
+    jobs.forEach(function (j) {
+      db.ref(MD_PATH + '/' + j[0] + '/' + j[1].id).set(j[1]).catch(function () {}).then(function () {
+        if (--left === 0) { try { localStorage.setItem(MD_PUSHED, '1'); } catch (e) {} }
+      });
+    });
+  }
+  function mdNote() {
+    var el = $('#mdNote');
+    if (!el) return;
+    el.textContent = (signedIn && db)
+      ? '가족 앱과 함께 저장돼요'
+      : '이 폰에 저장돼요 · 가족 앱 연결하면 함께 저장';
+  }
+
+  /* ---------- 보기 ---------- */
+  function mdLiveF() {
+    return MD_FOLDERS.filter(function (f) { return !f.del && mdFolderOk(f); }).sort(function (a, b) {
+      return ((Number(a.o) || 0) - (Number(b.o) || 0)) || ((Number(a.c) || 0) - (Number(b.c) || 0));
+    });
+  }
+  function mdLiveQ() {
+    return MD_QUOTES.filter(function (q) { return !q.del && mdQuoteOk(q); }).sort(function (a, b) {
+      return (Number(b.c) || 0) - (Number(a.c) || 0);
+    });
+  }
+  function mdFOf(id) {
+    return mdLiveF().filter(function (f) { return f.id === id; })[0] || null;
+  }
+  function mdQOf(fid) {
+    return mdLiveQ().filter(function (q) { return q.f === fid; });
+  }
+  function mdQById(id) {
+    return mdLiveQ().filter(function (q) { return q.id === id; })[0] || null;
+  }
+
+  function mdRenderFav() {
+    var b = $('#mdFav');
+    if (!b) return;
+    b.classList.toggle('on', mdFav);
+    b.setAttribute('aria-pressed', mdFav ? 'true' : 'false');
+  }
+  function mdRender() {
+    var fv = $('#mdFoldersView'), lv = $('#mdListView');
+    if (!fv || !lv) return;
+    mdRenderFav();
+    var s = $('#mdSearch');
+    var term = String((s && s.value) || '').replace(/^\s+|\s+$/g, '');
+    if (term || mdFav) {
+      fv.hidden = true; lv.hidden = false;
+      mdRenderResults(term);
+      return;
+    }
+    if (mdFolder && mdFOf(mdFolder)) {
+      fv.hidden = true; lv.hidden = false;
+      mdRenderFolder(mdFolder);
+      return;
+    }
+    mdFolder = null;
+    fv.hidden = false; lv.hidden = true;
+    mdRenderFolders();
+  }
+  function mdRenderFolders() {
+    var box = $('#mdFolders');
+    if (!box) return;
+    var h = mdLiveF().map(function (f) {
+      var n = mdQOf(f.id).length;
+      return '<div class="mdfolder" role="button" tabindex="0" style="--fc:' + mdCol(f) + '" data-mdfolder="' + esc(f.id) + '" aria-label="' + esc(f.n) + ' 폴더, 글귀 ' + n + '개">' +
+        '<span class="mdfi" aria-hidden="true">📁</span>' +
+        '<span class="mdfn">' + esc(f.n) + '</span>' +
+        '<span class="mdfc">' + n + '개</span>' +
+        '<button class="mdfedit" type="button" data-mdfedit="' + esc(f.id) + '" aria-label="' + esc(f.n) + ' 폴더 이름 고치기">✏️</button>' +
+      '</div>';
+    }).join('');
+    h += '<button class="mdfolder mdfnew" type="button" id="mdNewFolder">' +
+      '<span class="mdplus" aria-hidden="true">＋</span><span class="mdfn">새 폴더</span></button>';
+    box.innerHTML = h;
+  }
+  function mdQuoteCard(q, showFolder) {
+    var f = mdFOf(q.f);
+    var h = '<article class="mdq" data-mdq="' + esc(q.id) + '">';
+    h += '<div class="mdqmain">';
+    if (q.p) {
+      h += '<button class="mdqthumb" type="button" data-mdphoto="' + esc(q.id) + '" aria-label="사진 크게 보기">' +
+        '<img src="' + esc(q.p) + '" alt="글귀 사진" loading="lazy" decoding="async"></button>';
+    }
+    if (q.t) h += '<p class="mdqtext">' + esc(q.t) + '</p>';
+    else if (!q.p) h += '<p class="mdqtext mdqtext-empty">아직 적은 글귀가 없어요</p>';
+    h += '</div>';
+    h += '<div class="mdqfoot">';
+    h += '<span class="mdqfol">' + (showFolder ? '📁 ' + esc(f ? f.n : '지운 폴더') : '') + '</span>';
+    h += '<button class="mdqheart' + (q.h ? ' on' : '') + '" type="button" data-mdheart="' + esc(q.id) + '" aria-pressed="' + (q.h ? 'true' : 'false') + '" aria-label="즐겨찾기">❤️</button>';
+    h += '<button class="mdqedit" type="button" data-mdedit="' + esc(q.id) + '" aria-label="글귀 고치기">✏️</button>';
+    h += '<button class="mdqdel" type="button" data-mddel="' + esc(q.id) + '" aria-label="글귀 지우기">🗑️</button>';
+    h += '</div></article>';
+    return h;
+  }
+  function mdRenderFolder(fid) {
+    var f = mdFOf(fid);
+    if (!f) { mdFolder = null; mdRender(); return; }
+    var list = mdQOf(fid);
+    var t = $('#mdListTitle');
+    if (t) t.innerHTML = '<span class="mdlt-ico" aria-hidden="true">📁</span>' +
+      '<span class="mdlt-n">' + esc(f.n) + '</span>' +
+      '<span class="mdlt-c">' + list.length + '개</span>';
+    var q = $('#mdQuotes');
+    if (q) q.innerHTML = list.map(function (x) { return mdQuoteCard(x, false); }).join('');
+    var blank = $('#mdBlank');
+    if (blank) {
+      blank.hidden = !!list.length;
+      blank.innerHTML = '아직 담긴 글귀가 없어요<br><span>마음에 남은 글귀를 하나 적어 보세요</span>';
+    }
+  }
+  function mdRenderResults(term) {
+    var list = mdLiveQ().filter(function (q) {
+      if (mdFav && !q.h) return false;
+      if (!term) return true;
+      var f = mdFOf(q.f);
+      var hay = (String(q.t || '') + ' ' + (f ? f.n : '')).toLowerCase();
+      return hay.indexOf(term.toLowerCase()) >= 0;
+    });
+    var t = $('#mdListTitle');
+    if (t) t.innerHTML = '<span class="mdlt-n mdlt-res">' + (term ? '🔍 ' + esc(term) : '❤️ 즐겨찾기') + '</span>' +
+      '<span class="mdlt-c">' + list.length + '개</span>';
+    var q = $('#mdQuotes');
+    if (q) q.innerHTML = list.map(function (x) { return mdQuoteCard(x, true); }).join('');
+    var blank = $('#mdBlank');
+    if (blank) {
+      blank.hidden = !!list.length;
+      blank.innerHTML = term
+        ? '검색 결과가 없어요'
+        : '아직 하트를 누른 글귀가 없어요<br><span>마음에 드는 글귀에 ❤️를 눌러 보세요</span>';
+    }
+  }
+  function mdBackToFolders() {
+    var s = $('#mdSearch');
+    if (s) s.value = '';
+    mdFav = false;
+    mdFolder = null;
+    mdRender();
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
+  }
+
+  /* ---------- 시트·뒤로가기 ---------- */
+  function mdSheetOpen(id) {
+    var el = $('#' + id);
+    if (!el) return;
+    el.hidden = false;
+    document.body.style.overflow = 'hidden';
+    if (mdStack.indexOf(id) >= 0) return;
+    mdStack.push(id);
+    try { history.pushState({ mdSheet: id }, '', location.pathname + location.search + location.hash); } catch (e) {}
+  }
+  function mdSheetClose(id, fromPop) {
+    var el = $('#' + id);
+    if (el) el.hidden = true;
+    if (id === 'mdFolderSheet') mdEditF = null;
+    if (id === 'mdQuoteSheet') { mdEditQ = null; mdFormPhoto = null; }
+    if (id === 'mdPhotoView') { var im = $('#mdViewImg'); if (im) im.removeAttribute('src'); }
+    var i = mdStack.indexOf(id);
+    if (i >= 0) mdStack.splice(i, 1);
+    if (!mdStack.length) document.body.style.overflow = '';
+    if (fromPop !== true) {
+      mdSkipPop++;
+      try { history.back(); } catch (e) { mdSkipPop--; }
+    }
+  }
+  function mdSheetTop() { return mdStack.length ? mdStack[mdStack.length - 1] : null; }
+
+  /* ---------- 폴더 시트 ---------- */
+  function mdPaintColors() {
+    var box = $('#mdFolderColors');
+    if (!box) return;
+    box.innerHTML = MD_COLORS.map(function (c, i) {
+      return '<button type="button" class="mdcol' + (i === mdFormCol ? ' on' : '') + '" data-mdcol="' + i + '"' +
+        ' style="--fc:' + c + '" aria-label="폴더 색 ' + (i + 1) + '" aria-pressed="' + (i === mdFormCol ? 'true' : 'false') + '"></button>';
+    }).join('');
+  }
+  function mdOpenFolderSheet(id) {
+    mdEditF = id || null;
+    var f = id ? mdFOf(id) : null;
+    mdFormCol = f ? (Number(f.col) || 0) : (mdLiveF().length % MD_COLORS.length);
+    var ti = $('#mdFolderFormTitle');
+    if (ti) ti.textContent = f ? '폴더 고치기' : '새 폴더';
+    if ($('#mdFolderName')) $('#mdFolderName').value = f ? f.n : '';
+    if ($('#mdFolderDel')) $('#mdFolderDel').hidden = !f;
+    mdPaintColors();
+    mdSheetOpen('mdFolderSheet');
+    setTimeout(function () { try { $('#mdFolderName').focus(); } catch (e) {} }, 140);
+  }
+  function mdSaveFolder() {
+    var n = String(($('#mdFolderName') && $('#mdFolderName').value) || '').replace(/^\s+|\s+$/g, '').slice(0, 16);
+    if (!n) { toast('폴더 이름을 적어 주세요'); return; }
+    var now = Date.now();
+    var f = mdEditF ? mdFOf(mdEditF) : null;
+    var dup = mdLiveF().some(function (x) { return x.id !== (f ? f.id : '') && x.n === n; });
+    if (dup) { toast('같은 이름의 폴더가 이미 있어요'); return; }
+    var isNew = !f;
+    if (f) {
+      f.n = n; f.col = mdFormCol; f.u = now;
+    } else {
+      var maxO = 0;
+      mdLiveF().forEach(function (x) { maxO = Math.max(maxO, Number(x.o) || 0); });
+      f = { id: mdUid('mf'), n: n, col: mdFormCol, o: maxO + 1, c: now, u: now };
+      MD_FOLDERS.push(f);
+    }
+    mdPushF(f);
+    mdSheetClose('mdFolderSheet');
+    mdRender();
+    toast(isNew ? '폴더를 만들었어요' : '폴더 이름을 고쳤어요');
+  }
+  function mdDeleteFolder() {
+    var f = mdEditF ? mdFOf(mdEditF) : null;
+    if (!f) return;
+    var qs = mdQOf(f.id);
+    var others = mdLiveF().filter(function (x) { return x.id !== f.id; });
+    var target = others[0] || null;
+    var msg;
+    if (qs.length && target) {
+      msg = '「' + f.n + '」 폴더를 지울까요?\n안에 있던 글귀 ' + qs.length + '개는 「' + target.n + '」 폴더로 옮겨 둘게요.';
+    } else if (qs.length) {
+      msg = '「' + f.n + '」 폴더를 지울까요?\n남은 폴더가 없어서 안에 있던 글귀 ' + qs.length + '개도 함께 지워져요.';
+    } else {
+      msg = '「' + f.n + '」 폴더를 지울까요?';
+    }
+    if (!window.confirm(msg)) return;
+    var now = Date.now();
+    if (target) {
+      qs.forEach(function (q) { q.f = target.id; q.u = now; mdPushQ(q); });
+    } else {
+      qs.forEach(function (q) { q.del = true; q.u = now; mdPushQ(q); });
+    }
+    f.del = true; f.u = now;
+    mdPushF(f);
+    if (mdFolder === f.id) mdFolder = null;
+    mdSheetClose('mdFolderSheet');
+    mdRender();
+    toast(target && qs.length ? '폴더를 지우고 글귀는 「' + target.n + '」로 옮겼어요' : '폴더를 지웠어요');
+  }
+
+  /* ---------- 글귀 시트 ---------- */
+  function mdFolderOptions(sel) {
+    return mdLiveF().map(function (f) {
+      return '<option value="' + esc(f.id) + '"' + (f.id === sel ? ' selected' : '') + '>' + esc(f.n) + '</option>';
+    }).join('');
+  }
+  function mdPaintPhoto() {
+    var add = $('#mdPhotoAdd'), prev = $('#mdPhotoPrev'), img = $('#mdPhotoImg');
+    if (!add || !prev) return;
+    var has = !!mdFormPhoto;
+    add.hidden = has;
+    prev.hidden = !has;
+    if (img) {
+      if (has) img.src = mdFormPhoto;
+      else img.removeAttribute('src');
+    }
+  }
+  function mdOpenQuoteSheet(id, defFolder) {
+    var fs = mdLiveF();
+    if (!fs.length) { toast('먼저 폴더를 하나 만들어 주세요'); mdOpenFolderSheet(null); return; }
+    mdEditQ = id || null;
+    var q = id ? mdQById(id) : null;
+    var fid = q ? q.f : (defFolder || mdFolder || fs[0].id);
+    if (!mdFOf(fid)) fid = fs[0].id;
+    if ($('#mdQuoteFolder')) $('#mdQuoteFolder').innerHTML = mdFolderOptions(fid);
+    var ti = $('#mdQuoteFormTitle');
+    if (ti) ti.textContent = q ? '글귀 고치기' : '글귀 추가';
+    if ($('#mdQuoteText')) $('#mdQuoteText').value = q ? (q.t || '') : '';
+    mdFormPhoto = q ? (q.p || null) : null;
+    mdPaintPhoto();
+    if ($('#mdQuoteDel')) $('#mdQuoteDel').hidden = !q;
+    mdSheetOpen('mdQuoteSheet');
+    if (!q) setTimeout(function () { try { $('#mdQuoteText').focus(); } catch (e) {} }, 140);
+  }
+  function mdSaveQuote() {
+    var t = String(($('#mdQuoteText') && $('#mdQuoteText').value) || '').replace(/^\s+|\s+$/g, '');
+    if (!t && !mdFormPhoto) { toast('글귀를 적거나 사진을 붙여 주세요'); return; }
+    var fid = $('#mdQuoteFolder') ? $('#mdQuoteFolder').value : '';
+    if (!mdFOf(fid)) { toast('폴더를 골라 주세요'); return; }
+    var now = Date.now();
+    var isNew = !mdEditQ;
+    var q = mdEditQ ? mdQById(mdEditQ) : null;
+    if (q) {
+      q.t = t; q.f = fid; q.u = now;
+      if (mdFormPhoto) q.p = mdFormPhoto; else delete q.p;
+    } else {
+      q = { id: mdUid('mq'), f: fid, t: t, h: 0, c: now, u: now };
+      if (mdFormPhoto) q.p = mdFormPhoto;
+      MD_QUOTES.push(q);
+    }
+    mdFolder = fid;
+    mdPushQ(q);
+    mdSheetClose('mdQuoteSheet');
+    mdRender();
+    toast(isNew ? '글귀를 담았어요 💛' : '글귀를 고쳤어요');
+  }
+  function mdDeleteQuote(id) {
+    var q = mdQById(id);
+    if (!q) return;
+    if (!window.confirm('이 글귀를 지울까요?')) return;
+    q.del = true; q.u = Date.now();
+    mdPushQ(q);
+    if (mdStack.indexOf('mdQuoteSheet') >= 0) mdSheetClose('mdQuoteSheet');
+    mdRender();
+    toast('글귀를 지웠어요');
+  }
+  function mdToggleHeart(id) {
+    var q = mdQById(id);
+    if (!q) return;
+    q.h = q.h ? 0 : 1;
+    q.u = Date.now();
+    mdPushQ(q);
+    mdRender();
+  }
+  function mdViewPhoto(id) {
+    var q = mdQById(id);
+    if (!q || !q.p) return;
+    var img = $('#mdViewImg');
+    if (img) img.src = q.p;
+    mdSheetOpen('mdPhotoView');
+  }
+  /* 캡처 사진은 800px JPEG로 줄여서 담아요 */
+  function mdShrink(file, cb) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth, h = img.naturalHeight, max = 800;
+        if (w > max || h > max) {
+          var r = Math.min(max / w, max / h);
+          w = Math.round(w * r); h = Math.round(h * r);
+        }
+        var cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        var cx = cv.getContext('2d');
+        cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, w, h);
+        cx.drawImage(img, 0, 0, w, h);
+        try { cb(cv.toDataURL('image/jpeg', 0.72)); } catch (e) { cb(null); }
+      };
+      img.onerror = function () { cb(null); };
+      img.src = fr.result;
+    };
+    fr.onerror = function () { cb(null); };
+    fr.readAsDataURL(file);
+  }
+
+  /* ---------- 이벤트 ---------- */
+  function mdBind() {
+    var pane = $('#pane-mind');
+    if (!pane) return;
+    pane.addEventListener('click', function (e) {
+      var el;
+      if ((el = e.target.closest('[data-mdfedit]'))) { mdOpenFolderSheet(el.getAttribute('data-mdfedit')); return; }
+      if ((el = e.target.closest('[data-mdfolder]'))) {
+        mdFolder = el.getAttribute('data-mdfolder');
+        mdRender();
+        try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e2) {}
+        return;
+      }
+      if ((el = e.target.closest('#mdNewFolder'))) { mdOpenFolderSheet(null); return; }
+      if ((el = e.target.closest('#mdBack'))) { mdBackToFolders(); return; }
+      if ((el = e.target.closest('#mdAdd'))) { mdOpenQuoteSheet(null, null); return; }
+      if ((el = e.target.closest('[data-mdheart]'))) { mdToggleHeart(el.getAttribute('data-mdheart')); return; }
+      if ((el = e.target.closest('[data-mdphoto]'))) { mdViewPhoto(el.getAttribute('data-mdphoto')); return; }
+      if ((el = e.target.closest('[data-mdedit]'))) { mdOpenQuoteSheet(el.getAttribute('data-mdedit'), null); return; }
+      if ((el = e.target.closest('[data-mddel]'))) { mdDeleteQuote(el.getAttribute('data-mddel')); return; }
+    });
+    pane.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var el = e.target.closest('[data-mdfolder]');
+      if (!el || e.target.closest('[data-mdfedit]')) return;
+      e.preventDefault();
+      mdFolder = el.getAttribute('data-mdfolder');
+      mdRender();
+    });
+
+    var s = $('#mdSearch');
+    if (s) {
+      s.addEventListener('input', function () { mdRender(); });
+      s.addEventListener('search', function () { mdRender(); });
+    }
+    var fav = $('#mdFav');
+    if (fav) fav.addEventListener('click', function () { mdFav = !mdFav; mdRender(); });
+
+    var ff = $('#mdFolderForm');
+    if (ff) ff.addEventListener('submit', function (e) { e.preventDefault(); mdSaveFolder(); });
+    var fc = $('#mdFolderColors');
+    if (fc) fc.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-mdcol]');
+      if (!b) return;
+      mdFormCol = Number(b.getAttribute('data-mdcol')) || 0;
+      mdPaintColors();
+    });
+    var fd = $('#mdFolderDel');
+    if (fd) fd.addEventListener('click', mdDeleteFolder);
+
+    var qf = $('#mdQuoteForm');
+    if (qf) qf.addEventListener('submit', function (e) { e.preventDefault(); mdSaveQuote(); });
+    var qd = $('#mdQuoteDel');
+    if (qd) qd.addEventListener('click', function () { if (mdEditQ) mdDeleteQuote(mdEditQ); });
+    var pa = $('#mdPhotoAdd');
+    if (pa) pa.addEventListener('click', function () { var inp = $('#mdPhotoInput'); if (inp) inp.click(); });
+    var pd = $('#mdPhotoDel');
+    if (pd) pd.addEventListener('click', function () { mdFormPhoto = null; mdPaintPhoto(); });
+    var pi = $('#mdPhotoInput');
+    if (pi) pi.addEventListener('change', function () {
+      var f = pi.files && pi.files[0];
+      pi.value = '';
+      if (!f) return;
+      mdShrink(f, function (data) {
+        if (!data) { toast('사진을 읽지 못했어요 · 다른 사진으로 해보세요'); return; }
+        mdFormPhoto = data;
+        mdPaintPhoto();
+      });
+    });
+
+    $$('[data-mdclose]').forEach(function (b) {
+      b.addEventListener('click', function () { mdSheetClose(b.getAttribute('data-mdclose')); });
+    });
+    window.addEventListener('popstate', function () {
+      if (mdSkipPop > 0) { mdSkipPop--; return; }
+      var top = mdSheetTop();
+      if (top) mdSheetClose(top, true);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      var top = mdSheetTop();
+      if (top) mdSheetClose(top);
+    });
+  }
+
+  mdLoadLocal();
+  mdBind();
+  mdRender();
+  mdNote();
 
   /* 서비스 워커 (설치형 앱) */
   if ('serviceWorker' in navigator) {
