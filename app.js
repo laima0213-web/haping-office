@@ -26,9 +26,42 @@
   }
 
   /* ============================================================
-     1. 탭
+     1. 탭 · 안드로이드 뒤로가기
      ============================================================ */
+  /* 안쪽 탭·💛 이런마음 폴더에 들어가 있는 동안에는 history 칸을 딱 1층(가드)만
+     밀어 둡니다. 뒤로가기를 누르면 그 가드가 한 번 빠지면서
+     폴더 → 폴더 목록 → 📍 맵처럼 한 단계씩 돌아오고, 앱이 바로 꺼지지 않습니다.
+     시트·인앱 뷰어는 자기 칸을 그 위에 따로 밀어 두므로, 가드로 돌아오는 popstate는
+     '위층이 닫힌 것'으로 보고 탭·폴더를 건드리지 않습니다.
+     연속으로 다른 탭을 눌러도 가드는 1층만 유지되어 히스토리가 쌓이지 않습니다. */
+  var TAB_CUR = 'map';
+  var NAV_GUARD = false;
+
+  function navGuardOn() {
+    if (NAV_GUARD) return;
+    try {
+      history.pushState({ hapingGuard: 1 }, '', location.pathname + location.search + location.hash);
+      NAV_GUARD = true;
+    } catch (e) { NAV_GUARD = false; }
+  }
+  function navGuardOff() {
+    if (!NAV_GUARD) return;
+    NAV_GUARD = false;
+    try { history.back(); } catch (e) {}
+  }
+  /* 💛 이런마음 안쪽 화면(폴더·검색·즐겨찾기)이 열려 있는지 */
+  function navMindInner() {
+    if (mdFolder) return true;
+    if (mdFav) return true;
+    var s = $('#mdSearch');
+    return !!(s && String(s.value || '').replace(/^\s+|\s+$/g, ''));
+  }
+  function navMindReset() {
+    if (typeof mdBackToFolders === 'function') mdBackToFolders();
+  }
+
   function showTab(name) {
+    TAB_CUR = name;
     $$('.tab').forEach(function (b) {
       var on = b.dataset.tab === name;
       b.classList.toggle('on', on);
@@ -37,11 +70,18 @@
     $$('.pane').forEach(function (p) { p.classList.toggle('on', p.id === 'pane-' + name); });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+  /* 탭 버튼·바로가기로 이동 — 홈(map)이 아니면 가드를 켜고, 홈으로 오면 끕니다 */
+  function goTab(name) {
+    if (name !== 'mind' && navMindInner()) navMindReset();
+    showTab(name);
+    if (name === 'map') navGuardOff();
+    else navGuardOn();
+  }
   $$('.tab').forEach(function (b) {
-    b.addEventListener('click', function () { showTab(b.dataset.tab); });
+    b.addEventListener('click', function () { goTab(b.dataset.tab); });
   });
   $$('[data-goto]').forEach(function (b) {
-    b.addEventListener('click', function () { showTab(b.dataset.goto); });
+    b.addEventListener('click', function () { goTab(b.dataset.goto); });
   });
 
   var now = new Date();
@@ -3572,7 +3612,7 @@
     var yn = $('#rtYearNext'); if (yn) yn.addEventListener('click', function () { rtShiftYear(1); });
     var conn = $('#rtConnect');
     if (conn) conn.addEventListener('click', function () {
-      showTab('today');
+      goTab('today');
       toast('요약 탭에서 가족 암호를 한 번만 넣어 주세요');
     });
 
@@ -5039,6 +5079,20 @@
   mdBind();
   mdRender();
   mdNote();
+
+  /* ---------- 안드로이드 뒤로가기: 탭·💛 이런마음 한 단계씩 ----------
+     맨 마지막에 걸어 시트(루틴·기프티콘·이런마음)·인앱 뷰어의 popstate가 먼저 닫히게 합니다. */
+  window.addEventListener('popstate', function (e) {
+    var st = e.state || history.state;
+    /* 시트·인앱 뷰어가 자기 칸을 밀어 둔 경우 — 그 칸이 빠졌으니 화면은 각자 닫았습니다 */
+    if (st && (st.hapingGuard || st.mdSheet || st.rtSheet || st.gfModal || st.officeApp)) {
+      if (st.hapingGuard) NAV_GUARD = true;
+      return;
+    }
+    NAV_GUARD = false;
+    if (navMindInner()) { navMindReset(); navGuardOn(); return; }   /* 폴더 → 폴더 목록 */
+    if (TAB_CUR !== 'map') { showTab('map'); return; }             /* 안쪽 탭 → 📍 맵 */
+  });
 
   /* 서비스 워커 (설치형 앱) */
   if ('serviceWorker' in navigator) {
