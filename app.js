@@ -3974,7 +3974,10 @@
         return '<button type="button" data-gfbrand="' + gfEsc(b) + '">' + gfEsc(b) + '</button>';
       }).join('');
       if (GF_CHIP_EDIT && !GF_BRAND_CHIPS.length) {
-        html = '<span class="gfchipempty">브랜드가 없어요 · 아래에서 추가해 보세요</span>';
+        html = '<span class="gfchipempty">브랜드가 없어요 · ✏️ 편집에서 추가해 보세요</span>';
+      }
+      if (!GF_CHIP_EDIT && !GF_BRAND_CHIPS.length) {
+        html = '<span class="gfchipempty">브랜드가 없어요</span>';
       }
       html += '<button type="button" class="gfchipedit" id="gfChipEdit" aria-pressed="' +
         (GF_CHIP_EDIT ? 'true' : 'false') + '">' + (GF_CHIP_EDIT ? '완료' : '✏️ 편집') + '</button>';
@@ -4193,8 +4196,10 @@
         if (!name) { toast('브랜드 이름을 적어 주세요'); el.focus(); return; }
         var dup = GF_BRAND_CHIPS.some(function (x) { return x.toLowerCase() === name.toLowerCase(); });
         if (dup) { el.value = ''; toast('이미 있는 브랜드예요'); el.focus(); return; }
+        if (GF_BRAND_CHIPS.length >= 30) { toast('브랜드는 30개까지 넣을 수 있어요'); return; }
         GF_BRAND_CHIPS = GF_BRAND_CHIPS.concat([name]);
         gfSaveBrands();
+        el.value = '';
         gfPaintBrandChips();
         var ni2 = $('#gfChipNew'); if (ni2) ni2.focus();
         toast(name + ' 브랜드를 더했어요');
