@@ -1,5 +1,5 @@
 /* 은혜의 하핑 비서실 — 오프라인 껍데기 캐시 */
-var CACHE = 'haping-office-v30';
+var CACHE = 'haping-office-v31';
 var SHELL = [
   './',
   'index.html',

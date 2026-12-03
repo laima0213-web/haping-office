@@ -1153,14 +1153,14 @@ input[type=file][hidden]{display:none}
 .gfv-edit{background:#F1F3F7;color:#374151}
 .gfv-del{background:#FEF2F2;color:#DC2626}
 
-/* ===== ✏️ 교보손글씨 2019 (KyoboHandwriting2019) · 105% 크기 ===== */
+/* ===== ✏️ 교보손글씨 2019 (KyoboHandwriting2019) · 94% 크기 ===== */
 @font-face{
   font-family:'KyoboHandwriting2019';
   src:url('fonts/KyoboHandwriting2019.woff') format('woff');
   font-weight:normal;
   font-style:normal;
   font-display:swap;
-  size-adjust:105%;
+  size-adjust:94%;
 }
 /* ============================================================
    💛 이런마음 — 폴더형 글귀 보관함 (온글잎 류뚱체 · 크림 파스텔)
