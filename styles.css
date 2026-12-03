@@ -35,9 +35,9 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 
 /* ---------- 헤더 ---------- */
 .top{padding:22px 4px 14px;text-align:center}
-.brand{font-family:"Jua","Noto Sans KR",sans-serif;font-size:25px;letter-spacing:-.4px;color:#6B4A34}
+.brand{font-family:"Jua","Noto Sans KR",sans-serif;font-size:27px;letter-spacing:-.4px;color:#6B4A34}
 .spark{font-size:15px;vertical-align:2px}
-.sub{margin-top:4px;font-size:13.5px;color:var(--ink3)}
+.sub{margin-top:4px;font-size:15px;color:var(--ink3)}
 
 /* ---------- 탭 ---------- */
 /* 9개 탭 — 390px 폰에서 넘침 없이 3×3으로 */
@@ -57,7 +57,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .t-mint{background:var(--mint)} .t-sky{background:var(--sky)}
 .t-gift{background:#FFE3CE}
 .t-heart{background:#FFEBC7}
-.tlabel{font-family:"Jua",sans-serif;font-size:12.5px;color:var(--ink2);white-space:nowrap;letter-spacing:-.5px}
+.tlabel{font-family:"Jua",sans-serif;font-size:14.5px;color:var(--ink2);white-space:nowrap;letter-spacing:-.5px}
 .tab.on{background:var(--card);box-shadow:var(--shadow-s);transform:translateY(-1px)}
 .tab.on .tico{transform:scale(1.04)}
 .tab.on .tlabel{color:var(--ink)}
@@ -67,7 +67,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .pane{display:none;animation:fade .22s ease}
 .pane.on{display:block}
 @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-.sech{font-family:"Jua",sans-serif;font-size:17.5px;font-weight:400;color:#7A5A44;margin:16px 4px 9px}
+.sech{font-family:"Jua",sans-serif;font-size:19px;font-weight:400;color:#7A5A44;margin:16px 4px 9px}
 .panehead{display:flex;align-items:center;justify-content:space-between}
 .panehead .sech{margin-right:0}
 .card{background:var(--card);border-radius:22px;padding:15px 15px 14px;box-shadow:var(--shadow);margin-bottom:11px}
@@ -79,15 +79,15 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 /* ---------- 오피스 맵 (아늑한 6인 라운지) ---------- */
 .mapcard{background:var(--card);border-radius:26px;padding:8px 8px 4px;box-shadow:var(--shadow)}
 .maptop{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 5px 7px}
-.maplabel{font-family:"Jua",sans-serif;font-size:14.5px;color:#8A6A50;letter-spacing:-.2px;flex:0 0 auto}
+.maplabel{font-family:"Jua",sans-serif;font-size:16px;color:#8A6A50;letter-spacing:-.2px;flex:0 0 auto}
 .maptools{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}
 .motionbtn{
   display:inline-flex;align-items:center;gap:4px;border:0;cursor:pointer;
   background:#F4EEE3;color:#96795E;border-radius:999px;padding:5px 10px 6px;
-  font-family:"Jua",sans-serif;font-size:12.5px;letter-spacing:-.2px;line-height:1;
+  font-family:"Jua",sans-serif;font-size:13.5px;letter-spacing:-.2px;line-height:1;
   box-shadow:0 0 0 1px rgba(150,120,90,.1) inset;transition:background .16s,color .16s;
 }
-.motionbtn b{font-weight:400;font-size:11px;background:#FFFDF8;border-radius:999px;padding:2px 6px 3px;color:#B08A66;transition:background .16s,color .16s}
+.motionbtn b{font-weight:400;font-size:12px;background:#FFFDF8;border-radius:999px;padding:2px 6px 3px;color:#B08A66;transition:background .16s,color .16s}
 .motionbtn.on{background:#FCE7DB;color:#A4664A}
 .motionbtn.on b{background:#FFF9F4;color:#C8795A}
 .motionbtn:active{transform:scale(.97)}
@@ -111,7 +111,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .obadge.tleft{transform:translate(3px,-50%)}
 .obadge.tright{transform:translate(calc(-100% - 3px),-50%)}
 .obn{
-  display:block;font-family:"Jua",sans-serif;font-size:clamp(10.5px,2.9vw,12.5px);color:#6B4A34;
+  display:block;font-family:"Jua",sans-serif;font-size:clamp(11.5px,3.2vw,13.5px);color:#6B4A34;
   letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
 }
 /* 지금 상태 문구는 숨기고 제목 한 줄만 (app.js 의 data-bub 갱신은 그대로 둠) */
@@ -171,12 +171,12 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .b-gift .obn{color:#A9622F}
 .b-gift .obt{color:#A5623C}
 .b-gift::after{background:#FFEDE0}
-.mapnote{text-align:center;font-size:12.5px;color:var(--ink3);margin:7px 0 6px;word-break:keep-all;line-height:1.45}
+.mapnote{text-align:center;font-size:13.5px;color:var(--ink3);margin:7px 0 6px;word-break:keep-all;line-height:1.45}
 /* 좁은 폰(≤360px)에서는 지도가 작아져 말풍선끼리 붙지 않게 글씨를 한 단계 줄입니다 */
 @media (max-width:360px){
   .obadge{max-width:40%;padding:2px 5px 3px}
-  .obn{font-size:9.5px}
-  .obt{font-size:9px}
+  .obn{font-size:10.5px}
+  .obt{font-size:9.5px}
   .b-trip{top:48.2%}
 }
 
@@ -189,9 +189,9 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .i-blue{background:var(--blue)} .i-lav{background:var(--purple)} .i-mint{background:var(--mint)}
 .i-sky{background:var(--sky)}
 .amid{display:flex;flex-direction:column;min-width:0;flex:1}
-.amid b{font-family:"Jua",sans-serif;font-weight:400;font-size:16px;color:#6B4A34}
-.amid i{font-style:normal;font-size:13px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.aopen{flex:0 0 auto;font-size:12.5px;color:var(--ink2);background:#FBF3E8;border-radius:999px;padding:6px 9px}
+.amid b{font-family:"Jua",sans-serif;font-weight:400;font-size:17.5px;color:#6B4A34}
+.amid i{font-style:normal;font-size:14.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aopen{flex:0 0 auto;font-size:13.5px;color:var(--ink2);background:#FBF3E8;border-radius:999px;padding:6px 9px}
 
 /* ---------- 인사 바 ---------- */
 .greet{
@@ -200,9 +200,9 @@ button{font-family:inherit;color:inherit;cursor:pointer}
   border-radius:22px;padding:13px 14px;box-shadow:var(--shadow);
 }
 .greet-txt{display:flex;flex-direction:column;flex:1;min-width:0}
-.greet-txt b{font-family:"Jua",sans-serif;font-weight:400;font-size:15.5px;color:#6B4A34}
-.greet-txt span{font-size:12.5px;color:var(--ink3)}
-.gbtn{flex:0 0 auto;border:0;background:var(--card);border-radius:999px;padding:9px 12px;font-size:13px;color:#7A5A44;box-shadow:var(--shadow-s)}
+.greet-txt b{font-family:"Jua",sans-serif;font-weight:400;font-size:17px;color:#6B4A34}
+.greet-txt span{font-size:14px;color:var(--ink3)}
+.gbtn{flex:0 0 auto;border:0;background:var(--card);border-radius:999px;padding:9px 12px;font-size:14.5px;color:#7A5A44;box-shadow:var(--shadow-s)}
 
 /* ---------- 연결 상태 ---------- */
 .conn{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--ink3);margin:0 4px 11px}
@@ -289,11 +289,11 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 /* 아주 좁은 폰(≤340px)에서도 배지 글씨가 잘리지 않게 */
 @media (max-width:340px){
   .obadge{max-width:40%;padding:2px 5px 3px}
-  .obn{font-size:9.5px}
-  .obt{font-size:9px}
+  .obn{font-size:10px}
+  .obt{font-size:9.5px}
   .maptools{gap:4px}
-  .motionbtn{font-size:10px;padding:4px 8px 5px}
-  .tlabel{font-size:11px;letter-spacing:-.6px}
+  .motionbtn{font-size:11px;padding:4px 8px 5px}
+  .tlabel{font-size:12px;letter-spacing:-.6px}
   .tab{gap:4px;padding:7px 2px}
   .tab .tico{width:23px;height:23px;flex-basis:23px;font-size:12px;border-radius:8px}
 }
