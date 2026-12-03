@@ -1285,3 +1285,62 @@ input[type=file][hidden]{display:none}
 }
 
 html,body,body *{font-family:'KyoboHandwriting2019','Dongle',sans-serif !important}
+
+/* ============================================================
+   🔠 글씨체 · 크기 설정 (헤더 글씨 버튼 + 바텀시트)
+   ============================================================ */
+.top{position:relative}
+.brand{padding:0 62px}
+.fontbtn{
+  position:absolute;top:23px;right:0;border:1.5px solid #A6C7B2;background:#F1F8F3;
+  border-radius:999px;padding:6px 12px 7px;font-size:13.5px;line-height:1;color:#4C8068;
+  letter-spacing:-.3px;box-shadow:0 2px 8px rgba(120,150,120,.13);transition:transform .15s ease;
+}
+.fontbtn:active{transform:scale(.95)}
+
+.fnsheet{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center}
+.fnsheet[hidden]{display:none}
+.fnsheet-bg{position:absolute;inset:0;background:rgba(76,58,44,.34)}
+.fnsheet-card{
+  position:relative;width:100%;max-width:520px;max-height:92vh;overflow:auto;overscroll-behavior:contain;
+  background:#FFFDF9;border-radius:26px 26px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));
+  box-shadow:0 -10px 30px rgba(120,90,66,.22);
+}
+.fnsheet-h{display:flex;align-items:center;justify-content:space-between;margin:2px 0 3px}
+.fnsheet-h b{font-size:20px;font-weight:700;color:#4F3C2C;letter-spacing:-.4px}
+.fnsheet-x{border:0;background:#F7EFE4;border-radius:12px;width:32px;height:32px;font-size:15px;line-height:1;color:#9A8574}
+.fnhint{margin:0 0 14px;font-size:12.5px;color:#B5A091}
+
+.fnlabel{font-size:13.5px;font-weight:700;color:#7A5A44;margin:0 2px 7px;letter-spacing:-.3px}
+.fngrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.fncard{
+  position:relative;border:1.5px solid #F1E5D5;background:#FFFEFB;border-radius:16px;
+  padding:11px 11px 10px;text-align:left;transition:border-color .15s,background .15s,box-shadow .15s;
+}
+.fncard.on{border-color:#8DAA7B;background:#F2F9F1;box-shadow:0 0 0 3px rgba(141,170,123,.15)}
+.fncard:active{transform:scale(.985)}
+.fncard .fnn{display:block;font-size:17px;line-height:1.25;color:#4F3C2C;letter-spacing:-.3px}
+.fncard .fnd{display:block;margin-top:4px;font-size:11px;line-height:1.25;color:#A8957F;letter-spacing:-.2px}
+.fncard .fnchk{position:absolute;top:8px;right:9px;font-size:10px;color:#5E9E86;background:#E7F4EA;border-radius:999px;padding:2px 6px 3px;line-height:1}
+
+.fnsizes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px}
+.fnsize{border:1.5px solid #F1E5D5;background:#FFFEFB;border-radius:14px;padding:8px 0 9px;line-height:1.15;transition:border-color .15s,background .15s}
+.fnsize b{display:block;font-size:13.5px;font-weight:700;color:#6B4F3A;letter-spacing:-.3px}
+.fnsize span{display:block;margin-top:3px;font-size:10.5px;color:#B29C88}
+.fnsize.on{border-color:#8DAA7B;background:#EDF7EE}
+.fnsize.on b{color:#4C8068}
+.fnsize.on span{color:#7FA98D}
+.fnsize:active{transform:scale(.97)}
+
+.fnpreview{background:#FBF6EC;border:1px solid #F1E6D3;border-radius:16px;padding:12px 13px;margin-bottom:12px}
+.fnpreview .fnp1{font-size:15px;line-height:1.35;color:#5C4633;letter-spacing:-.2px}
+.fnpreview .fnp2{margin-top:6px;font-size:14px;line-height:1.35;color:#8A7361;letter-spacing:-.2px}
+
+.fnapply{width:100%;border:0;border-radius:16px;background:#3F3A34;color:#FFFDF9;padding:13px 0 14px;font-size:16px;font-weight:700;letter-spacing:-.3px;box-shadow:0 8px 18px rgba(60,50,40,.2)}
+.fnapply:active{transform:scale(.99)}
+
+@media (max-width:360px){
+  .brand{font-size:24px;padding:0 56px}
+  .fncard .fnn{font-size:16px}
+  .fnsize b{font-size:12.5px}
+}

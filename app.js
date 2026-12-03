@@ -5080,6 +5080,77 @@
   mdRender();
   mdNote();
 
+  /* ============================================================
+     🔠 글씨체 · 크기 바꾸기 — 여기서 고르면 7개 앱 전체가 같이 바뀜
+     ============================================================ */
+  (function () {
+    var HF = window.HapingFont;
+    var btn = $('#fontBtn'), sheet = $('#fontSheet');
+    if (!HF || !btn || !sheet) return;
+    var fontsBox = $('#fnFonts'), sizesBox = $('#fnSizes');
+    var FN_PUSHED = false;
+
+    function paint() {
+      var cur = HF.get();
+      fontsBox.innerHTML = HF.FONTS.map(function (f) {
+        return '<button type="button" class="fncard' + (f.key === cur.family ? ' on' : '') + '" data-fnfont="' + f.key + '">' +
+          '<span class="fnn" data-hp-keep style="--hp-keep:\'' + f.face + '\'">' + esc(f.name) + '</span>' +
+          '<span class="fnd">' + esc(f.note) + '</span>' +
+          (f.key === cur.family ? '<span class="fnchk">✓ 쓰는 중</span>' : '') +
+          '</button>';
+      }).join('');
+      sizesBox.innerHTML = HF.SCALES.map(function (s) {
+        var nm = s === 90 ? '작게' : s === 100 ? '보통' : s === 110 ? '크게' : '아주 크게';
+        return '<button type="button" class="fnsize' + (s === cur.scale ? ' on' : '') + '" data-fnscale="' + s + '">' +
+          '<b>' + nm + '</b><span>' + s + '%</span></button>';
+      }).join('');
+    }
+
+    function open() {
+      paint();
+      sheet.hidden = false;
+      document.body.style.overflow = 'hidden';
+      if (FN_PUSHED) return;
+      try {
+        history.pushState({ fnSheet: 1 }, '', location.pathname + location.search + location.hash);
+        FN_PUSHED = true;
+      } catch (e) { FN_PUSHED = false; }
+    }
+    function close(fromPop) {
+      var wasOpen = !sheet.hidden;
+      sheet.hidden = true;
+      document.body.style.overflow = '';
+      if (!FN_PUSHED) return;
+      FN_PUSHED = false;
+      if (fromPop !== true && wasOpen) { try { history.back(); } catch (e) {} }
+    }
+
+    btn.addEventListener('click', open);
+    $$('[data-fnclose]').forEach(function (b) {
+      b.addEventListener('click', function () { close(false); });
+    });
+    $('#fnApply').addEventListener('click', function () {
+      close(false);
+      toast('글씨를 바꿨어요 · 7개 앱 모두 🤍');
+    });
+    fontsBox.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-fnfont]');
+      if (!b) return;
+      HF.set(b.getAttribute('data-fnfont'), HF.get().scale);
+      paint();
+    });
+    sizesBox.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-fnscale]');
+      if (!b) return;
+      HF.set(HF.get().family, Number(b.getAttribute('data-fnscale')));
+      paint();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !sheet.hidden) close(false);
+    });
+    window.addEventListener('popstate', function () { if (FN_PUSHED) close(true); });
+  })();
+
   /* ---------- 안드로이드 뒤로가기: 탭·💛 이런마음 한 단계씩 ----------
      맨 마지막에 걸어 시트(루틴·기프티콘·이런마음)·인앱 뷰어의 popstate가 먼저 닫히게 합니다. */
   window.addEventListener('popstate', function (e) {
