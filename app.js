@@ -2373,8 +2373,33 @@
       var rec = map[code];
       if (!rec || typeof rec !== 'object') return;
       var to = krNormCode(code);
-      out[to] = krPickRec(out[to], rec);
+      if (to !== String(code)) {
+        /* 구·군 코드 → 시: 한 구를 지운 옛 기록이 다른 구의 색까지 지우지 않게 색을 살려요 */
+        if (out[to] && out[to].x && !out[to].col) return;
+        out[to] = krPickColor(out[to], rec);
+        return;
+      }
+      var picked = krPickRec(out[to], rec);
+      if (out[to] && out[to].x) picked.x = 1;
+      out[to] = picked;
     });
+    return out;
+  }
+  /* 구 기록을 시 하나로 모을 때 — 색이 있으면 살리고, 모은 기록은 시 기준으로 확정(x)해 둡니다 */
+  function krPickColor(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    var ac = !!(a.col && !a.del), bc = !!(b.col && !b.del);
+    var col = ac ? a : (bc ? b : null);
+    var u = Math.max(Number(a.u) || 0, Number(b.u) || 0);
+    if (col) {
+      var other = (col === a) ? b : a;
+      return { col: col.col, m: col.m || other.m || '', u: u, del: false, x: 1 };
+    }
+    var pick = (Number(b.u) || 0) >= (Number(a.u) || 0) ? b : a;
+    var rest = (pick === a) ? b : a;
+    var out = { col: null, m: pick.m || rest.m || '', u: Number(pick.u) || 0, del: !!pick.del };
+    if (pick.x || rest.x) out.x = 1;
     return out;
   }
   var KRREG = [];              /* 큰 지역부터 그린 순서 */
@@ -2727,8 +2752,16 @@
         u: Number(r.u) || 0,
         del: !!r.del
       };
-      var merged = krPickRec(KR[to], rec);
+      if (r.x) rec.x = 1;
       var cur = KR[to];
+      var merged;
+      if (to !== String(code)) {
+        if (cur && cur.x && !cur.col) return;   /* 시 하나로 지운 기록이 있으면 옛 구 기록은 건너뛰어요 */
+        merged = krPickColor(cur, rec);
+      } else {
+        merged = krPickRec(cur, rec);
+        if ((cur && cur.x) || rec.x) merged.x = 1;
+      }
       if (cur && JSON.stringify(cur) === JSON.stringify(merged)) return;
       KR[to] = merged;
     });
@@ -2805,6 +2838,7 @@
   function krSetColor(key) {
     if (!KRSEL) return;
     var rec = { col: key, m: String(($('#krMemo') || {}).value || '').trim(), u: Date.now() };
+    if (KRBY[KRSEL] && KRBY[KRSEL].mt) rec.x = 1;   /* 시 하나로 정한 색 — 옛 구 기록이 덮지 않게 */
     KR[KRSEL] = rec;
     krSaveLocal();
     krPush(KRSEL, rec);
@@ -2818,6 +2852,7 @@
     var memo = String(($('#krMemo') || {}).value || '').trim();
     var rec = { col: null, m: memo, u: Date.now() };
     if (!memo) rec.del = true;
+    if (KRBY[KRSEL] && KRBY[KRSEL].mt) rec.x = 1;
     KR[KRSEL] = rec;
     krSaveLocal();
     krPush(KRSEL, rec);
@@ -2836,6 +2871,7 @@
       return;
     }
     var rec = { col: col, m: memo, u: Date.now() };
+    if (KRBY[KRSEL] && KRBY[KRSEL].mt) rec.x = 1;
     KR[KRSEL] = rec;
     krSaveLocal();
     krPush(KRSEL, rec);
