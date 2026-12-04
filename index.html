@@ -43,9 +43,6 @@
   <button class="tab" role="tab" data-tab="routine100" aria-selected="false">
     <span class="tico t-sky">✨</span><span class="tlabel">루틴·100</span>
   </button>
-  <button class="tab" role="tab" data-tab="mind" aria-selected="false">
-    <span class="tico t-heart">💛</span><span class="tlabel">이런마음</span>
-  </button>
   <button class="tab" role="tab" data-tab="memo" aria-selected="false">
     <span class="tico t-purple">📝</span><span class="tlabel">메모</span>
   </button>
@@ -337,42 +334,6 @@
       </div>
 
       <p class="rt-foot">빈 칸을 눌러 목표를 적어 보세요 · O로 바꾸면 달성 날짜가 함께 남아요</p>
-    </div>
-  </section>
-
-  <!-- ================= 💛 이런마음 ================= -->
-  <section class="pane md" id="pane-mind" role="tabpanel" aria-labelledby="mdTitle">
-    <h2 class="mdtitle" id="mdTitle">💛 이런마음</h2>
-    <p class="mdnote" id="mdNote">이 폰에 저장돼요</p>
-
-    <div class="mdbar">
-      <label class="mdsearchwrap">
-        <span class="mdsearchico" aria-hidden="true">🔍</span>
-        <input class="mdsearch" id="mdSearch" type="search" placeholder="글귀 검색" aria-label="글귀 검색" autocomplete="off">
-      </label>
-      <button class="mdfav" id="mdFav" type="button" aria-pressed="false"><span aria-hidden="true">❤️</span><span>즐겨찾기</span></button>
-    </div>
-
-    <div id="mdFoldersView">
-      <div class="mdsechead">
-        <h3 class="mdsec">내 폴더</h3><span class="mdsecnico" aria-hidden="true">🌼</span>
-      </div>
-      <div class="mdfolders" id="mdFolders"></div>
-    </div>
-
-    <div id="mdListView" hidden>
-      <div class="mdlhead">
-        <button class="mdback" id="mdBack" type="button">← 폴더 목록</button>
-        <button class="mdadd" id="mdAdd" type="button">＋ 글귀 추가</button>
-      </div>
-      <div class="mdltitle" id="mdListTitle"></div>
-      <div class="mdviewtabs" id="mdViewTabs" hidden>
-        <button class="mdvt" type="button" data-mdview="album" aria-pressed="false"><span aria-hidden="true">📸</span> 사진 앨범 <b id="mdViewTabsN">0장</b></button>
-        <button class="mdvt" type="button" data-mdview="list" aria-pressed="false"><span aria-hidden="true">📋</span> 글귀 목록</button>
-      </div>
-      <div class="mdalbum" id="mdAlbum" hidden></div>
-      <div class="mdqlist" id="mdQuotes"></div>
-      <p class="mdblank" id="mdBlank" hidden></p>
     </div>
   </section>
 
@@ -887,84 +848,6 @@
       <button class="gfv-use" type="button" id="gfvUse">사용 완료 처리</button>
       <button class="gfv-edit" type="button" id="gfvEdit">수정</button>
       <button class="gfv-del" type="button" id="gfvDel">삭제</button>
-    </div>
-  </div>
-</div>
-
-<!-- ===== 💛 폴더 이름 시트 ===== -->
-<div class="mdsheet" id="mdFolderSheet" role="dialog" aria-modal="true" aria-label="폴더" hidden>
-  <div class="mdsheet-bg" data-mdclose="mdFolderSheet"></div>
-  <form class="mdsheet-card" id="mdFolderForm" autocomplete="off">
-    <div class="mdsheet-h"><b id="mdFolderFormTitle">새 폴더</b><button class="mdsheet-x" type="button" data-mdclose="mdFolderSheet" aria-label="닫기">×</button></div>
-
-    <div class="mdfield">
-      <span class="mdlabel">폴더 색</span>
-      <div class="mdcolors" id="mdFolderColors" role="group" aria-label="폴더 색"></div>
-    </div>
-
-    <div class="mdfield">
-      <span class="mdlabel">폴더 이름</span>
-      <input id="mdFolderName" class="mdinput" type="text" maxlength="16" placeholder="예) 마음에 남는 말">
-    </div>
-
-    <div class="mdsheet-btns">
-      <button type="button" class="mddelb" id="mdFolderDel" hidden>폴더 지우기</button>
-      <button type="button" class="mdcancel" data-mdclose="mdFolderSheet">닫기</button>
-      <button type="submit" class="mdsaveb">저장</button>
-    </div>
-  </form>
-</div>
-
-<!-- ===== 💛 글귀 추가·수정 시트 ===== -->
-<div class="mdsheet" id="mdQuoteSheet" role="dialog" aria-modal="true" aria-label="글귀" hidden>
-  <div class="mdsheet-bg" data-mdclose="mdQuoteSheet"></div>
-  <form class="mdsheet-card" id="mdQuoteForm" autocomplete="off">
-    <div class="mdsheet-h"><b id="mdQuoteFormTitle">글귀 추가</b><button class="mdsheet-x" type="button" data-mdclose="mdQuoteSheet" aria-label="닫기">×</button></div>
-
-    <div class="mdfield">
-      <span class="mdlabel">폴더</span>
-      <select id="mdQuoteFolder" class="mdinput mdselect"></select>
-    </div>
-
-    <div class="mdfield">
-      <span class="mdlabel">글귀</span>
-      <textarea id="mdQuoteText" class="mdinput mdarea" rows="4" maxlength="600" placeholder="마음에 남은 글귀를 적어 보세요"></textarea>
-    </div>
-
-    <div class="mdfield">
-      <span class="mdlabel">사진 <em>선택</em></span>
-      <button type="button" class="mdphotoadd" id="mdPhotoAdd">📷 캡처 사진 붙이기</button>
-      <div class="mdphotoprev" id="mdPhotoPrev" hidden>
-        <img id="mdPhotoImg" alt="붙인 사진 미리보기">
-        <button type="button" class="mdphotodel" id="mdPhotoDel">사진 지우기</button>
-      </div>
-    </div>
-
-    <div class="mdsheet-btns">
-      <button type="button" class="mddelb" id="mdQuoteDel" hidden>글귀 지우기</button>
-      <button type="button" class="mdcancel" data-mdclose="mdQuoteSheet">닫기</button>
-      <button type="submit" class="mdsaveb">저장</button>
-    </div>
-  </form>
-</div>
-<input type="file" id="mdPhotoInput" accept="image/*" hidden aria-hidden="true" tabindex="-1">
-
-<!-- ===== 💛 사진 크게 보기 (갤러리처럼 넘겨 보기) ===== -->
-<div class="mdview" id="mdPhotoView" role="dialog" aria-modal="true" aria-label="글귀 사진" hidden>
-  <div class="mdview-bg" data-mdclose="mdPhotoView"></div>
-  <div class="mdview-card" id="mdViewCard">
-    <div class="mdview-top">
-      <span class="mdview-idx" id="mdViewIdx">1 / 1</span>
-      <button type="button" class="mdview-x" data-mdclose="mdPhotoView">닫기</button>
-    </div>
-    <div class="mdview-stage">
-      <img id="mdViewImg" alt="글귀 사진">
-      <button type="button" class="mdview-nav mdview-prev" id="mdViewPrev" aria-label="이전 사진"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <button type="button" class="mdview-nav mdview-next" id="mdViewNext" aria-label="다음 사진"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-    </div>
-    <div class="mdview-foot">
-      <p class="mdview-text" id="mdViewText"></p>
-      <p class="mdview-meta" id="mdViewMeta"></p>
     </div>
   </div>
 </div>
