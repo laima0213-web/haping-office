@@ -2316,9 +2316,7 @@
 
   /* 23개 여행 속 국내 지역 — 처음 한 번만 미리 색칠해 둬요 (지역 코드는 이름으로 찾아요) */
   var KR_SEED = [
-    { p: '서울특별시', n: '종로구', col: 'coral', m: '광화문·북촌 산책 · 2026.10' },
-    { p: '서울특별시', n: '중구', col: 'peach', m: '덕수궁·명동 나들이 · 2026.10' },
-    { p: '서울특별시', n: '용산구', col: 'sky', m: '국립중앙박물관 · 용산 · 2026.10' },
+    { p: '', n: '서울특별시', col: 'coral', m: '광화문·북촌·덕수궁·명동·용산 · 2026.10' },
     { p: '경기도', n: '용인시', col: 'butter', m: '에버랜드 · 2026.10' },
     { p: '경상북도', n: '경주시', col: 'lav', m: '숭문대·교촌마을·양동마을 · 2026.11' },
     { p: '경상북도', n: '포항시', col: 'mint', m: '푸른고래 카라반 1박 · 2026.11' },
@@ -2341,6 +2339,44 @@
   ];
 
   var KRDATA = window.HAPING_KR_MAP || null;
+  /* 특별시·광역시는 구·군으로 쪼개지 않고 하나로 칠해요 — 시 코드(11·21·22·23·24·25·26) → 1 */
+  var KR_MERGE = {};
+  (KRDATA ? (KRDATA.regions || []) : []).forEach(function (r) {
+    if (r.mt) KR_MERGE[r.c] = 1;
+  });
+  /* 예전에 구·군 코드(11010 등)로 저장된 색칠 기록을 시 코드로 옮겨요 */
+  function krNormCode(code) {
+    var s = String(code || '');
+    if (!s || KR_MERGE[s]) return s;
+    if (s.length === 5 && KR_MERGE[s.slice(0, 2)]) return s.slice(0, 2);
+    return s;
+  }
+  /* 같은 곳에 모인 기록 두 개를 하나로 — 칠한 색이 있으면 살리고, 더 새로운 지우기를 존중해요 */
+  function krPickRec(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    var ac = !!(a.col && !a.del), bc = !!(b.col && !b.del);
+    if (ac === bc) {
+      var pick = (Number(b.u) || 0) >= (Number(a.u) || 0) ? b : a;
+      var other = (pick === a) ? b : a;
+      return { col: pick.col || null, m: pick.m || other.m || '', u: Number(pick.u) || 0, del: !!pick.del };
+    }
+    var colRec = ac ? a : b, plain = ac ? b : a;
+    if (!plain.col && plain.del && (Number(plain.u) || 0) > (Number(colRec.u) || 0)) {
+      return { col: null, m: plain.m || colRec.m || '', u: Number(plain.u) || 0, del: true };
+    }
+    return { col: colRec.col, m: colRec.m || plain.m || '', u: Math.max(Number(colRec.u) || 0, Number(plain.u) || 0), del: false };
+  }
+  function krMigrate(map) {
+    var out = {};
+    Object.keys(map || {}).forEach(function (code) {
+      var rec = map[code];
+      if (!rec || typeof rec !== 'object') return;
+      var to = krNormCode(code);
+      out[to] = krPickRec(out[to], rec);
+    });
+    return out;
+  }
   var KRREG = [];              /* 큰 지역부터 그린 순서 */
   var KRBY = {};               /* 코드 → 지역 */
   var KRBYPN = {};             /* '시도|이름' → 지역 */
@@ -2391,6 +2427,12 @@
     });
     parts.push('</g>', '<g class="krprov">');
     (KRDATA.provinces || []).forEach(function (p) { parts.push('<path d="' + p.d + '"></path>'); });
+    parts.push('</g>');
+    /* 통합 광역시는 고른 표시를 시 테두리(한 줄)로 그려요 — 안쪽 구 경계가 파랗게 보이지 않게 */
+    parts.push('<g class="krselout">');
+    KRREG.forEach(function (r) {
+      if (r.mt && r.o) parts.push('<path class="krselp" data-krsel="' + r.c + '" d="' + r.o + '"></path>');
+    });
     parts.push('</g>');
     parts.push('<g id="krLabs"></g>', '</g>');
     krSvg.innerHTML = parts.join('');
@@ -2450,9 +2492,11 @@
       var el = krEls[code];
       if (!el) return;
       var ins = (code === KR_INSET);            /* 인셋은 좁아서 테두리를 조금 진하게 */
+      var rg = KRBY[code];
+      var mt = !!(rg && rg.mt);                 /* 통합 광역시 — 안쪽 구 경계선을 지워요 */
       el.setAttribute('fill', col ? col.v : '#F8F4EB');
-      el.setAttribute('stroke', col ? '#FFFDF9' : (ins ? '#D6C9B6' : '#E5DBCB'));
-      el.setAttribute('stroke-width', col ? '1.3' : (ins ? '1.2' : '1'));
+      el.setAttribute('stroke', mt ? (col ? col.v : '#F8F4EB') : (col ? '#FFFDF9' : (ins ? '#D6C9B6' : '#E5DBCB')));
+      el.setAttribute('stroke-width', mt ? '1' : (col ? '1.3' : (ins ? '1.2' : '1')));
     });
     krRenderLabels();
     krBadge();
@@ -2644,9 +2688,11 @@
   function krLoadLocal() {
     try {
       var p = JSON.parse(localStorage.getItem(KR_LS) || '{}');
-      if (p && typeof p === 'object' && !Array.isArray(p)) KR = p;
+      if (p && typeof p === 'object' && !Array.isArray(p)) KR = krMigrate(p);
+      else KR = {};
     } catch (e) { KR = {}; }
     krInjectSeed();
+    krSaveLocal();
   }
   function krInjectSeed() {
     var added = 0;
@@ -2672,15 +2718,19 @@
   function krMergeRemote(obj) {
     Object.keys(obj || {}).forEach(function (code) {
       var r = obj[code];
-      if (!r || typeof r !== 'object' || !KRBY[code]) return;
-      var cur = KR[code];
-      if (cur && (Number(cur.u) || 0) > (Number(r.u) || 0)) return;
-      KR[code] = {
+      if (!r || typeof r !== 'object') return;
+      var to = krNormCode(code);          /* 구 코드로 올라온 기록은 시 코드로 모아요 */
+      if (!KRBY[to]) return;
+      var rec = {
         col: (typeof r.col === 'string' && KR_CMAP[r.col]) ? r.col : null,
         m: (typeof r.m === 'string') ? r.m : '',
         u: Number(r.u) || 0,
         del: !!r.del
       };
+      var merged = krPickRec(KR[to], rec);
+      var cur = KR[to];
+      if (cur && JSON.stringify(cur) === JSON.stringify(merged)) return;
+      KR[to] = merged;
     });
   }
   function krRemoteLoad() {
@@ -2715,7 +2765,7 @@
     if (!r) return;
     KRSEL = code;
     var st = KR[code] || {};
-    $('#krSheetTitle').textContent = r.p + ' ' + r.n;
+    $('#krSheetTitle').textContent = r.p ? (r.p + ' ' + r.n) : r.n;  /* 통합 광역시는 이름 하나로 */
     $('#krSheetSub').textContent = krSubText(st);
     $('#krMemo').value = st.m || '';
     var sb = $('#krSave');
@@ -2744,7 +2794,12 @@
   function krHighlight(code) {
     if (!krSvg) return;
     $$('[data-krc]').forEach(function (el) {
-      el.classList.toggle('krselsel', !!code && el.getAttribute('data-krc') === code);
+      var c = el.getAttribute('data-krc');
+      var r = KRBY[c];
+      el.classList.toggle('krselsel', !!code && c === code && !(r && r.mt));
+    });
+    $$('[data-krsel]', krSvg).forEach(function (el) {
+      el.classList.toggle('on', !!code && el.getAttribute('data-krsel') === code);
     });
   }
   function krSetColor(key) {
@@ -2818,7 +2873,7 @@
       var st = KR[r.c];
       var dot = (st && !st.del && st.col && KR_CMAP[st.col]) ? KR_CMAP[st.col].v : '#E4DACA';
       return '<button type="button" class="krsugrow" data-kr="' + r.c + '">' +
-        '<i style="background:' + dot + '"></i><b>' + esc(r.n) + '</b><span>' + esc(r.p) + '</span></button>';
+        '<i style="background:' + dot + '"></i><b>' + esc(r.n) + '</b>' + (r.p ? '<span>' + esc(r.p) + '</span>' : '') + '</button>';
     }).join('');
     box.hidden = false;
   }
@@ -4526,6 +4581,9 @@
   var mdFolder = null;                           /* 열어 둔 폴더 id */
   var mdFav = false;
   var mdEditF = null, mdEditQ = null, mdFormPhoto = null, mdFormCol = 0;
+  var mdViewMode = '';                           /* 폴더 안 보기: 'album' 사진 그리드 · 'list' 글귀 목록 */
+  var MD_VM_LS = 'haping_office_md_viewmode_v1';
+  var MDPIC = [], MDPIX = 0;                     /* 사진 뷰어가 넘겨 볼 사진 순서 */
   var mdStack = [];                              /* 열려 있는 시트 — 뒤로가기가 위에서 하나씩 닫음 */
   var mdSkipPop = 0;
 
@@ -4697,6 +4755,11 @@
       mdRenderResults(term);
       return;
     }
+    if (mdFolder === '@album') {
+      fv.hidden = true; lv.hidden = false;
+      mdRenderAlbumAll();
+      return;
+    }
     if (mdFolder && mdFOf(mdFolder)) {
       fv.hidden = true; lv.hidden = false;
       mdRenderFolder(mdFolder);
@@ -4709,10 +4772,19 @@
   function mdRenderFolders() {
     var box = $('#mdFolders');
     if (!box) return;
-    var h = mdLiveF().map(function (f) {
+    var hn = mdLiveQ().filter(function (q) { return !!q.p; }).length;
+    var h = '';
+    if (hn) {
+      h += '<button class="mdfolder mdfalbum" type="button" data-mdalbum="1" aria-label="사진 앨범, 사진 ' + hn + '장 한번에 보기">' +
+        '<span class="mdfi" aria-hidden="true">📸</span>' +
+        '<span class="mdfn">사진 앨범</span>' +
+        '<span class="mdfc">' + hn + '장</span></button>';
+    }
+    h += mdLiveF().map(function (f) {
       var n = mdQOf(f.id).length;
+      var pn = mdQOf(f.id).filter(function (q) { return !!q.p; }).length;
       return '<div class="mdfolder" role="button" tabindex="0" style="--fc:' + mdCol(f) + '" data-mdfolder="' + esc(f.id) + '" aria-label="' + esc(f.n) + ' 폴더, 글귀 ' + n + '개">' +
-        '<span class="mdfi" aria-hidden="true">📁</span>' +
+        (pn ? '<span class="mdfi mdfpic" aria-hidden="true">📸 ' + pn + '</span>' : '<span class="mdfi" aria-hidden="true">📁</span>') +
         '<span class="mdfn">' + esc(f.n) + '</span>' +
         '<span class="mdfc">' + n + '개</span>' +
         '<button class="mdfedit" type="button" data-mdfedit="' + esc(f.id) + '" aria-label="' + esc(f.n) + ' 폴더 이름 고치기">✏️</button>' +
@@ -4749,13 +4821,8 @@
     if (t) t.innerHTML = '<span class="mdlt-ico" aria-hidden="true">📁</span>' +
       '<span class="mdlt-n">' + esc(f.n) + '</span>' +
       '<span class="mdlt-c">' + list.length + '개</span>';
-    var q = $('#mdQuotes');
-    if (q) q.innerHTML = list.map(function (x) { return mdQuoteCard(x, false); }).join('');
-    var blank = $('#mdBlank');
-    if (blank) {
-      blank.hidden = !!list.length;
-      blank.innerHTML = '아직 담긴 글귀가 없어요<br><span>마음에 남은 글귀를 하나 적어 보세요</span>';
-    }
+    mdBlankSay(list.length ? '' : '아직 담긴 글귀가 없어요<br><span>마음에 남은 글귀를 하나 적어 보세요</span>');
+    mdPaintView(list, false, 'folder');
   }
   function mdRenderResults(term) {
     var list = mdLiveQ().filter(function (q) {
@@ -4768,15 +4835,70 @@
     var t = $('#mdListTitle');
     if (t) t.innerHTML = '<span class="mdlt-n mdlt-res">' + (term ? '🔍 ' + esc(term) : '❤️ 즐겨찾기') + '</span>' +
       '<span class="mdlt-c">' + list.length + '개</span>';
-    var q = $('#mdQuotes');
-    if (q) q.innerHTML = list.map(function (x) { return mdQuoteCard(x, true); }).join('');
-    var blank = $('#mdBlank');
-    if (blank) {
-      blank.hidden = !!list.length;
-      blank.innerHTML = term
-        ? '검색 결과가 없어요'
-        : '아직 하트를 누른 글귀가 없어요<br><span>마음에 드는 글귀에 ❤️를 눌러 보세요</span>';
+    mdBlankSay(list.length ? '' : (term
+      ? '검색 결과가 없어요'
+      : '아직 하트를 누른 글귀가 없어요<br><span>마음에 드는 글귀에 ❤️를 눌러 보세요</span>'));
+    mdPaintView(list, true, 'results');
+  }
+  function mdRenderAlbumAll() {
+    var list = mdLiveQ().filter(function (q) { return !!q.p; });
+    var t = $('#mdListTitle');
+    if (t) t.innerHTML = '<span class="mdlt-ico" aria-hidden="true">📸</span>' +
+      '<span class="mdlt-n">사진 앨범</span>' +
+      '<span class="mdlt-c">' + list.length + '장</span>';
+    mdBlankSay(list.length ? '' : '사진이 있는 글귀가 아직 없어요<br><span>글귀를 담을 때 사진을 함께 붙여 보세요</span>');
+    mdPaintView(list, true, 'album');
+  }
+  function mdBlankSay(html) {
+    var b = $('#mdBlank');
+    if (!b) return;
+    b.innerHTML = html || '';
+    b.hidden = !html;
+  }
+  /* 목록·사진 앨범 중 어느 것으로 보여 줄지 */
+  function mdViewModeGet() {
+    if (mdViewMode !== 'list' && mdViewMode !== 'album') {
+      try { mdViewMode = localStorage.getItem(MD_VM_LS) === 'list' ? 'list' : 'album'; }
+      catch (e) { mdViewMode = 'album'; }
     }
+    return mdViewMode;
+  }
+  function mdSetViewMode(m) {
+    mdViewMode = (m === 'list') ? 'list' : 'album';
+    try { localStorage.setItem(MD_VM_LS, mdViewMode); } catch (e) {}
+    mdRender();
+  }
+  /* 사진이 있는 글귀는 4열 네모 앨범으로, 나머지는 지금처럼 글귀 카드로 */
+  function mdPaintView(list, showFolder, mode) {
+    var photos = list.filter(function (q) { return !!q.p; });
+    var tabsOn = (mode !== 'album') && photos.length > 0;
+    var album = (mode === 'album') ? photos.length > 0 : (tabsOn && mdViewModeGet() === 'album');
+    var tabs = $('#mdViewTabs'), grid = $('#mdAlbum'), ql = $('#mdQuotes');
+    if (tabs) {
+      tabs.hidden = !tabsOn;
+      var nb = $('#mdViewTabsN');
+      if (nb) nb.textContent = photos.length + '장';
+      $$('[data-mdview]', tabs).forEach(function (b) {
+        var on = b.getAttribute('data-mdview') === (album ? 'album' : 'list');
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    MDPIC = photos.map(function (q) { return q.id; });     /* 이 화면에서 넘겨 볼 사진 순서 */
+    if (grid) {
+      grid.hidden = !album;
+      grid.innerHTML = album ? photos.map(function (q) {
+        return '<button type="button" class="mdgitem" data-mdphoto="' + esc(q.id) + '" aria-label="사진 크게 보기">' +
+          '<img src="' + esc(q.p) + '" alt="글귀 사진" loading="lazy" decoding="async">' +
+          (q.h ? '<span class="mdgheart" aria-hidden="true">❤️</span>' : '') +
+        '</button>';
+      }).join('') : '';
+    }
+    if (ql) {
+      ql.hidden = !!album;
+      ql.innerHTML = album ? '' : list.map(function (x) { return mdQuoteCard(x, showFolder); }).join('');
+    }
+    if (album) mdBlankSay('');
   }
   function mdBackToFolders() {
     var s = $('#mdSearch');
@@ -4802,7 +4924,11 @@
     if (el) el.hidden = true;
     if (id === 'mdFolderSheet') mdEditF = null;
     if (id === 'mdQuoteSheet') { mdEditQ = null; mdFormPhoto = null; }
-    if (id === 'mdPhotoView') { var im = $('#mdViewImg'); if (im) im.removeAttribute('src'); }
+    if (id === 'mdPhotoView') {
+      var im = $('#mdViewImg');
+      if (im) im.removeAttribute('src');
+      MDPIX = 0;
+    }
     var i = mdStack.indexOf(id);
     if (i >= 0) mdStack.splice(i, 1);
     if (!mdStack.length) document.body.style.overflow = '';
@@ -4958,12 +5084,53 @@
     mdPushQ(q);
     mdRender();
   }
+  function mdDate(t) {
+    var n = Number(t) || 0;
+    if (!n) return '';
+    var d = new Date(n);
+    if (isNaN(d.getTime())) return '';
+    return d.getFullYear() + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + ('0' + d.getDate()).slice(-2);
+  }
   function mdViewPhoto(id) {
     var q = mdQById(id);
     if (!q || !q.p) return;
-    var img = $('#mdViewImg');
-    if (img) img.src = q.p;
+    if (MDPIC.indexOf(id) < 0) {
+      MDPIC = mdLiveQ().filter(function (x) { return !!x.p; }).map(function (x) { return x.id; });
+    }
+    if (MDPIC.indexOf(id) < 0) MDPIC = [id];
+    MDPIX = MDPIC.indexOf(id);
+    mdPaintViewer();
     mdSheetOpen('mdPhotoView');
+  }
+  /* 사진 한 장 + 몇 번째인지 + 글귀·날짜 — 좌우로 넘겨 봐요 */
+  function mdPaintViewer() {
+    var id = MDPIC[MDPIX];
+    var q = id ? mdQById(id) : null;
+    var img = $('#mdViewImg'), idx = $('#mdViewIdx'), tx = $('#mdViewText'), mt = $('#mdViewMeta');
+    var pv = $('#mdViewPrev'), nx = $('#mdViewNext');
+    if (img) {
+      if (q && q.p) img.src = q.p;
+      else img.removeAttribute('src');
+    }
+    if (idx) idx.textContent = (MDPIC.length ? (MDPIX + 1) : 0) + ' / ' + MDPIC.length;
+    if (tx) tx.textContent = (q && q.t) ? q.t : '';
+    if (mt) {
+      var f = q ? mdFOf(q.f) : null;
+      var bits = [];
+      if (f) bits.push('📁 ' + f.n);
+      var dt = q ? mdDate(q.c) : '';
+      if (dt) bits.push(dt);
+      mt.textContent = bits.join(' · ');
+    }
+    if (pv) pv.disabled = MDPIX <= 0;
+    if (nx) nx.disabled = MDPIX >= MDPIC.length - 1;
+  }
+  function mdStepPhoto(d) {
+    if (!MDPIC.length) return;
+    var i = MDPIX + d;
+    if (i < 0 || i >= MDPIC.length) return;
+    MDPIX = i;
+    mdPaintViewer();
   }
   /* 캡처 사진은 800px JPEG로 줄여서 담아요 */
   function mdShrink(file, cb) {
@@ -5004,6 +5171,13 @@
         return;
       }
       if ((el = e.target.closest('#mdNewFolder'))) { mdOpenFolderSheet(null); return; }
+      if ((el = e.target.closest('[data-mdalbum]'))) {
+        mdFolder = '@album';
+        mdRender();
+        try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e2) {}
+        return;
+      }
+      if ((el = e.target.closest('[data-mdview]'))) { mdSetViewMode(el.getAttribute('data-mdview')); return; }
       if ((el = e.target.closest('#mdBack'))) { mdBackToFolders(); return; }
       if ((el = e.target.closest('#mdAdd'))) { mdOpenQuoteSheet(null, null); return; }
       if ((el = e.target.closest('[data-mdheart]'))) { mdToggleHeart(el.getAttribute('data-mdheart')); return; }
@@ -5063,6 +5237,28 @@
     $$('[data-mdclose]').forEach(function (b) {
       b.addEventListener('click', function () { mdSheetClose(b.getAttribute('data-mdclose')); });
     });
+
+    /* 사진 뷰어 — ‹ › 버튼과 좌우 스와이프로 넘겨 봐요 */
+    var vp = $('#mdViewPrev'), vn = $('#mdViewNext');
+    if (vp) vp.addEventListener('click', function () { mdStepPhoto(-1); });
+    if (vn) vn.addEventListener('click', function () { mdStepPhoto(1); });
+    var vc = $('#mdViewCard');
+    if (vc) {
+      var sx = 0, sy = 0, sw = false;
+      vc.addEventListener('touchstart', function (e) {
+        if (!e.touches || e.touches.length !== 1) { sw = false; return; }
+        sx = e.touches[0].clientX; sy = e.touches[0].clientY; sw = true;
+      }, { passive: true });
+      vc.addEventListener('touchend', function (e) {
+        if (!sw) return;
+        sw = false;
+        var t = e.changedTouches && e.changedTouches[0];
+        if (!t) return;
+        var dx = t.clientX - sx, dy = t.clientY - sy;
+        if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+        mdStepPhoto(dx < 0 ? 1 : -1);
+      }, { passive: true });
+    }
     window.addEventListener('popstate', function () {
       if (mdSkipPop > 0) { mdSkipPop--; return; }
       var top = mdSheetTop();
@@ -5072,6 +5268,12 @@
       if (e.key !== 'Escape') return;
       var top = mdSheetTop();
       if (top) mdSheetClose(top);
+    });
+    document.addEventListener('keydown', function (e) {
+      var pv = $('#mdPhotoView');
+      if (!pv || pv.hidden) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); mdStepPhoto(1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); mdStepPhoto(-1); }
     });
   }
 
