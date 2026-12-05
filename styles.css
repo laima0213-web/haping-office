@@ -363,13 +363,13 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .wbsheet-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .wbsheet-h b{font-family:"Dongle",sans-serif;font-weight:700;font-size:20px;color:#4F3C2C}
 .wbsheet-x{border:0;background:#F7EFE4;border-radius:12px;width:32px;height:32px;font-size:15px;line-height:1;color:#9A8574}
-.wbfield{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.wbfield{display:flex;align-items:center;gap:9px;margin-bottom:8px;flex-wrap:wrap}
 .wbfield[hidden]{display:none}
 .wblabel{flex:0 0 82px;font-size:14.5px;color:#7A6455;line-height:1.2}
 .wbinput{flex:1;min-width:0;border:1px solid var(--line);background:#FEFBF6;border-radius:13px;padding:6px 10px;font-family:"Dongle",sans-serif;font-size:16px;color:#4F3C2C;line-height:1.25}
 .wbinput:focus{outline:2px solid #CFE7D9;outline-offset:0}
 /* 이름을 치면 미리 보여 주는 표지 */
-.wbcovhint{display:flex;align-items:center;gap:8px;margin-top:6px;padding:6px 9px;border-radius:13px;background:#F3FAF5;border:1px solid #DCEDE2}
+.wbcovhint{display:flex;align-items:center;gap:8px;flex:0 0 100%;margin-top:2px;padding:6px 9px;border-radius:13px;background:#F3FAF5;border:1px solid #DCEDE2}
 .wbcovhint[hidden]{display:none}
 .wbcovhint img{flex:0 0 auto;width:26px;height:34px;object-fit:cover;border-radius:5px;background:#F4EAE0}
 .wbcovhint span{font-size:13.5px;line-height:1.25;color:#5C7F6B;word-break:break-word}
