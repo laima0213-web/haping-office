@@ -356,7 +356,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .wbfab:active{transform:scale(.99)}
 
 /* 추가·수정 시트 */
-.wbsheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.wbsheet{position:fixed;inset:0;z-index:2000;display:flex;align-items:flex-end;justify-content:center}
 .wbsheet[hidden]{display:none}
 .wbsheet-bg{position:absolute;inset:0;background:rgba(76,58,44,.34)}
 .wbsheet-card{position:relative;width:100%;max-width:520px;max-height:92vh;overflow:auto;background:#FFFDF9;border-radius:26px 26px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(120,90,66,.2);font-family:"Dongle","Jua",sans-serif}
@@ -390,7 +390,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 #wbPhotoInput{position:fixed;left:-40px;bottom:-40px;width:2px;height:2px;opacity:0;border:0;padding:0;pointer-events:none}
 
 /* 사진 크게 보기 */
-.wbview{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:18px}
+.wbview{position:fixed;inset:0;z-index:2030;display:flex;align-items:center;justify-content:center;padding:18px}
 .wbview[hidden]{display:none}
 .wbview-bg{position:absolute;inset:0;background:rgba(50,38,29,.72)}
 .wbview-card{position:relative;width:100%;max-width:460px;background:#FFFDF9;border-radius:22px;padding:10px;font-family:"Dongle",sans-serif}
@@ -445,7 +445,8 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .leaflet-control-zoom a{background:#FFFDF9!important;color:#8A7361!important;border-bottom:1px solid #F1E6D7!important;width:32px!important;height:32px!important;line-height:31px!important;font-size:17px!important}
 .leaflet-control-zoom a:last-child{border-bottom:0!important}
 .leaflet-control-zoom a:active{background:#F7EFE4!important}
-.trmapbox{position:relative;border-radius:20px;overflow:hidden;box-shadow:var(--shadow);background:#EFE7DA}
+/* Leaflet 내부 z-index(400~1000)가 지도 밖으로 새어 나와 팝업 시트를 덮지 않게 가둔다 */
+.trmapbox{position:relative;isolation:isolate;z-index:1;border-radius:20px;overflow:hidden;box-shadow:var(--shadow);background:#EFE7DA}
 .trmapempty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:rgba(253,249,242,.9);font-size:13px;color:#8A7361;line-height:1.4;padding:16px;z-index:500}
 .trmapempty[hidden]{display:none}
 #tripMap{width:100%;height:280px}
@@ -539,7 +540,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .leaflet-popup-content b{font-size:15px}
 
 /* 시트 */
-.trsheet{position:fixed;inset:0;z-index:62;display:flex;align-items:flex-end;justify-content:center}
+.trsheet{position:fixed;inset:0;z-index:2010;display:flex;align-items:flex-end;justify-content:center}
 .trsheet[hidden]{display:none}
 .trsheet-bg{position:absolute;inset:0;background:rgba(76,58,44,.34)}
 .trsheet-card{position:relative;width:100%;max-width:520px;max-height:92vh;overflow:auto;background:#FFFDF9;border-radius:26px 26px 0 0;padding:15px 15px calc(15px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(120,90,66,.2);font-family:"Dongle","Jua",sans-serif}
@@ -561,7 +562,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .trres:active{background:#EFF6FD}
 .trpin{margin:9px 0 2px;background:#FBF7F0;border-radius:16px;padding:9px 9px 7px}
 .trpin-h{font-size:13.5px;color:#7A6455;margin:0 2px 6px;line-height:1.2}
-.trpinbox{border-radius:13px;overflow:hidden}
+.trpinbox{position:relative;isolation:isolate;z-index:1;border-radius:13px;overflow:hidden}
 #pinMap{width:100%;height:190px}
 .trpinnote{font-size:12.5px;color:#A8907C;margin:5px 2px 0;line-height:1.2}
 .trsheet-btns{display:flex;gap:6px;margin-top:11px}
@@ -656,7 +657,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 
 /* ---------- 인앱 앱 뷰어 (비서실 안에서 앱 열기) ---------- */
 .appview{
-  position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;
+  position:fixed;inset:0;z-index:2100;display:flex;flex-direction:column;
   background:var(--bg);
   padding-top:env(safe-area-inset-top);
 }
@@ -934,7 +935,7 @@ body.avon{overflow:hidden}
 .rt-gcell.dim{opacity:.22}
 
 /* ── 시트 ── */
-.rt-sheet{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center}
+.rt-sheet{position:fixed;inset:0;z-index:2030;display:flex;align-items:flex-end;justify-content:center}
 .rt-sheet[hidden]{display:none}
 .rt-sheet-bg{position:absolute;inset:0;background:rgba(17,24,39,.36)}
 .rt-sheet-card{
@@ -1066,7 +1067,7 @@ body.avon{overflow:hidden}
 input[type=file][hidden]{display:none}
 
 /* ---------- 시트 · 모달 공통 ---------- */
-.gfmodal{position:fixed;inset:0;z-index:66;display:flex;align-items:flex-end;justify-content:center}
+.gfmodal{position:fixed;inset:0;z-index:2020;display:flex;align-items:flex-end;justify-content:center}
 .gfmodal[hidden]{display:none}
 .gfmodal-bg{position:absolute;inset:0;background:rgba(17,24,39,.42)}
 .gfcard{
@@ -1190,7 +1191,7 @@ html,body,body *{font-family:'KyoboHandwriting2019','Dongle',sans-serif !importa
 }
 .fontbtn:active{transform:scale(.95)}
 
-.fnsheet{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center}
+.fnsheet{position:fixed;inset:0;z-index:2030;display:flex;align-items:flex-end;justify-content:center}
 .fnsheet[hidden]{display:none}
 .fnsheet-bg{position:absolute;inset:0;background:rgba(76,58,44,.34)}
 .fnsheet-card{
