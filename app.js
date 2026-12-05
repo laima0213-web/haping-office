@@ -1335,6 +1335,9 @@
   var TR_EX = {};            /* 여행 id → { planB:{text,u}, pack:{ id:{n,d,c,u,x} } } — office_trips/<id>/planB·pack 잎과 같은 모양 */
   var TR_PLAN_T = null, TR_PLAN_SAVED = false;
   var TR_COLORS = ['#E08C9B', '#7FA3C9', '#8DAA7B', '#D9B168', '#A18BBE', '#7FB79A', '#D39B7A'];
+  /* 지도 타일 — 밝고 깔끔한 Esri World Street (한글 지명, API 키 없음) */
+  var TR_TILE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+  var TR_TILE_ATTR = 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap';
   var trMainMap = null, trLayer = null, trPinMarks = {}, trFocusPin = null, trEditId = null, trPlaceEdit = null;
   var trPinMap = null, trPinMarker = null, trPinPos = null, trPlaceDayIdx = 0;
 
@@ -1435,10 +1438,10 @@
   function trPush(trip) {
     trSaveLocal();
     if (!signedIn || !db) { trNote(); return; }
-    /* 플랜B·준비물은 planB·pack 잎으로 따로 쓰니, 여행 본문만 update로 올려요 */
+    /* 플랜B·준비물·준비 할 일은 planB·pack·prep 잎으로 따로 쓰니, 여행 본문만 update로 올려요 */
     var core = {};
     Object.keys(trip).forEach(function (k) {
-      if (k === 'planB' || k === 'pack') return;
+      if (k === 'planB' || k === 'pack' || k === 'prep') return;
       core[k] = trip[k];
     });
     db.ref(TR_PATH + '/' + trip.id).update(core).catch(function () {
@@ -1478,10 +1481,11 @@
       Object.keys(all).forEach(function (id) {
         var r = all[id];
         if (!r || typeof r !== 'object') return;
-        if (typeof r.planB !== 'undefined' || typeof r.pack !== 'undefined') {
-          trExMergeRemote(id, r.planB, r.pack);
+        if (typeof r.planB !== 'undefined' || typeof r.pack !== 'undefined' || typeof r.prep !== 'undefined') {
+          trExMergeRemote(id, r.planB, r.pack, r.prep);
           delete r.planB;
           delete r.pack;
+          delete r.prep;
         }
       });
       trMergeRemote(all);
@@ -1546,7 +1550,7 @@
   function trExSaveLocal() {
     try { localStorage.setItem(TR_EX_LS, JSON.stringify(TR_EX)); } catch (e) {}
   }
-  function trExMergeRemote(id, rPlan, rPack) {
+  function trExMergeRemote(id, rPlan, rPack, rPrep) {
     var ex = trExOf(id);
     if (rPlan && typeof rPlan === 'object' && typeof rPlan.text === 'string') {
       var ru = Number(rPlan.u) || 0;
@@ -1561,6 +1565,18 @@
         if (cur && (Number(cur.u) || Number(cur.c) || 0) > u) return;
         ex.pack[k] = { n: it.n, d: it.d ? 1 : 0, c: Number(it.c) || u, u: u, x: it.x ? 1 : 0 };
       });
+    }
+    if (rPrep && typeof rPrep === 'object' && rPrep.items && typeof rPrep.items === 'object') {
+      var rp = trPrepOf(id);
+      Object.keys(rPrep.items).forEach(function (k) {
+        var it = rPrep.items[k];
+        if (!it || typeof it !== 'object' || typeof it.n !== 'string') return;
+        var u = Number(it.u) || Number(it.c) || 0;
+        var cur = rp.items[k];
+        if (cur && (Number(cur.u) || 0) > u) return;
+        rp.items[k] = { n: it.n, s: trPrepStage(it.s).k, d: it.d ? 1 : 0, c: Number(it.c) || u, u: u, x: it.x ? 1 : 0 };
+      });
+      rp.u = Math.max(Number(rp.u) || 0, Number(rPrep.u) || 0);
     }
   }
   function trPlanItems(id) {
@@ -1696,6 +1712,221 @@
     trPlanNote();
   }
 
+  /* ---------- ✅ D-day 준비 할 일 (office_trips/<id>/prep 잎 경로만) ---------- */
+  var TR_PREP_STAGES = [
+    { k: 'd30', label: 'D-30', days: 30 },
+    { k: 'd7', label: 'D-7', days: 7 },
+    { k: 'd1', label: 'D-1', days: 1 },
+    { k: 'd0', label: '당일', days: 0 },
+    { k: 'free', label: '직접', days: null }
+  ];
+  var TR_PREP_TPL = {
+    domestic: [
+      ['숙소·캠핑장 예약 확인', 'd30'],
+      ['교통편(기차·버스·렌터카) 확인', 'd30'],
+      ['가 볼 곳·맛집 후보 정리', 'd7'],
+      ['아이들 상비약·여벌옷 챙기기', 'd1'],
+      ['카메라·충전기·보조배터리', 'd1'],
+      ['우산·우비·겉옷', 'd1'],
+      ['집 비우기·냉장고 정리 확인', 'd1'],
+      ['출발 전 날씨·교통 확인', 'd0']
+    ],
+    camp: [
+      ['캠핑장 예약·사이트 번호 확인', 'd30'],
+      ['텐트·타프·체어 장비 점검', 'd7'],
+      ['버너·연료·식수·아이스박스', 'd7'],
+      ['먹거리 장보기 목록', 'd1'],
+      ['모기퇴치·벌레약·랜턴', 'd1'],
+      ['릴선·멀티탭·쓰레기봉투', 'd1'],
+      ['침낭·매트·담요', 'd1'],
+      ['출발 전 날씨(비·바람) 확인', 'd0']
+    ],
+    abroad: [
+      ['여권 유효기간 6개월 확인', 'd30'],
+      ['항공권 예약·좌석 확인', 'd30'],
+      ['숙소 예약·조식 확인', 'd30'],
+      ['여행자보험 가입', 'd7'],
+      ['환전·해외결제 카드 확인', 'd7'],
+      ['로밍·유심·eSIM 준비', 'd7'],
+      ['아이들 여권·상비약·멀미약', 'd1'],
+      ['어댑터·충전기·보조배터리', 'd1'],
+      ['입국 서류·e티켓 저장', 'd1'],
+      ['공항 이동 시간 확인', 'd0']
+    ]
+  };
+  function trPrepStage(k) {
+    for (var i = 0; i < TR_PREP_STAGES.length; i++) if (TR_PREP_STAGES[i].k === k) return TR_PREP_STAGES[i];
+    return TR_PREP_STAGES[4];
+  }
+  function trPrepIdx(k) {
+    for (var i = 0; i < TR_PREP_STAGES.length; i++) if (TR_PREP_STAGES[i].k === k) return i;
+    return 4;
+  }
+  function trPrepOf(id) {
+    var ex = trExOf(id);
+    if (!ex.prep || typeof ex.prep !== 'object' || Array.isArray(ex.prep)) ex.prep = { items: {}, u: 0 };
+    if (!ex.prep.items || typeof ex.prep.items !== 'object' || Array.isArray(ex.prep.items)) ex.prep.items = {};
+    return ex.prep;
+  }
+  function trPrepRows(id) {
+    var p = trPrepOf(id), rows = [];
+    Object.keys(p.items).forEach(function (k) {
+      var it = p.items[k];
+      if (!it || typeof it !== 'object' || it.x) return;
+      rows.push({ id: k, n: String(it.n || ''), s: trPrepStage(it.s).k, d: it.d ? 1 : 0, c: Number(it.c) || 0 });
+    });
+    rows.sort(function (a, b) { return (trPrepIdx(a.s) - trPrepIdx(b.s)) || (a.c - b.c); });
+    return rows;
+  }
+  function trDday(t) {
+    var a = parseKey(t.start), n = parseKey(todayKey());
+    return Math.round((a.getTime() - n.getTime()) / 86400000);
+  }
+  function trPrepPush(id) {
+    var p = trPrepOf(id);
+    p.u = Date.now();
+    trExSaveLocal();
+    if (!signedIn || !db) return;
+    var out = { u: p.u, items: {} };
+    Object.keys(p.items).forEach(function (k) {
+      var it = p.items[k];
+      if (!it || typeof it !== 'object') return;
+      out.items[k] = { n: String(it.n || ''), s: trPrepStage(it.s).k, d: it.d ? 1 : 0, c: Number(it.c) || 0, u: Number(it.u) || 0 };
+      if (it.x) out.items[k].x = 1;
+    });
+    db.ref(TR_PATH + '/' + id + '/prep').set(out).catch(function () {
+      toast('준비 할 일을 가족 앱에 올리지 못했어요 · 이 폰에 저장했어요');
+    });
+  }
+  function trPrepHas(p, name) {
+    var lower = String(name || '').toLowerCase();
+    var hit = false;
+    Object.keys(p.items).forEach(function (k) {
+      var it = p.items[k];
+      if (it && !it.x && String(it.n || '').toLowerCase() === lower) hit = true;
+    });
+    return hit;
+  }
+  function trPrepAdd(id, name, stage) {
+    var nm = String(name || '').replace(/\s+/g, ' ').trim();
+    if (!nm) return false;
+    var p = trPrepOf(id);
+    if (trPrepHas(p, nm)) { toast('이미 있는 할 일이에요'); return false; }
+    var now = Date.now();
+    var nid = 'q' + now.toString(36) + Math.random().toString(36).slice(2, 4);
+    p.items[nid] = { n: nm.slice(0, 60), s: trPrepStage(stage).k, d: 0, c: now, u: now };
+    trPrepPush(id);
+    return true;
+  }
+  function trPrepToggle(id, itemId) {
+    var p = trPrepOf(id), it = p.items[itemId];
+    if (!it || it.x) return;
+    it.d = it.d ? 0 : 1;
+    it.u = Date.now();
+    trPrepPush(id);
+  }
+  function trPrepRename(id, itemId) {
+    var p = trPrepOf(id), it = p.items[itemId];
+    if (!it || it.x) return;
+    var nm = window.prompt('할 일 이름 고치기', it.n);
+    if (nm === null) return;
+    nm = String(nm).replace(/\s+/g, ' ').trim();
+    if (!nm) return;
+    it.n = nm.slice(0, 60);
+    it.u = Date.now();
+    trPrepPush(id);
+  }
+  function trPrepDel(id, itemId) {
+    var p = trPrepOf(id), it = p.items[itemId];
+    if (!it) return;
+    if (!window.confirm('"' + it.n + '" 할 일을 지울까요?')) return;
+    p.items[itemId] = { n: String(it.n || ''), s: trPrepStage(it.s).k, d: it.d ? 1 : 0, c: Number(it.c) || Date.now(), u: Date.now(), x: 1 };
+    trPrepPush(id);
+  }
+  function trPrepFill(id, kind) {
+    var tpl = TR_PREP_TPL[kind];
+    if (!tpl) return;
+    var p = trPrepOf(id), now = Date.now(), n = 0;
+    tpl.forEach(function (row, i) {
+      if (trPrepHas(p, row[0])) return;
+      var nid = 'r' + now.toString(36) + pad2(i);
+      p.items[nid] = { n: row[0], s: row[1], d: 0, c: now + i, u: now + i };
+      n++;
+    });
+    if (!n) { toast('추천 할 일은 이미 다 있어요'); return; }
+    trPrepPush(id);
+    toast('추천 할 일 ' + n + '개를 채웠어요 ✅');
+  }
+  function trRenderPrep() {
+    var t = trFind(TRV.id);
+    if (!t) return;
+    var rows = trPrepRows(t.id);
+    var total = rows.length, done = 0;
+    rows.forEach(function (r) { if (r.d) done++; });
+    var pct = total ? Math.round(done / total * 100) : 0;
+    var dd = trDday(t), past = trIsPast(t);
+    var ddTxt = past ? '다녀왔어요' : (dd > 0 ? 'D-' + dd : (dd === 0 ? 'D-DAY' : '여행 중'));
+    var rng = $('#prepRange');
+    if (rng) rng.textContent = trRangeText(t) + ' · ' + trNightsText(t);
+    var ti = $('#prepTitle');
+    if (ti) ti.textContent = t.title;
+    var dEl = $('#prepDday');
+    if (dEl) {
+      dEl.textContent = ddTxt;
+      dEl.className = 'trprep-dday' + (!past && dd <= 7 ? ' near' : '') + (past ? ' past' : '');
+    }
+    var bar = $('#prepBar');
+    if (bar) bar.style.width = pct + '%';
+    var pg = $('#prepProg');
+    if (pg) pg.textContent = '준비 진행률 ' + pct + '% · ' + done + '/' + total + ' 완료';
+
+    function rowHtml(r, nowBadge) {
+      var st = trPrepStage(r.s);
+      var sub = st.days === null ? '직접 정한 시기' : (st.k === 'd0' ? '당일 챙기기' : st.label + '까지 권장');
+      return '<div class="trpi' + (r.d ? ' done' : '') + '">' +
+        '<button type="button" class="trpick" data-preptog="' + esc(r.id) + '" aria-pressed="' + (r.d ? 'true' : 'false') + '" aria-label="' + esc(r.n) + (r.d ? ' 체크 해제' : ' 체크') + '">' + (r.d ? '✅' : '☐') + '</button>' +
+        '<div class="trpib">' +
+          '<div class="trpinm">' + esc(r.n) + '</div>' +
+          '<div class="trpisu">' + sub + '</div>' +
+        '</div>' +
+        (nowBadge ? '<span class="trpibadge">지금 하세요</span>' : '') +
+        '<button type="button" class="trpiedit" data-prepedit="' + esc(r.id) + '" aria-label="' + esc(r.n) + ' 고치기">✏️</button>' +
+        '<button type="button" class="trpidel" data-prepdel="' + esc(r.id) + '" aria-label="' + esc(r.n) + ' 지우기">×</button>' +
+      '</div>';
+    }
+
+    var nowRows = rows.filter(function (r) {
+      if (r.d) return false;
+      var st = trPrepStage(r.s);
+      return st.days !== null && dd <= st.days;
+    });
+    var nowBox = $('#prepNow');
+    if (nowBox) {
+      if (past) {
+        nowBox.innerHTML = '<p class="trprempty">지난 여행이에요 · 남은 할 일은 아래에 그대로 있어요</p>';
+      } else if (!nowRows.length) {
+        nowBox.innerHTML = '<p class="trprempty">' + (total ? '지금 할 일은 다 했어요 🎉' : '아직 할 일이 없어요 · 아래 ✨ 추천 할 일로 한 번에 채워 보세요') + '</p>';
+      } else {
+        nowBox.innerHTML = nowRows.slice(0, 5).map(function (r) { return rowHtml(r, true); }).join('') +
+          (nowRows.length > 5 ? '<p class="trpremore">외 ' + (nowRows.length - 5) + '개 더 있어요 · 아래 떠나기 전 목록에 있어요</p>' : '');
+      }
+    }
+
+    var tl = '';
+    TR_PREP_STAGES.forEach(function (st) {
+      var grp = rows.filter(function (r) { return r.s === st.k; });
+      if (!grp.length) return;
+      var gd = 0;
+      grp.forEach(function (r) { if (r.d) gd++; });
+      tl += '<div class="trpgrp">' +
+        '<div class="trpgrp-h"><span class="trpdot"></span><b>' + (st.k === 'd0' ? '당일' : st.label) + '</b><i>' + gd + '/' + grp.length + '</i></div>' +
+        '<div class="trpgrp-b">' + grp.map(function (r) { return rowHtml(r, false); }).join('') + '</div>' +
+      '</div>';
+    });
+    var tlBox = $('#prepTl');
+    if (tlBox) tlBox.innerHTML = tl || '<p class="trprempty">할 일을 추가하면 D-30 · D-7 · D-1 · 당일로 나눠 보여 드려요</p>';
+  }
+
   /* ---------- 목록 ---------- */
   function trRenderList() {
     var box = $('#tripCards');
@@ -1775,15 +2006,19 @@
     $('#tripMapWrap').hidden = TRV.view !== 'map';
     $('#tripTimeline').hidden = TRV.view !== 'time';
     var planOn = TRV.view === 'plan';
+    var prepOn = TRV.view === 'prep';
     var planBox = $('#tripPlan');
     if (planBox) planBox.hidden = !planOn;
+    var prepBox = $('#tripPrep');
+    if (prepBox) prepBox.hidden = !prepOn;
     var daysBox = $('#tripDays');
-    if (daysBox) daysBox.hidden = planOn;
+    if (daysBox) daysBox.hidden = planOn || prepOn;
     var fab = $('#tripAddPlace');
-    if (fab) fab.hidden = planOn;
+    if (fab) fab.hidden = planOn || prepOn;
     trRenderDays();
     if (TRV.view === 'map') trRenderMap();
     else if (TRV.view === 'time') trRenderTimeline();
+    else if (prepOn) trRenderPrep();
     else trRenderPlan();
   }
   function trRenderDays() {
@@ -1870,9 +2105,7 @@
         zoomControl: true, attributionControl: true, zoomSnap: 0.25, zoomDelta: 1,
         scrollWheelZoom: false, dragging: true, touchZoom: true
       }).setView([36.4, 127.8], 7);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 18, attribution: '© OpenStreetMap'
-      }).addTo(trMainMap);
+      L.tileLayer(TR_TILE, { maxZoom: 19, attribution: TR_TILE_ATTR }).addTo(trMainMap);
       trLayer = L.layerGroup().addTo(trMainMap);
     }
     trLayer.clearLayers();
@@ -2010,8 +2243,8 @@
     if (!window.L) { $('#pinMap').innerHTML = '<p class="trpnone">지도를 불러오지 못했어요</p>'; return; }
     if (trPinMap) { trPinMap.remove(); trPinMap = null; trPinMarker = null; }
     var center = trPinPos ? [trPinPos.lat, trPinPos.lng] : [36.4, 127.8];
-    trPinMap = L.map('pinMap', { zoomControl: true, attributionControl: false }).setView(center, trPinPos ? 14 : 7);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(trPinMap);
+    trPinMap = L.map('pinMap', { zoomControl: true, attributionControl: true }).setView(center, trPinPos ? 14 : 7);
+    L.tileLayer(TR_TILE, { maxZoom: 19, attribution: TR_TILE_ATTR }).addTo(trPinMap);
     if (trPinPos) {
       trPinMarker = L.marker([trPinPos.lat, trPinPos.lng], { draggable: true }).addTo(trPinMap);
       trPinMarker.on('dragend', function () {
@@ -2047,7 +2280,7 @@
         return { name: r.name || (r.display_name || '').split(',')[0], addr: r.display_name || '', lat: +r.lat, lng: +r.lon };
       }));
     }).catch(function () {
-      return fetch('https://photon.komoot.io/api/?limit=6&lang=ko&q=' + encodeURIComponent(q))
+      return fetch('https://photon.komoot.io/api/?limit=6&q=' + encodeURIComponent(q))
         .then(function (r) { return r.json(); }).then(function (d) {
           if (seq !== trSearchSeq) return;
           var fs = (d && d.features) || [];
@@ -2064,8 +2297,20 @@
         });
     }).catch(function () {
       if (seq !== trSearchSeq) return;
-      box.innerHTML = '<p class="trpnone" style="padding:8px">못 찾았어요 · 지도를 눌러 직접 찍어 주세요</p>';
+      trShowNoResult(box, q);
     });
+  }
+  function trShowNoResult(box, q) {
+    if (!box) box = $('#placeResults');
+    if (!box) return;
+    var enc = encodeURIComponent(q);
+    box.hidden = false;
+    box.innerHTML = '<p class="trpnone" style="padding:6px 8px">지도에서 못 찾았어요 · 이름을 조금 바꿔 보거나 아래 지도에서 찾아보세요</p>' +
+      '<div class="trnolinks">' +
+        '<a class="trnolink" href="https://map.naver.com/p/search/' + enc + '" target="_blank" rel="noopener">🟢 네이버지도</a>' +
+        '<a class="trnolink" href="https://map.kakao.com/?q=' + enc + '" target="_blank" rel="noopener">🟡 카카오맵</a>' +
+      '</div>' +
+      '<p class="trnolhint">확인한 위치를 이 지도에 눌러 핀으로 찍어 주세요</p>';
   }
   function trShowResults(rr) {
     var box = $('#placeResults');
@@ -2157,6 +2402,38 @@
     });
     var pfill = $('#packFill');
     if (pfill) pfill.addEventListener('click', function () { trPackFillDefault(); });
+
+    /* ✅ 준비 할 일 */
+    var prepBox = $('#tripPrep');
+    if (prepBox) prepBox.addEventListener('click', function (e) {
+      var t = trFind(TRV.id);
+      if (!t) return;
+      var tg = e.target.closest('[data-preptog]');
+      if (tg) { trPrepToggle(t.id, tg.getAttribute('data-preptog')); trRenderPrep(); return; }
+      var ed = e.target.closest('[data-prepedit]');
+      if (ed) { trPrepRename(t.id, ed.getAttribute('data-prepedit')); trRenderPrep(); return; }
+      var dl = e.target.closest('[data-prepdel]');
+      if (dl) { trPrepDel(t.id, dl.getAttribute('data-prepdel')); trRenderPrep(); return; }
+      var fl = e.target.closest('[data-prepfill]');
+      if (fl) { trPrepFill(t.id, fl.getAttribute('data-prepfill')); trRenderPrep(); }
+    });
+    var preForm = $('#prepForm');
+    if (preForm) preForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var t = trFind(TRV.id);
+      if (!t) return;
+      var inp = $('#prepInput');
+      if (!inp) return;
+      var name = String(inp.value || '').trim();
+      if (!name) { toast('할 일을 적어 주세요'); inp.focus(); return; }
+      var st = $('#prepStage') ? $('#prepStage').value : 'd30';
+      if (trPrepAdd(t.id, name, st)) {
+        inp.value = '';
+        trRenderPrep();
+        toast('준비 할 일에 넣었어요 ✅');
+      }
+      inp.focus();
+    });
 
     var days = $('#tripDays');
     if (days) days.addEventListener('click', function (e) {
@@ -2282,6 +2559,12 @@
     });
     var sgo = $('#placeSearchGo');
     if (sgo) sgo.addEventListener('click', function () { trSearchPlaces(String($('#placeSearchInput').value || '').trim()); });
+    var ngo = $('#placeNameGo');
+    if (ngo) ngo.addEventListener('click', function () {
+      var q = String($('#placeName').value || '').trim() || String($('#placeSearchInput').value || '').trim();
+      if (!q) { toast('장소 이름을 먼저 적어 주세요'); $('#placeName').focus(); return; }
+      trSearchPlaces(q);
+    });
     var si = $('#placeSearchInput');
     if (si) si.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); trSearchPlaces(String(si.value || '').trim()); }

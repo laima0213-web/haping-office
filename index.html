@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=36">
+<link rel="stylesheet" href="styles.css?v=37">
 </head>
 <body>
 
@@ -430,7 +430,8 @@
       <div class="trviews" role="tablist" aria-label="보기 방식">
         <button class="trview on" type="button" data-view="map" role="tab" aria-selected="true">🗺️ 지도+동선</button>
         <button class="trview" type="button" data-view="time" role="tab" aria-selected="false">📋 타임라인</button>
-        <button class="trview" type="button" data-view="plan" role="tab" aria-selected="false">🎒 플랜B · 준비물</button>
+        <button class="trview" type="button" data-view="prep" role="tab" aria-selected="false">✅ 준비 할 일</button>
+        <button class="trview" type="button" data-view="plan" role="tab" aria-selected="false">🎒 플랜B</button>
       </div>
 
       <div class="trdays" id="tripDays" role="group" aria-label="며칠째"></div>
@@ -472,6 +473,53 @@
         </section>
 
         <p class="trhint">체크·추가하면 바로 저장돼요 · 언제든 고칠 수 있어요</p>
+      </div>
+
+      <!-- ✅ D-day 준비 할 일 -->
+      <div class="trprep" id="tripPrep" hidden>
+
+        <section class="trprep-head">
+          <div class="trprep-top">
+            <div class="trprep-tt">
+              <div class="trprep-sub" id="prepRange"></div>
+              <div class="trprep-title" id="prepTitle"></div>
+            </div>
+            <div class="trprep-dday" id="prepDday">D-30</div>
+          </div>
+          <div class="trprep-bar"><i id="prepBar"></i></div>
+          <div class="trprep-prog" id="prepProg"></div>
+        </section>
+
+        <section class="trprep-sec">
+          <h3 class="trprep-h">💧 지금 해야 할 일</h3>
+          <div class="trprep-now" id="prepNow"></div>
+        </section>
+
+        <section class="trprep-sec">
+          <h3 class="trprep-h">🎒 떠나기 전</h3>
+          <div class="trprep-tl" id="prepTl"></div>
+        </section>
+
+        <form class="trprep-add" id="prepForm" autocomplete="off">
+          <input type="text" id="prepInput" maxlength="60" placeholder="할 일 이름 (예) 숙소 예약 확인" aria-label="준비 할 일 이름">
+          <select id="prepStage" aria-label="언제까지 할 일인지">
+            <option value="d30">D-30</option>
+            <option value="d7">D-7</option>
+            <option value="d1">D-1</option>
+            <option value="d0">당일</option>
+            <option value="free">직접</option>
+          </select>
+          <button type="submit">＋ 추가</button>
+        </form>
+
+        <div class="trprep-fill">
+          <span>✨ 추천 할 일 채우기</span>
+          <button type="button" class="trprep-chip" data-prepfill="domestic">국내</button>
+          <button type="button" class="trprep-chip" data-prepfill="camp">캠핑</button>
+          <button type="button" class="trprep-chip" data-prepfill="abroad">해외</button>
+        </div>
+
+        <p class="trhint">체크·추가하면 바로 저장돼요 · 장소·준비물 기록은 그대로 남아요</p>
       </div>
 
       <button class="trfab" id="tripAddPlace" type="button">＋ 장소 추가</button>
@@ -617,7 +665,10 @@
 
     <div class="trfield">
       <span class="trlabel">이름</span>
-      <input id="placeName" class="trinput" type="text" maxlength="60" placeholder="예) 보리암">
+      <div class="trnamerow">
+        <input id="placeName" class="trinput" type="text" maxlength="60" placeholder="예) 보리암">
+        <button type="button" class="trnamego" id="placeNameGo">🔍 검색</button>
+      </div>
     </div>
 
     <div class="trfield trfield-search">
@@ -888,6 +939,6 @@
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=3"></script>
 <script src="wb-covers.js?v=2"></script>
-<script src="app.js?v=31"></script>
+<script src="app.js?v=32"></script>
 </body>
 </html>
