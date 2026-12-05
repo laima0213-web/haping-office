@@ -1,12 +1,12 @@
 /* 은혜의 하핑 비서실 — 오프라인 껍데기 캐시 */
-var CACHE = 'haping-office-v39';
+var CACHE = 'haping-office-v40';
 var SHELL = [
   './',
   'index.html',
   'styles.css',
   'fonts/KyoboHandwriting2019.woff',
   'app.js',
-  'wb-covers.js',
+  'wb-covers.js?v=2',
   'font-pref.js',
   'trips-seed.js',
   'kr-map-data.js',
