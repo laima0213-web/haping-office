@@ -2645,6 +2645,7 @@
       var st = KR[g.getAttribute('data-lab')];
       g.classList.toggle('on', !!(st && !st.del && st.col));
     });
+    krLabelOrder();
     var il = $('#krInsLab');
     if (il) {
       var ist = KR[KR_INSET];
@@ -2653,11 +2654,31 @@
     }
     krPlaceLabels();
   }
+  /* 이름을 넣는 순서 — 칠한 곳 먼저, 그다음 큰 칸부터 (자리가 모자라면 작은 곳이 양보) */
+  var KR_ORDER = [];
+  function krLabelOrder() {
+    var on = {};
+    $$('.krlab', krLabs).forEach(function (g) {
+      on[g.getAttribute('data-lab')] = g.classList.contains('on') ? 1 : 0;
+    });
+    KR_ORDER = Object.keys(on).sort(function (a, b) {
+      if (on[a] !== on[b]) return on[b] - on[a];
+      var ra = KRBY[a], rb = KRBY[b];
+      if (!ra || !rb) return 0;
+      return (rb.b[2] - rb.b[0]) * (rb.b[3] - rb.b[1]) - (ra.b[2] - ra.b[0]) * (ra.b[3] - ra.b[1]);
+    });
+  }
   /* ---------- 라벨 자리·크기: 지역 칸(폴리곤) 크기에 맞춰 넣고, 겹치면 비켜요 ---------- */
   function krPlaceLabels() {
     if (!krLabs) return;
     var labs = $$('.krlab', krLabs);
     if (!labs.length) return;
+    if (!KR_ORDER.length) krLabelOrder();
+    var byCode = {};
+    labs.forEach(function (g) { byCode[g.getAttribute('data-lab')] = g; });
+    var seq = [];
+    KR_ORDER.forEach(function (c) { if (byCode[c]) seq.push(byCode[c]); });
+    labs = seq.length ? seq : labs;
     var s = KRV.s || 1;
     var ppu = krPxPerUnit();
     if (!ppu) return;
@@ -2689,8 +2710,9 @@
         w = cw * fs * 1.04; h = fs * 1.1;
         /* 칸(지역) 안을 벗어나지 않는 선에서만 살짝 비켜요 */
         var maxDy = Math.max(0, (bh - h) / 2), maxDx = Math.max(0, (bw - w) / 2);
-        var dyU = Math.min(0.46 * bh, maxDy), dxU = Math.min(0.3 * bw, maxDx);
-        var cands = [[0, 0], [0, -dyU], [0, dyU], [-dxU, 0], [dxU, 0]];
+        var dyU = Math.min(0.5 * bh, maxDy), dxU = Math.min(0.36 * bw, maxDx);
+        var cands = [[0, 0], [0, -dyU], [0, dyU], [-dxU, 0], [dxU, 0],
+          [-dxU, -dyU], [dxU, -dyU], [-dxU, dyU], [dxU, dyU]];
         for (var i = 0; i < cands.length && !ok; i++) {
           dx = cands[i][0]; dy = cands[i][1];
           /* 비켜 난 자리가 옆 지역 위면 안 돼요 (첫 자리는 중심점이라 그대로) */
