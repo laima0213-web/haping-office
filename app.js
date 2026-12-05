@@ -2576,6 +2576,7 @@
       return;
     }
     if (!krBuilt) krBuild();
+    krMeasureLabels();              /* 화면에 보일 때 글자 폭을 다시 재요 */
     krRenderFills();
     krApply();
     krNote();
@@ -2596,57 +2597,135 @@
     krRenderLabels();
     krBadge();
   }
-  function krRenderLabels() {
+  /* ---------- 지역 이름 라벨 (162개 전 지역) ---------- */
+  /* '경주시·양산시·서울특별시·강원도' → '경주·양산·서울' (짧은 이름) */
+  function krShortName(n) {
+    var s = String(n || '');
+    var t = s.replace(/(특별자치시|특별자치도|특별시|광역시|시|군|도)$/, '');
+    return t || s;
+  }
+  /* 글자 폭(글씨 크기 1일 때 몇 배) — 한 번 재서 기억해 둡니다 */
+  var KR_LW = {};
+  var KR_MAX_FS = 13.5, KR_MIN_FS = 6.2;      /* 화면 px 기준 글씨 크기 */
+  function krBuildLabels() {
     if (!krLabs) return;
     var html = '';
     KRREG.forEach(function (r) {
       if (r.c === KR_INSET) return;             /* 울릉군 이름은 인셋 안에 따로 써요 */
-      var st = KR[r.c];
-      if (!st || st.del || !st.col) return;
-      html += '<g class="krlab" data-lab="' + r.c + '"><text text-anchor="middle" dy="11">' + esc(r.n) + '</text></g>';
+      html += '<g class="krlab" data-lab="' + r.c + '">' +
+        '<text class="tr-label" text-anchor="middle" dominant-baseline="central">' +
+        esc(krShortName(r.n)) + '</text></g>';
     });
     krLabs.innerHTML = html;
+    krMeasureLabels();
+  }
+  function krMeasureLabels() {
+    if (!krLabs) return;
+    KR_LW = {};
+    $$('.krlab', krLabs).forEach(function (g) {
+      var t = g.firstChild;
+      if (!t) return;
+      var code = g.getAttribute('data-lab');
+      var was = g.style.display;            /* 숨겨 둔 라벨도 잴 수 있게 잠깐 보여요 */
+      g.style.display = '';
+      t.setAttribute('font-size', '100');
+      t.removeAttribute('stroke-width');
+      var w = 0;
+      try { w = t.getBBox().width; } catch (e) { w = 0; }
+      t.removeAttribute('font-size');
+      g.style.display = was;
+      KR_LW[code] = (w > 0) ? (w / 100) : (String(t.textContent || '').length * 0.95);
+    });
+  }
+  function krRenderLabels() {
+    if (!krLabs) return;
+    if (!$$('.krlab', krLabs).length) krBuildLabels();
+    /* 칠한 지역 이름은 조금 진하게 */
+    $$('.krlab', krLabs).forEach(function (g) {
+      var st = KR[g.getAttribute('data-lab')];
+      g.classList.toggle('on', !!(st && !st.del && st.col));
+    });
     var il = $('#krInsLab');
     if (il) {
       var ist = KR[KR_INSET];
       il.innerHTML = (ist && !ist.del && ist.col)
-        ? '<text x="27" y="70" text-anchor="middle">울릉군</text>' : '';
+        ? '<text x="27" y="70" text-anchor="middle">울릉</text>' : '';
     }
     krPlaceLabels();
   }
+  /* ---------- 라벨 자리·크기: 지역 칸(폴리곤) 크기에 맞춰 넣고, 겹치면 비켜요 ---------- */
   function krPlaceLabels() {
     if (!krLabs) return;
     var labs = $$('.krlab', krLabs);
+    if (!labs.length) return;
     var s = KRV.s || 1;
     var ppu = krPxPerUnit();
     if (!ppu) return;
     /* 지도 그림이 칸 안에서 가운데 놓이므로 좌우·위아래 빈칸(레터박스)만큼 더해요 */
     var rect = krSvg.getBoundingClientRect();
+    if (!rect.width) return;
     var lbx = (rect.width - KRVB.w * ppu) / 2, lby = (rect.height - KRVB.h * ppu) / 2;
     var ins = krInsetBox();
     var taken = [];
-    labs.forEach(function (g) {
-      var r = KRBY[g.getAttribute('data-lab')];
+    labs.forEach(function (g) {                 /* 큰 지역부터 (KRREG 순서) */
+      var code = g.getAttribute('data-lab');
+      var r = KRBY[code];
       if (!r) return;
-      var sx = lbx + (KRV.x - KRVB.x + r.x * s) * ppu, sy = lby + (KRV.y - KRVB.y + r.y * s) * ppu;
-      var w = String(g.textContent || '').length * 9.8 + 5, h = 14;
-      var dx = 0;
-      if (ins) {
-        var ox = sx - w / 2, oy = sy - h / 2;
-        if (!(ox + w < ins.x || ins.x + ins.w < ox || oy + h < ins.y || ins.y + ins.h < oy)) {
-          dx = (ins.x - 8) - (ox + w);          /* 울릉·독도 인셋 상자를 피해 왼쪽으로 비켜요 */
-          if (sx + dx < w / 2) dx = 0;
+      var ax = (typeof r.lx === 'number') ? r.lx : r.x;
+      var ay = (typeof r.ly === 'number') ? r.ly : r.y;
+      var bb = r.lb || r.b;
+      var bw = Math.max(1, bb[2] - bb[0]) * s * ppu;   /* 화면에 보이는 지역 가로·세로(px) */
+      var bh = Math.max(1, bb[3] - bb[1]) * s * ppu;
+      var cw = KR_LW[code] || 0.95;
+      var fs = Math.min(KR_MAX_FS, bw * 0.94 / cw, bh * 0.86);
+      if (!(fs >= KR_MIN_FS)) { g.style.display = 'none'; return; }   /* 칸이 작으면 확대하면 보여요 */
+      var sx = lbx + (KRV.x - KRVB.x + ax * s) * ppu;
+      var sy = lby + (KRV.y - KRVB.y + ay * s) * ppu;
+      /* 자리가 모자라면 글씨를 조금씩 줄여서라도 넣어요 (제주·서귀포처럼 붙은 곳) */
+      var dx = 0, dy = 0, w = 0, h = 0, ok = false;
+      for (var k = 0; k < 3 && !ok; k++) {
+        fs = (k === 0) ? fs : fs * 0.8;
+        if (k > 0 && fs < 7.6) break;   /* 줄여서라도 넣는 건 읽을 만할 때만 */
+        w = cw * fs * 1.04; h = fs * 1.1;
+        /* 칸(지역) 안을 벗어나지 않는 선에서만 살짝 비켜요 */
+        var maxDy = Math.max(0, (bh - h) / 2), maxDx = Math.max(0, (bw - w) / 2);
+        var dyU = Math.min(0.46 * bh, maxDy), dxU = Math.min(0.3 * bw, maxDx);
+        var cands = [[0, 0], [0, -dyU], [0, dyU], [-dxU, 0], [dxU, 0]];
+        for (var i = 0; i < cands.length && !ok; i++) {
+          dx = cands[i][0]; dy = cands[i][1];
+          /* 비켜 난 자리가 옆 지역 위면 안 돼요 (첫 자리는 중심점이라 그대로) */
+          if (i > 0 && !krInRegion(code, ax + dx / (s * ppu), ay + dy / (s * ppu))) continue;
+          var bx = sx + dx - w / 2, by = sy + dy - h / 2, hit = false;
+          if (ins && !(bx + w < ins.x || ins.x + ins.w < bx || by + h < ins.y || ins.y + ins.h < by)) hit = true;
+          for (var j = 0; j < taken.length && !hit; j++) {
+            var o = taken[j];
+            if (!(bx + w < o.x || o.x + o.w < bx || by + h < o.y || o.y + o.h < by)) hit = true;
+          }
+          if (!hit) ok = true;
+          else ok = false;
         }
       }
-      var bx = sx + dx - w / 2, by = sy - h / 2, hit = false;
-      for (var i = 0; i < taken.length; i++) {
-        var o = taken[i];
-        if (!(bx + w < o.x || o.x + o.w < bx || by + h < o.y || o.y + o.h < by)) { hit = true; break; }
-      }
-      g.setAttribute('transform', 'translate(' + (r.x + dx / (s * ppu)) + ',' + r.y + ') scale(' + (1 / s) + ')');
-      g.style.display = hit ? 'none' : '';
-      if (!hit) taken.push({ x: bx, y: by, w: w, h: h });
+      if (!ok) { g.style.display = 'none'; return; }  /* 자리가 없으면 확대할 때 보여요 */
+      taken.push({ x: sx + dx - w / 2, y: sy + dy - h / 2, w: w, h: h });
+      g.style.display = '';
+      g.setAttribute('transform', 'translate(' + (ax + dx / (s * ppu)).toFixed(2) + ',' +
+        (ay + dy / (s * ppu)).toFixed(2) + ') scale(' + (1 / s).toFixed(4) + ')');
+      var t = g.firstChild;
+      if (!t) return;
+      var F = fs / ppu;                        /* 화면 px 글씨 크기 → 지도 단위 */
+      t.setAttribute('font-size', F.toFixed(2));
+      t.setAttribute('stroke-width', (F * 0.24).toFixed(2));
     });
+  }
+  /* 이 점이 그 지역(칸) 안인지 — 글씨를 옆 동네로 밀지 않으려고 확인해요 */
+  function krInRegion(code, x, y) {
+    var el = krEls[code];
+    if (!el || !el.isPointInFill || !krSvg || !krSvg.createSVGPoint) return true;
+    try {
+      var p = krSvg.createSVGPoint();
+      p.x = x; p.y = y;
+      return el.isPointInFill(p);
+    } catch (e) { return true; }
   }
   /* 울릉·독도 인셋 상자의 자리 (지도 칸 기준 px) */
   function krInsetBox() {
@@ -3092,6 +3171,14 @@
     var sv = $('#krSave');
     if (sv) sv.addEventListener('click', krSaveMemo);
     $$('[data-krclose]').forEach(function (el) { el.addEventListener('click', krCloseSheet); });
+
+    /* 글씨체·크기가 바뀌거나 웹폰트가 늦게 오면 라벨 폭을 다시 재요 */
+    if (window.HapingFont && window.HapingFont.onChange) {
+      window.HapingFont.onChange(function () { krMeasureLabels(); krPlaceLabels(); });
+    }
+    if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+      document.fonts.ready.then(function () { krMeasureLabels(); krPlaceLabels(); });
+    }
   }
 
   function trOnShow() {

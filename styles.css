@@ -629,8 +629,9 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .krincap{font-family:"Dongle",sans-serif;font-size:12.5px;fill:#B5A091;font-weight:700}
 #krInsLab{pointer-events:none}
 #krInsLab text{font-family:"Dongle",sans-serif;font-size:12.5px;fill:#5A4433;text-anchor:middle;paint-order:stroke;stroke:#FFFDF9;stroke-width:3.5px;stroke-linejoin:round}
-.krlab{pointer-events:none}
-.krlab text{font-family:"Dongle",sans-serif;font-size:25px;fill:#5A4433;paint-order:stroke;stroke:#FFFDF9;stroke-width:5px;stroke-linejoin:round}
+.krlab,.krlab text,.tr-label{pointer-events:none}
+.krlab text{fill:#75604E;paint-order:stroke;stroke:rgba(255,255,255,.92);stroke-linejoin:round;stroke-linecap:round}
+.krlab.on text{fill:#4B3524}
 
 .krsheet .trsheet-card{max-height:60vh;padding:11px 14px calc(11px + env(safe-area-inset-bottom))}
 .krsheet .trsheet-h{margin-bottom:4px}
