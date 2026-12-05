@@ -1250,7 +1250,7 @@ html,body,body *{font-family:'KyoboHandwriting2019','Dongle',sans-serif !importa
 
 /* 지도 타일 톤 — 밝게 살짝 눌러서 시트·카드와 어울리게 */
 .leaflet-container{background:#F2F0EA}
-.trmapbox .leaflet-tile,.trpinbox .leaflet-tile{filter:saturate(.8) brightness(1.04)}
+.trmapbox .leaflet-tile,.trpinbox .leaflet-tile{filter:saturate(.42) brightness(1.05) contrast(.95)}
 .leaflet-control-attribution{font-size:9px!important;background:rgba(255,253,249,.75)!important;color:#A8907C!important}
 .leaflet-control-attribution a{color:#8A7361!important}
 
@@ -1261,6 +1261,7 @@ html,body,body *{font-family:'KyoboHandwriting2019','Dongle',sans-serif !importa
 
 /* ===== ✅ D-day 준비 할 일 ===== */
 .trprep{display:flex;flex-direction:column;gap:10px;padding-bottom:6px}
+.trprep[hidden]{display:none}
 .trprep-head{background:var(--card);border-radius:20px;padding:13px 14px 11px;box-shadow:var(--shadow-s)}
 .trprep-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .trprep-sub{font-size:12.5px;color:#A8907C;line-height:1.2}

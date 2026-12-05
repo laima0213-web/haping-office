@@ -1335,9 +1335,9 @@
   var TR_EX = {};            /* 여행 id → { planB:{text,u}, pack:{ id:{n,d,c,u,x} } } — office_trips/<id>/planB·pack 잎과 같은 모양 */
   var TR_PLAN_T = null, TR_PLAN_SAVED = false;
   var TR_COLORS = ['#E08C9B', '#7FA3C9', '#8DAA7B', '#D9B168', '#A18BBE', '#7FB79A', '#D39B7A'];
-  /* 지도 타일 — 밝고 깔끔한 Esri World Street (한글 지명, API 키 없음) */
-  var TR_TILE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
-  var TR_TILE_ATTR = 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap';
+  /* 지도 타일 — OSM(한글 지명·전국 확대 커버리지)에 옅은 CSS 필터를 줘서 밝고 깔끔하게 */
+  var TR_TILE = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+  var TR_TILE_ATTR = '© OpenStreetMap contributors';
   var trMainMap = null, trLayer = null, trPinMarks = {}, trFocusPin = null, trEditId = null, trPlaceEdit = null;
   var trPinMap = null, trPinMarker = null, trPinPos = null, trPlaceDayIdx = 0;
 
