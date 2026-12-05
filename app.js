@@ -883,26 +883,46 @@
       b.classList.toggle('on', b.getAttribute('data-st') === wbState.status);
     });
   }
+  /* --- 표지: 내가 붙인 사진 → 이름으로 찾은 표지 순서 --- */
+  function wbCoverOf(b) {
+    if (!b) return null;
+    if (b.photo) return { f: b.photo, t: '', own: true };
+    if (typeof window.wbCoverMatch !== 'function') return null;
+    try { return window.wbCoverMatch(b.name, b.grade) || null; } catch (e) { return null; }
+  }
+  function wbThumbHtml(b) {
+    var cov = wbCoverOf(b);
+    if (!cov) return '';
+    return '<button type="button" class="wbthumb" data-wbthumb="' + esc(b.id) + '" aria-label="' + esc(b.name) + ' 표지 크게 보기">' +
+      '<img src="' + esc(cov.f) + '" alt="' + esc(b.name) + ' 표지" loading="lazy"></button>';
+  }
   function wbCard(b) {
+    var thumb = wbThumbHtml(b);
     if ((b.status || 'doing') === 'wish') {
       return '<div class="wbcard wbwishcard" data-wbcard="' + esc(b.id) + '" role="button" tabindex="0">' +
-        '<button type="button" class="wbphoto' + (b.photo ? ' has' : '') + '" data-wbphoto="' + esc(b.id) + '" aria-label="문제집 사진">📷</button>' +
-        '<div class="wbnamerow"><span class="wbname">' + esc(b.name) + '</span><span class="wbtag">살 예정</span></div>' +
-        '<div class="wbwishrow">' +
-          (b.memo ? '<div class="wbmemo">' + esc(b.memo) + '</div>' : '<div class="wbmemo wbmemo-none">메모 없이 적어 둔 문제집이에요</div>') +
-          '<button type="button" class="wbbegin" data-wbbegin="' + esc(b.id) + '">시작하기</button>' +
+        thumb +
+        '<div class="wbmain">' +
+          '<div class="wbnamerow"><span class="wbname">' + esc(b.name) + '</span><span class="wbtag">살 예정</span></div>' +
+          '<div class="wbwishrow">' +
+            (b.memo ? '<div class="wbmemo">' + esc(b.memo) + '</div>' : '<div class="wbmemo wbmemo-none">메모 없이 적어 둔 문제집이에요</div>') +
+            '<button type="button" class="wbbegin" data-wbbegin="' + esc(b.id) + '">시작하기</button>' +
+          '</div>' +
         '</div>' +
+        '<button type="button" class="wbphoto' + (b.photo ? ' has' : '') + '" data-wbphoto="' + esc(b.id) + '" aria-label="문제집 사진">📷</button>' +
       '</div>';
     }
     var meta = wbMeta(b);
     var stars = (Number(b.stars) > 0) ? '<span class="wbstars">' + wbStarsHtml(Number(b.stars)) + '</span>' : '';
     var score = (b.score !== '' && b.score != null) ? '<span class="wbscore">' + esc(b.score) + '점</span>' : '';
     return '<div class="wbcard" data-wbcard="' + esc(b.id) + '" role="button" tabindex="0">' +
+      thumb +
+      '<div class="wbmain">' +
+        '<div class="wbname">' + esc(b.name) + '</div>' +
+        (meta ? '<div class="wbmeta">' + meta + '</div>' : '') +
+        ((stars || score) ? '<div class="wbrowstars">' + stars + score + '</div>' : '') +
+        (b.memo ? '<div class="wbmemo">' + esc(b.memo) + '</div>' : '') +
+      '</div>' +
       '<button type="button" class="wbphoto' + (b.photo ? ' has' : '') + '" data-wbphoto="' + esc(b.id) + '" aria-label="문제집 사진">📷</button>' +
-      '<div class="wbname">' + esc(b.name) + '</div>' +
-      (meta ? '<div class="wbmeta">' + meta + '</div>' : '') +
-      ((stars || score) ? '<div class="wbrowstars">' + stars + score + '</div>' : '') +
-      (b.memo ? '<div class="wbmemo">' + esc(b.memo) + '</div>' : '') +
     '</div>';
   }
   function wbRender() {
@@ -944,6 +964,23 @@
     var ta = $('#wbMemo');
     if (ta) ta.placeholder = wish ? '예) 카페에서 추천 많음 · 다음 달에 사기' : '예) 분수의 곱셈 서술형 한 번 더';
   }
+  /* 이름을 치면 어떤 표지를 붙일지 미리 보여 줍니다 */
+  function wbCoverHintUpdate() {
+    var box = $('#wbCoverHint');
+    if (!box) return;
+    var name = $('#wbName') ? $('#wbName').value : '';
+    var g = $('#wbGrade') ? (Number($('#wbGrade').value) || 0) : 0;
+    var cov = (name && String(name).trim() && typeof window.wbCoverMatch === 'function')
+      ? window.wbCoverMatch(name, g) : null;
+    if (cov) {
+      var im = $('#wbCoverHintImg'), tx = $('#wbCoverHintTxt');
+      if (im) im.src = cov.f;
+      if (tx) tx.textContent = cov.t;
+      box.hidden = false;
+    } else {
+      box.hidden = true;
+    }
+  }
   function wbGradeSelect(kidId, g) {
     var list = wbGradesOf(kidId);
     var v = Number(g) || kidGrade(kidId);
@@ -971,6 +1008,7 @@
     wbStarsEdit();
     wbEndLabel();
     wbFormFields();
+    wbCoverHintUpdate();
     $('#wbDelete').hidden = !book;
     $('#wbSheet').hidden = false;
     document.body.style.overflow = 'hidden';
@@ -1035,6 +1073,13 @@
     });
     var list = $('#wbList');
     if (list) list.addEventListener('click', function (e) {
+      var th = e.target.closest('[data-wbthumb]');
+      if (th) {
+        var tb = wbBook(th.getAttribute('data-wbthumb'));
+        if (!tb) return;
+        wbOpenCover(tb.id);
+        return;
+      }
       var ph = e.target.closest('[data-wbphoto]');
       if (ph) {
         var pb = wbBook(ph.getAttribute('data-wbphoto'));
@@ -1075,6 +1120,11 @@
 
     $$('[data-wbclose]').forEach(function (el) { el.addEventListener('click', wbCloseSheet); });
 
+    var nm = $('#wbName');
+    if (nm) nm.addEventListener('input', wbCoverHintUpdate);
+    var gsel = $('#wbGrade');
+    if (gsel) gsel.addEventListener('change', wbCoverHintUpdate);
+
     var fk = $('#wbFormKids');
     if (fk) fk.addEventListener('click', function (e) {
       var b = e.target.closest('[data-kid]');
@@ -1088,6 +1138,7 @@
         if (wbGradesOf(wbFormKid).indexOf(gv) < 0) gv = kidGrade(wbFormKid);
         wbGradeSelect(wbFormKid, gv);
       }
+      wbCoverHintUpdate();
     });
     var fs = $('#wbFormStatus');
     if (fs) fs.addEventListener('click', function (e) {
@@ -1204,8 +1255,40 @@
   function wbOpenPhoto(id) {
     var bk = wbBook(id);
     if (!bk || !bk.photo) return;
-    $('#wbViewImg').src = bk.photo;
+    var im = $('#wbViewImg');
+    im.onerror = null;
+    im.src = bk.photo;
     $('#wbView').setAttribute('data-id', id);
+    $('#wbView').setAttribute('data-cover', '');
+    var cap = $('#wbViewCap');
+    if (cap) { cap.textContent = ''; cap.hidden = true; }
+    var ch = $('#wbViewChange');
+    if (ch) ch.textContent = '사진 바꾸기';
+    var dl = $('#wbViewDel');
+    if (dl) dl.hidden = false;
+    $('#wbView').hidden = false;
+  }
+  /* 이름으로 찾은 표지 크게 보기 — 아래에 실제 책 이름을 함께 보여 줍니다 */
+  function wbOpenCover(id) {
+    var bk = wbBook(id);
+    if (!bk) return;
+    if (bk.photo) { wbOpenPhoto(id); return; }
+    var cov = wbCoverOf(bk);
+    if (!cov) return;
+    var im = $('#wbViewImg');
+    im.onerror = function () { im.onerror = null; im.src = cov.f; };
+    im.src = cov.big || cov.f;
+    $('#wbView').setAttribute('data-id', id);
+    $('#wbView').setAttribute('data-cover', '1');
+    var cap = $('#wbViewCap');
+    if (cap) {
+      cap.textContent = cov.t ? ('표지 · ' + cov.t) : '';
+      cap.hidden = !cov.t;
+    }
+    var ch = $('#wbViewChange');
+    if (ch) ch.textContent = '내 사진 넣기';
+    var dl = $('#wbViewDel');
+    if (dl) dl.hidden = true;
     $('#wbView').hidden = false;
   }
 

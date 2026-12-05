@@ -502,6 +502,9 @@
     <div class="wbfield">
       <span class="wblabel">문제집 이름</span>
       <input id="wbName" class="wbinput" type="text" maxlength="60" placeholder="예) 디딤돌 초등수학 5-2">
+      <div class="wbcovhint" id="wbCoverHint" hidden>
+        <img id="wbCoverHintImg" alt=""><span id="wbCoverHintTxt"></span>
+      </div>
     </div>
 
     <div class="wbfield">
@@ -551,6 +554,7 @@
   <div class="wbview-bg" data-wbviewclose></div>
   <div class="wbview-card">
     <img id="wbViewImg" alt="문제집 사진">
+    <p class="wbview-cap" id="wbViewCap" hidden></p>
     <div class="wbview-btns">
       <button type="button" class="wbcancel" id="wbViewChange">사진 바꾸기</button>
       <button type="button" class="wbcancel" id="wbViewDel">사진 지우기</button>
@@ -883,6 +887,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=2"></script>
-<script src="app.js?v=29"></script>
+<script src="wb-covers.js?v=1"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>
