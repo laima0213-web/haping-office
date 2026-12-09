@@ -2318,15 +2318,14 @@
       box.innerHTML = '<p class="trtempty">이 상태의 일정이 없어요</p>';
       return;
     }
-    box.innerHTML = '<div class="trtl">' + list.map(function (it) {
+    var anyTime = list.some(function (it) { return !!it.t; });
+    box.innerHTML = '<div class="trtl' + (anyTime ? '' : ' notime') + '">' + list.map(function (it) {
       var st = trStOf(it, t);
       var done = !!it.dn;
       var pi = places.indexOf(it);
-      var word = String(it.c || '').split(/[·\/,]/)[0].trim();
-      var ch = it.k === 'flight' ? '✈' : (it.k === 'memo' ? '메' : (word ? word.charAt(0) : String(it.n || '·').charAt(0)));
       return '<div class="trtrow' + (done ? ' done' : '') + '">' +
-        '<div class="trttime' + (it.t ? '' : ' nt') + '">' + (it.t ? esc(it.t) : '미정') + '</div>' +
-        '<div class="trtcirc ' + st + '">' + (done ? '✓' : esc(ch)) + '</div>' +
+        '<div class="trttime">' + (it.t ? esc(it.t) : '') + '</div>' +
+        '<div class="trtcirc ' + st + '">' + (done ? '✓' : '') + '</div>' +
         '<div class="trtcard' + (done ? ' done' : '') + '" data-tedit="' + esc(it.id) + '" data-tday="' + di + '">' +
           '<div class="trtb">' +
             '<span class="trtg ' + st + '">' + TR_ST[st] + '</span>' +

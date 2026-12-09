@@ -1364,8 +1364,10 @@ html,body,body *{font-family:'KyoboHandwriting2019','Dongle',sans-serif !importa
 /* 타임라인 카드 */
 .trtl{display:flex;flex-direction:column;gap:0}
 .trtrow{display:flex;gap:8px;position:relative;padding-bottom:8px}
-.trtrow::before{content:"";position:absolute;left:36px;top:28px;bottom:-2px;width:2px;background:#E6DACB;border-radius:2px}
+.trtrow::before{content:"";position:absolute;left:62px;top:28px;bottom:-2px;width:2px;background:#E6DACB;border-radius:2px}
 .trtrow:last-child::before{display:none}
+.trtl.notime .trttime{display:none}
+.trtl.notime .trtrow::before{left:12px}
 .trttime{flex:0 0 42px;text-align:right;font-family:"Dongle",sans-serif;font-size:13px;color:#7A6455;font-weight:700;line-height:1.35;padding-top:5px;letter-spacing:-.2px}
 .trttime.nt{color:#C4B4A4;font-size:12px}
 .trtcirc{flex:0 0 26px;width:26px;height:26px;border-radius:50%;background:#FFFDF9;border:2px solid #DDE6EE;color:#6E7F92;display:grid;place-items:center;font-family:"Dongle",sans-serif;font-weight:700;font-size:13px;line-height:1;margin-top:2px;z-index:1}
