@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=39">
+<link rel="stylesheet" href="styles.css?v=46">
 </head>
 <body>
 
@@ -435,14 +435,25 @@
       </div>
 
       <div class="trdays" id="tripDays" role="group" aria-label="며칠째"></div>
+      <div class="trstatf" id="tripStatF" role="group" aria-label="일정 상태로 보기" hidden>
+        <button type="button" class="trsf on" data-stf="all">전체</button>
+        <button type="button" class="trsf st-ok" data-stf="ok">확정</button>
+        <button type="button" class="trsf st-plan" data-stf="plan">예정</button>
+        <button type="button" class="trsf st-cand" data-stf="cand">후보</button>
+        <button type="button" class="trsf st-chk" data-stf="chk">? 확인 필요</button>
+      </div>
 
       <div id="tripMapWrap">
-        <div class="trmapbox"><div id="tripMap"></div><div class="trmapempty" id="tripMapEmpty" hidden>이 날은 위치가 있는 장소가 없어요<br>장소를 열어 지도를 눌러 위치를 찍어 주세요</div></div>
-        <p class="trhint">지도는 드래그로 이동 · 두 손가락으로 확대 · 번호를 누르면 그 위치로 이동</p>
+        <div class="trmapbox"><div id="tripMap"></div><div class="trmaptotal" id="tripMapTotal" hidden></div><div class="trmapempty" id="tripMapEmpty" hidden>이 날은 위치가 있는 장소가 없어요<br>장소를 열어 지도를 눌러 위치를 찍어 주세요</div></div>
+        <p class="trhint">전체 동선이 한눈에 보여요 · 번호를 누르면 상세 확인</p>
         <div class="trplist" id="tripMapList"></div>
       </div>
 
-      <div class="trtimeline" id="tripTimeline" hidden></div>
+      <div class="trtimeline" id="tripTimeline" hidden>
+        <div id="tripNext"></div>
+        <div id="tripTips"></div>
+        <div id="tripTlList"></div>
+      </div>
 
       <!-- 🎒 플랜B · 준비물 -->
       <div class="trplan" id="tripPlan" hidden>
@@ -644,6 +655,11 @@
       <textarea id="tripFormMemo" class="trinput trarea" rows="2" maxlength="200" placeholder="이번 여행에서 하고 싶은 것"></textarea>
     </div>
 
+    <div class="trfield">
+      <span class="trlabel">주의사항·팁 <small>(한 줄에 하나)</small></span>
+      <textarea id="tripFormTips" class="trinput trarea" rows="2" maxlength="300" placeholder="예) 점심시간 전후 양동마을 주차장이 붐벼요"></textarea>
+    </div>
+
     <div class="trsheet-btns">
       <button type="button" class="trdel" id="tripFormDelete" hidden>여행 지우기</button>
       <button type="button" class="trcancel" data-trclose>닫기</button>
@@ -689,6 +705,17 @@
     <div class="trfield">
       <span class="trlabel">시간</span>
       <input id="placeTime" class="trinput" type="time">
+    </div>
+
+    <div class="trfield">
+      <span class="trlabel">상태</span>
+      <select id="placeStatus" class="trinput">
+        <option value="">자동 (시간·지난 여행으로 정해요)</option>
+        <option value="ok">확정</option>
+        <option value="plan">예정</option>
+        <option value="cand">후보</option>
+        <option value="chk">확인 필요</option>
+      </select>
     </div>
 
     <div class="trfield">
@@ -939,6 +966,6 @@
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=3"></script>
 <script src="wb-covers.js?v=2"></script>
-<script src="app.js?v=33"></script>
+<script src="app.js?v=46"></script>
 </body>
 </html>

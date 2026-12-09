@@ -451,7 +451,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .trmapbox{position:relative;isolation:isolate;z-index:1;border-radius:20px;overflow:hidden;box-shadow:var(--shadow);background:#EFE7DA}
 .trmapempty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:rgba(253,249,242,.9);font-size:13px;color:#8A7361;line-height:1.4;padding:16px;z-index:500}
 .trmapempty[hidden]{display:none}
-#tripMap{width:100%;height:280px}
+#tripMap{width:100%;height:320px}
 .trhint{font-size:12.5px;color:#B5A091;text-align:center;margin:6px 0 9px;line-height:1.2}
 .trplist{display:flex;flex-direction:column;gap:0}
 .trprow{position:relative;background:var(--card);border-radius:16px;padding:9px 11px 9px;box-shadow:var(--shadow-s);display:flex;gap:9px;align-items:flex-start}
@@ -1252,7 +1252,7 @@ html,body,body *{font-family:'KyoboHandwriting2019','Dongle',sans-serif !importa
 
 /* 지도 타일 톤 — 밝게 살짝 눌러서 시트·카드와 어울리게 */
 .leaflet-container{background:#F2F0EA}
-.trmapbox .leaflet-tile,.trpinbox .leaflet-tile{filter:saturate(.42) brightness(1.05) contrast(.95)}
+.trmapbox .leaflet-tile,.trpinbox .leaflet-tile{filter:grayscale(.8) saturate(.25) brightness(1.06) contrast(.94)}
 .leaflet-control-attribution{font-size:9px!important;background:rgba(255,253,249,.75)!important;color:#A8907C!important}
 .leaflet-control-attribution a{color:#8A7361!important}
 
@@ -1305,3 +1305,89 @@ html,body,body *{font-family:'KyoboHandwriting2019','Dongle',sans-serif !importa
 .trprep-fill span{font-size:12px;color:#A8907C;margin-right:2px}
 .trprep-chip{border:1.5px dashed #CFE0C6;background:#F4F9F0;border-radius:99px;padding:4px 10px 5px;font-family:"Dongle",sans-serif;font-weight:700;font-size:13.5px;line-height:1.05;color:#5C8C6E}
 .trprep-chip:active{transform:scale(.97)}
+
+/* ============================================================
+   ✈️ 여행 — 미니멀 지도 · 상태 필터 · 다음 장소 카드 · 타임라인 카드 (2026-12-09)
+   ============================================================ */
+
+/* 지도 위 총 거리 배지 */
+.trmaptotal{position:absolute;top:9px;right:9px;z-index:460;background:rgba(255,253,249,.95);border:1px solid #EDE3D4;border-radius:999px;padding:5px 12px 6px;font-family:"Dongle",sans-serif;font-weight:700;font-size:15px;line-height:1;color:#3E6B96;letter-spacing:-.3px;box-shadow:0 3px 10px rgba(90,70,50,.16);pointer-events:none}
+.trmaptotal[hidden]{display:none}
+
+/* 지도 핀 — 번호 + 이름 라벨 */
+.trmk{position:relative;width:26px;height:26px}
+.trmk-num{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-family:"Dongle",sans-serif;font-weight:700;font-size:13px;color:#FFFDF9;line-height:1;border:2.5px solid #FFFDF9;box-shadow:0 3px 8px rgba(90,70,50,.32)}
+.trmk-lb{position:absolute;left:30px;top:50%;transform:translateY(-50%);white-space:nowrap;background:rgba(255,253,249,.96);border-radius:8px;padding:2px 7px 3px;font-family:"Dongle",sans-serif;font-size:12px;line-height:1;color:#5E4635;box-shadow:0 2px 6px rgba(90,70,50,.18);letter-spacing:-.2px}
+
+/* 지도 아래 카드 사이 구간 거리 — 세로 연결선 + 알약 배지 */
+.trdist{display:block;position:relative;min-height:24px;padding:0;font-size:0}
+.trdist::before{content:"";position:absolute;left:23px;top:-4px;bottom:-4px;width:2px;background:#E6DACB;border-radius:2px}
+.trdist b{position:relative;display:inline-block;margin:4px 0 4px 34px;font-family:"Dongle",sans-serif;font-weight:700;font-size:12.5px;line-height:1;color:#5F87AE;background:#EAF3FB;border:1px solid #DCEAF7;border-radius:999px;padding:3px 9px 4px}
+.trdist.none b{color:#B5A091;background:#F6F1E8;border-color:#EDE4D6}
+
+/* 상태 필터 칩 */
+.trstatf{display:flex;gap:5px;overflow-x:auto;padding:0 1px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.trstatf[hidden]{display:none}
+.trstatf::-webkit-scrollbar{display:none}
+.trsf{flex:0 0 auto;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px 10px 4px;font-family:"Dongle",sans-serif;font-size:13.5px;line-height:1.15;color:#8A7361}
+.trsf.on{color:#463426;border-color:#D8C7B2;background:#FFF8EC;font-weight:700}
+.trsf.st-ok.on{background:#E7F3EA;border-color:#C7E3CF;color:#4F7D5E}
+.trsf.st-plan.on{background:#EDF1F6;border-color:#D6E0EA;color:#5C7186}
+.trsf.st-cand.on{background:#FBE7EC;border-color:#F2CDD7;color:#B0687F}
+.trsf.st-chk.on{background:#FCF3D6;border-color:#EFDFAE;color:#9A7C34}
+.trsf:active{transform:scale(.97)}
+
+/* 다음 방문 장소 카드 */
+.trnext{background:var(--card);border-radius:20px;padding:12px 14px 13px;box-shadow:var(--shadow);margin-bottom:9px}
+.trnext-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12.5px;color:#A8907C;line-height:1.2}
+.trnext-h em{font-style:normal;font-family:"Dongle",sans-serif;font-size:12.5px;color:#A8907C}
+.trnext-m{display:flex;align-items:center;gap:8px;margin:7px 0 1px;flex-wrap:wrap}
+.trnext-t{font-family:"Dongle",sans-serif;font-weight:700;font-size:23px;line-height:1;color:#463426;letter-spacing:-.5px}
+.trnext-n{font-family:"Dongle",sans-serif;font-weight:700;font-size:17.5px;line-height:1.2;color:#463426;word-break:break-word;flex:1;min-width:0}
+.trnext-n.big{font-size:21px}
+.trnext-c{font-size:12.5px;color:#A8907C;line-height:1.2;margin-top:1px}
+.trnext-b{display:flex;gap:6px;margin-top:10px}
+.trnext-b button{flex:1;border-radius:14px;padding:7px 0 8px;font-family:"Dongle",sans-serif;font-weight:700;font-size:14.5px;line-height:1.15;border:1px solid var(--line);background:#FEFBF6;color:#7A6455}
+.trnext-b .trnext-done{background:#EAF5EE;border-color:#C7E3CF;color:#4F7D5E}
+.trnext-b button:active{transform:scale(.985)}
+.trnext-all{font-size:13.5px;color:#7C6656;line-height:1.35;padding:2px 0 0}
+.trnext-all b{color:#4F7D5E}
+
+/* 주의사항 배너 */
+.trtips{background:#FCF3D6;border:1px solid #EFDFAE;border-radius:16px;padding:9px 12px 10px;margin-bottom:9px}
+.trtips[hidden]{display:none}
+.trtips-h{font-family:"Dongle",sans-serif;font-weight:700;font-size:13.5px;line-height:1.15;color:#9A7C34;margin-bottom:3px}
+.trtips p{position:relative;padding-left:11px;font-size:13px;color:#8A7232;line-height:1.35;margin:0}
+.trtips p+p{margin-top:3px}
+.trtips p::before{content:"!";position:absolute;left:0;top:0;font-family:"Dongle",sans-serif;font-weight:700;color:#B8933E}
+
+/* 타임라인 카드 */
+.trtl{display:flex;flex-direction:column;gap:0}
+.trtrow{display:flex;gap:8px;position:relative;padding-bottom:8px}
+.trtrow::before{content:"";position:absolute;left:36px;top:28px;bottom:-2px;width:2px;background:#E6DACB;border-radius:2px}
+.trtrow:last-child::before{display:none}
+.trttime{flex:0 0 42px;text-align:right;font-family:"Dongle",sans-serif;font-size:13px;color:#7A6455;font-weight:700;line-height:1.35;padding-top:5px;letter-spacing:-.2px}
+.trttime.nt{color:#C4B4A4;font-size:12px}
+.trtcirc{flex:0 0 26px;width:26px;height:26px;border-radius:50%;background:#FFFDF9;border:2px solid #DDE6EE;color:#6E7F92;display:grid;place-items:center;font-family:"Dongle",sans-serif;font-weight:700;font-size:13px;line-height:1;margin-top:2px;z-index:1}
+.trtcirc.ok{background:#EAF5EE;border-color:#BFDDC9;color:#4F7D5E}
+.trtcirc.plan{background:#F2F5F9;border-color:#D6E0EA;color:#5C7186}
+.trtcirc.cand{background:#FDF0F3;border-color:#F2CDD7;color:#B0687F}
+.trtcirc.chk{background:#FEF8E4;border-color:#EFDFAE;color:#9A7C34}
+.trtrow.done .trtcirc{background:#EAF5EE;border-color:#BFDDC9;color:#4F7D5E}
+.trtcard{flex:1;min-width:0}
+.trtb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px}
+.trtg{font-family:"Dongle",sans-serif;font-weight:700;font-size:12px;line-height:1;border-radius:999px;padding:3px 8px 4px;white-space:nowrap}
+.trtg.ok{background:#E7F3EA;color:#4F7D5E}
+.trtg.plan{background:#EDF1F6;color:#5C7186}
+.trtg.cand{background:#FBE7EC;color:#B0687F}
+.trtg.chk{background:#FCF3D6;color:#9A7C34}
+.trtg-c{font-size:12px;color:#A8907C;line-height:1.15;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trtb-btns{display:flex;gap:4px;margin-top:7px}
+.trtb-btns button{border:1px solid var(--line);background:#FEFBF6;border-radius:10px;padding:4px 0 5px;font-family:"Dongle",sans-serif;font-size:13px;line-height:1.1;color:#7A6455;min-width:32px}
+.trtb-btns .ttdone{flex:1;background:#F4F9F0;border-color:#CFE0C6;color:#4F7D5E}
+.trtb-btns .ttdone.on{background:#E3F0E6;border-color:#BFDDC9;font-weight:700}
+.trtb-btns .ttmove{flex:0 0 32px}
+.trtb-btns .ttedit{flex:0 0 56px}
+.trtb-btns button:active{transform:scale(.96)}
+.trtb-btns button:disabled{opacity:.32}
+.trtcard.done .trtname{text-decoration:line-through;color:#9A8574}

@@ -1330,16 +1330,40 @@
   var TR_LS = 'haping_office_trips_v1';
   var TR_SEED_FLAG = 'haping_office_trips_seeded_v1';
   var TRIPS = [];
-  var TRV = { id: null, day: 0, view: 'map' };
+  var TRV = { id: null, day: 0, view: 'map', f: 'all' };
   var TR_EX_LS = 'haping_office_trips_ex_v1';
   var TR_EX = {};            /* 여행 id → { planB:{text,u}, pack:{ id:{n,d,c,u,x} } } — office_trips/<id>/planB·pack 잎과 같은 모양 */
   var TR_PLAN_T = null, TR_PLAN_SAVED = false;
   var TR_COLORS = ['#E08C9B', '#7FA3C9', '#8DAA7B', '#D9B168', '#A18BBE', '#7FB79A', '#D39B7A'];
-  /* 지도 타일 — OSM(한글 지명·전국 확대 커버리지)에 옅은 CSS 필터를 줘서 밝고 깔끔하게 */
+  /* 지도 타일 — OSM 타일에 옅은 회색 필터를 줘서 등고선·색이 적은 미니멀 라이트 맵으로.
+     (CartoDB Positron·Esri Light Gray는 API 키가 필요하거나 확대 시 타일이 비어 OSM을 씁니다) */
   var TR_TILE = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
   var TR_TILE_ATTR = '© OpenStreetMap contributors';
   var trMainMap = null, trLayer = null, trPinMarks = {}, trFocusPin = null, trEditId = null, trPlaceEdit = null;
   var trPinMap = null, trPinMarker = null, trPinPos = null, trPlaceDayIdx = 0;
+
+  /* 우리집(경남 양산시 동면) — 좌표가 비어 있는 옛 기록도 핀·거리가 되게 이름으로 보강해요 */
+  var TR_HOME = { lat: 35.3318, lng: 129.0273 };
+  var TR_GEO_NAME = {
+    '우리집': TR_HOME, '집': TR_HOME,
+    '숭문대': { lat: 35.830585, lng: 129.212798 },
+    '경주 교촌마을': { lat: 35.830165, lng: 129.214331 },
+    '교촌마을': { lat: 35.830165, lng: 129.214331 },
+    '경주교촌마을': { lat: 35.830165, lng: 129.214331 }
+  };
+  var TR_GEO_MAP = {};
+  function trGeoKey(n) { return String(n || '').replace(/\s+/g, '').trim(); }
+  Object.keys(TR_GEO_NAME).forEach(function (k) { TR_GEO_MAP[trGeoKey(k)] = TR_GEO_NAME[k]; });
+  function trPosOf(it) {
+    if (!it) return null;
+    if (typeof it.lat === 'number' && typeof it.lng === 'number') return { lat: it.lat, lng: it.lng };
+    var g = TR_GEO_MAP[trGeoKey(it.n)];
+    return g ? { lat: g.lat, lng: g.lng } : null;
+  }
+  function trAddTiles(map) {
+    if (!window.L) return null;
+    return L.tileLayer(TR_TILE, { maxZoom: 19, attribution: TR_TILE_ATTR }).addTo(map);
+  }
 
   function trWon(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function trDateLabel(dk) {
@@ -1979,6 +2003,8 @@
     if (sw) sw.hidden = true;
     TRV.id = id;
     if (!keepScroll) TRV.day = 0;
+    var tb0 = $('#tripMapTotal');
+    if (tb0) { tb0.hidden = true; tb0.textContent = ''; }
     $('#tripListView').hidden = true;
     $('#tripDetailView').hidden = false;
     trRenderDetail();
@@ -2005,6 +2031,8 @@
     });
     $('#tripMapWrap').hidden = TRV.view !== 'map';
     $('#tripTimeline').hidden = TRV.view !== 'time';
+    var statf = $('#tripStatF');
+    if (statf) statf.hidden = TRV.view !== 'time';
     var planOn = TRV.view === 'plan';
     var prepOn = TRV.view === 'prep';
     var planBox = $('#tripPlan');
@@ -2039,55 +2067,55 @@
       Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
     return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
   }
-  function trDistText(m) {
+  /* 직선거리에 도로 비율(1.25)을 곱해 '약' 도로 거리로 보여 줘요 */
+  function trSegKm(a, b) { return trHaversine(a, b) * 1.25; }
+  function trKmText(m) {
     if (m == null) return '';
-    if (m < 1000) return Math.round(m / 10) * 10 + 'm';
-    return (m / 1000).toFixed(m < 10000 ? 1 : 0) + 'km';
+    if (m < 1000) return '약 ' + (Math.round(m / 10) * 10) + ' m';
+    var km = m / 1000;
+    var t = km < 10 ? km.toFixed(1) : String(Math.round(km)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return '약 ' + t + ' km';
   }
   function trRenderMap() {
     var t = trFind(TRV.id);
     if (!t) return;
     var day = trDay(t, TRV.day);
     var items = (day && day.items) || [];
-    var pinItems = items.filter(function (it) { return it.k !== 'memo'; });
-    var withPos = items.filter(function (it) { return typeof it.lat === 'number' && typeof it.lng === 'number'; });
+    var nPlaces = items.filter(function (it) { return it.k !== 'memo'; }).length;
 
-    /* 카드 목록 */
-    var html = '';
-    var n = 0;
-    items.forEach(function (it, i) {
+    /* 카드 목록 — 카드 사이에 세로 연결선 + ↓ 구간 거리 */
+    var html = '', n = 0, prevPos = null, total = 0, pinned = 0;
+    items.forEach(function (it) {
       if (it.k === 'memo') {
         html += '<div class="trprow plain"><div class="trpmain"><div class="trpnote">' + esc(it.n) + (it.m ? '\n' + esc(it.m) : '') + '</div></div>' +
           '<div class="trpbtns"><button type="button" class="trpbtn" data-pedit="' + esc(it.id) + '" aria-label="수정">✏️</button></div></div>';
         return;
       }
       n++;
+      var pos = trPosOf(it);
       var color = (it.k === 'flight') ? '#7FA3C9' : TR_COLORS[(n - 1) % TR_COLORS.length];
-      var prev = null;
-      for (var j = i - 1; j >= 0; j--) {
-        if (items[j].k !== 'memo') { prev = items[j]; break; }
+      var seg = '';
+      if (pos && prevPos) {
+        var m = trSegKm(prevPos, pos);
+        total += m;
+        if (m >= 50) seg = '<div class="trdist"><b>↓ ' + trKmText(m) + '</b></div>';
       }
-      var dist = '';
-      if (prev && typeof prev.lat === 'number' && typeof it.lat === 'number') {
-        var dm = trHaversine(prev, it);
-        dist = dm >= 15 ? '<div class="trdist">' + trDistText(dm) + '</div>' : '';
-      }
-      var onMap = typeof it.lat === 'number' && typeof it.lng === 'number';
+      if (pos) { prevPos = pos; pinned++; }
       var num = (it.k === 'flight' ? '✈' : n);
-      var badge = onMap
+      var badge = pos
         ? '<button type="button" class="trpnum" data-pgo="' + esc(it.id) + '" style="background:' + color + '" aria-label="' + esc(it.n) + ' 지도에서 보기">' + num + '</button>'
         : '<span class="trpnum" style="background:' + color + '">' + num + '</span>';
-      html += dist +
+      html += seg +
         '<div class="trprow">' +
           badge +
           '<div class="trpmain">' +
             '<div class="trpname">' + esc(it.n) + (it.t ? ' <span style="font-family:Dongle,sans-serif;font-size:16px;color:#5C8C6E">' + esc(it.t) + '</span>' : '') + '</div>' +
-            (it.c ? '<div class="trpcat">' + esc(it.c) + (typeof it.lat === 'number' ? '' : ' · 위치 없음') + '</div>' : '') +
+            (it.c ? '<div class="trpcat">' + esc(it.c) + (pos ? '' : ' · 위치 없음') + '</div>' : '') +
             (it.m ? '<div class="trpnote">' + esc(it.m) + '</div>' : '') +
           '</div>' +
           '<div class="trpbtns">' +
             '<button type="button" class="trpbtn" data-pup="' + esc(it.id) + '" aria-label="위로"' + (n === 1 ? ' disabled' : '') + '>↑</button>' +
-            '<button type="button" class="trpbtn" data-pdown="' + esc(it.id) + '" aria-label="아래로"' + (n === pinItems.length ? ' disabled' : '') + '>↓</button>' +
+            '<button type="button" class="trpbtn" data-pdown="' + esc(it.id) + '" aria-label="아래로"' + (n === nPlaces ? ' disabled' : '') + '>↓</button>' +
             '<button type="button" class="trpbtn" data-pedit="' + esc(it.id) + '" aria-label="수정">✏️</button>' +
           '</div>' +
         '</div>';
@@ -2095,9 +2123,17 @@
     if (!items.length) html = '<p class="trpnone">이 날은 아직 일정이 없어요<br>＋ 장소 추가로 첫 장소를 넣어 보세요</p>';
     $('#tripMapList').innerHTML = html;
 
+    /* 지도 우측 상단 총 거리 배지 */
+    var tb = $('#tripMapTotal');
+    if (tb) {
+      tb.hidden = !(pinned > 1);
+      tb.textContent = '총 ' + trKmText(total);
+    }
+
     /* Leaflet */
     if (!window.L) {
       $('#tripMap').innerHTML = '<p class="trpnone" style="padding:26px 8px">지도를 불러오지 못했어요 · 인터넷 연결을 확인해 주세요</p>';
+      if (tb) tb.hidden = true;
       return;
     }
     if (!trMainMap) {
@@ -2105,7 +2141,7 @@
         zoomControl: true, attributionControl: true, zoomSnap: 0.25, zoomDelta: 1,
         scrollWheelZoom: false, dragging: true, touchZoom: true
       }).setView([36.4, 127.8], 7);
-      L.tileLayer(TR_TILE, { maxZoom: 19, attribution: TR_TILE_ATTR }).addTo(trMainMap);
+      trAddTiles(trMainMap);
       trLayer = L.layerGroup().addTo(trMainMap);
     }
     trLayer.clearLayers();
@@ -2113,28 +2149,34 @@
     var pts = [];
     var seq = 0;
     items.forEach(function (it) {
-      if (typeof it.lat !== 'number' || typeof it.lng !== 'number') return;
       if (it.k === 'memo') return;
+      var p = trPosOf(it);
+      if (!p) return;
       seq++;
-      pts.push([it.lat, it.lng]);
+      pts.push([p.lat, p.lng]);
       var col = (it.k === 'flight') ? '#7FA3C9' : TR_COLORS[(seq - 1) % TR_COLORS.length];
+      var nm = String(it.n || '');
+      var lbl = nm.length > 11 ? nm.slice(0, 10) + '…' : nm;
       var ic = L.divIcon({
         className: 'trpin-wrap',
-        html: '<div class="trpin-num" style="background:' + col + '">' + (it.k === 'flight' ? '✈' : seq) + '</div>',
-        iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -14]
+        html: '<div class="trmk"><i class="trmk-num" style="background:' + col + '">' + (it.k === 'flight' ? '✈' : seq) + '</i>' +
+          '<b class="trmk-lb">' + esc(lbl) + '</b></div>',
+        iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -14]
       });
-      trPinMarks[it.id] = L.marker([it.lat, it.lng], { icon: ic }).addTo(trLayer)
+      trPinMarks[it.id] = L.marker([p.lat, p.lng], { icon: ic }).addTo(trLayer)
         .bindPopup('<b>' + esc(it.n) + '</b>' + (it.c ? '<br>' + esc(it.c) : '') + (it.m ? '<br>' + esc(it.m).replace(/\n/g, '<br>') : ''));
     });
     if (pts.length > 1) {
-      L.polyline(pts, { color: '#5E90C8', weight: 3.5, opacity: .95, dashArray: '9 8', lineCap: 'round' }).addTo(trLayer);
+      /* 흰 테두리 위에 점선 루트 — 미니멀 타일에서도 잘 보이게 */
+      L.polyline(pts, { color: '#FFFDF9', weight: 7.5, opacity: .92, lineCap: 'round', lineJoin: 'round' }).addTo(trLayer);
+      L.polyline(pts, { color: '#4F86C6', weight: 3, opacity: .92, dashArray: '7 7', lineCap: 'round', lineJoin: 'round' }).addTo(trLayer);
     }
     var fit = pts.length > 1 ? L.latLngBounds(pts) : null;
     function applyView() {
       if (!trMainMap) return;
       trMainMap.invalidateSize();
-      if (pts.length === 1) trMainMap.setView(pts[0], 13);
-      else if (fit) trMainMap.fitBounds(fit, { padding: [26, 26], maxZoom: 15 });
+      if (pts.length === 1) trMainMap.setView(pts[0], 14);
+      else if (fit) trMainMap.fitBounds(fit, { paddingTopLeft: [34, 56], paddingBottomRight: [34, 34], maxZoom: 14 });
       else trMainMap.setView([36.4, 127.8], 7);
     }
     function goPin(id) {
@@ -2154,34 +2196,155 @@
   }
 
   /* ---------- 타임라인 ---------- */
+  /* 일정 상태 — 확정 / 예정 / 후보 / 확인 필요 */
+  var TR_ST = { ok: '확정', plan: '예정', cand: '후보', chk: '확인 필요' };
+  function trStOf(it, trip) {
+    if (it && TR_ST[it.st]) return it.st;
+    if (it && it.k === 'flight') return 'ok';
+    var past = trip ? trIsPast(trip) : false;
+    if (past) return 'ok';
+    if (it && it.t) return 'plan';
+    if (it && it.k === 'memo') return 'plan';
+    return 'cand';
+  }
+  /* 주의사항·팁 — 여행 정보에 적어 둔 줄 + 그 날 메모에서 주차·요금·예약 같은 줄을 골라요 */
+  function trTipLines(t, day) {
+    var out = [];
+    String((t && t.tips) || '').split('\n').forEach(function (s) {
+      s = String(s).replace(/^[!\s·•-]+/, '').trim();
+      if (s && out.indexOf(s) < 0 && out.length < 4) out.push(s);
+    });
+    if (!out.length) {
+      var KEY = /주차|입장|요금|원|예약|휴무|주의|팁|불가|무료|결제|조심|혼잡|붐/;
+      ((day && day.items) || []).forEach(function (it) {
+        if (out.length >= 3) return;
+        String(it.m || '').split('\n').forEach(function (ln) {
+          ln = ln.trim();
+          if (!ln || ln.length > 44) return;
+          if (!KEY.test(ln)) return;
+          if (out.indexOf(ln) > -1 || out.length >= 3) return;
+          out.push(ln);
+        });
+      });
+    }
+    return out;
+  }
+  function trToggleDone(id, di) {
+    var t = trFind(TRV.id);
+    if (!t) return;
+    var hit = null;
+    var day = t.days[di];
+    (day ? day.items || [] : []).forEach(function (it) { if (it.id === id) hit = it; });
+    if (!hit) {
+      (t.days || []).forEach(function (d) { (d.items || []).forEach(function (it) { if (it.id === id) hit = it; }); });
+    }
+    if (!hit) return;
+    hit.dn = hit.dn ? 0 : 1;
+    t.u = Date.now();
+    trPush(t);
+    trRenderDetail();
+    toast(hit.dn ? '방문 완료로 표시했어요 ✓' : '완료를 풀었어요');
+  }
   function trRenderTimeline() {
     var t = trFind(TRV.id);
     if (!t) return;
-    var html = '';
-    t.days.forEach(function (d, di) {
-      var items = (d.items || []).slice();
-      var timed = items.filter(function (x) { return x.t; });
-      if (!timed.length && !items.length) return;
-      html += '<div class="trtday">D' + (di + 1) + '<small>' + esc(trDateLabel(d.d)) + '</small></div>';
-      if (!items.length) {
-        html += '<p class="trtempty">일정이 비어 있어요</p>';
-        return;
-      }
-      items.forEach(function (it) {
-        var cls = 'trtrow' + (it.k === 'flight' ? ' flight' : (it.k === 'memo' ? ' memo' : ''));
-        html += '<div class="' + cls + '">' +
-          '<div class="trttime">' + (it.t ? esc(it.t) : '') + '</div>' +
-          '<div class="trtdot"></div>' +
-          '<button type="button" class="trtcard" data-tedit="' + esc(it.id) + '" data-tday="' + di + '">' +
-            '<div class="trtname">' + (it.k === 'flight' ? '✈ ' : '') + esc(it.n) + '</div>' +
-            (it.c ? '<div class="trtcat">' + esc(it.c) + '</div>' : '') +
-            (it.m ? '<div class="trtnote">' + esc(it.m) + '</div>' : '') +
-          '</button>' +
-        '</div>';
+    trEnsureDays(t);
+    var di = Math.min(Math.max(TRV.day, 0), t.days.length - 1);
+    var day = t.days[di] || { d: '', items: [] };
+    var items = day.items || [];
+    var f = TRV.f || 'all';
+
+    /* 필터 칩 상태 */
+    var stf = $('#tripStatF');
+    if (stf) {
+      stf.hidden = TRV.view !== 'time';
+      $$('[data-stf]', stf).forEach(function (b) {
+        var on = b.getAttribute('data-stf') === f;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
-    });
-    if (!html) html = '<p class="trtempty">아직 일정이 없어요<br>＋ 장소 추가로 시간과 함께 적어 보세요</p>';
-    $('#tripTimeline').innerHTML = html;
+    }
+
+    /* 다음 방문 장소 카드 — 이 날의 미완료 첫 일정 */
+    var next = null;
+    items.forEach(function (it) { if (!next && it.k !== 'memo' && !it.dn) next = it; });
+    var dayTag = 'DAY ' + (di + 1) + ' / ' + esc(trDateLabel(day.d));
+    var nextHtml;
+    if (next) {
+      var ns = trStOf(next, t);
+      var sub = next.c ? String(next.c) : '';
+      var note = next.m ? String(next.m).split('\n')[0] : '';
+      nextHtml = '<section class="trnext">' +
+        '<div class="trnext-h"><span>다음 방문 장소</span><em>' + dayTag + '</em></div>' +
+        '<div class="trnext-m">' +
+          (next.t ? '<span class="trnext-t">' + esc(next.t) + '</span>' : '') +
+          '<span class="trtg ' + ns + '">' + TR_ST[ns] + '</span>' +
+          '<span class="trnext-n' + (next.t ? '' : ' big') + '">' + (next.k === 'flight' ? '✈ ' : '') + esc(next.n) + '</span>' +
+        '</div>' +
+        ((sub || note) ? '<div class="trnext-c">' + esc([sub, note].filter(Boolean).join(' · ')) + '</div>' : '') +
+        '<div class="trnext-b">' +
+          '<button type="button" class="trnext-done" data-tdone="' + esc(next.id) + '" data-tday="' + di + '">✓ 방문 완료</button>' +
+          '<button type="button" data-tmap="1">🗺️ 지도 보기</button>' +
+        '</div></section>';
+    } else {
+      nextHtml = '<section class="trnext">' +
+        '<div class="trnext-h"><span>다음 방문 장소</span><em>' + dayTag + '</em></div>' +
+        '<p class="trnext-all"><b>' + (items.length ? '이 날 일정은 모두 마쳤어요 🎉' : '이 날은 아직 일정이 없어요') + '</b></p>' +
+        '<div class="trnext-b"><button type="button" data-tmap="1">🗺️ 지도 보기</button></div></section>';
+    }
+    var nx = $('#tripNext');
+    if (nx) nx.innerHTML = nextHtml;
+
+    /* 주의사항·팁 배너 */
+    var tips = trTipLines(t, day);
+    var tipsBox = $('#tripTips');
+    if (tipsBox) {
+      tipsBox.hidden = !tips.length;
+      tipsBox.innerHTML = tips.length
+        ? '<div class="trtips"><div class="trtips-h">주의사항 · 팁</div>' + tips.map(function (s) { return '<p>' + esc(s) + '</p>'; }).join('') + '</div>'
+        : '';
+    }
+
+    /* 타임라인 카드 */
+    var box = $('#tripTlList');
+    if (!box) return;
+    if (!items.length) {
+      box.innerHTML = '<p class="trtempty">아직 일정이 없어요<br>＋ 장소 추가로 시간과 함께 적어 보세요</p>';
+      return;
+    }
+    var places = items.filter(function (x) { return x.k !== 'memo'; });
+    var list = items.filter(function (it) { return f === 'all' || trStOf(it, t) === f; });
+    if (!list.length) {
+      box.innerHTML = '<p class="trtempty">이 상태의 일정이 없어요</p>';
+      return;
+    }
+    box.innerHTML = '<div class="trtl">' + list.map(function (it) {
+      var st = trStOf(it, t);
+      var done = !!it.dn;
+      var pi = places.indexOf(it);
+      var word = String(it.c || '').split(/[·\/,]/)[0].trim();
+      var ch = it.k === 'flight' ? '✈' : (it.k === 'memo' ? '메' : (word ? word.charAt(0) : String(it.n || '·').charAt(0)));
+      return '<div class="trtrow' + (done ? ' done' : '') + '">' +
+        '<div class="trttime' + (it.t ? '' : ' nt') + '">' + (it.t ? esc(it.t) : '미정') + '</div>' +
+        '<div class="trtcirc ' + st + '">' + (done ? '✓' : esc(ch)) + '</div>' +
+        '<div class="trtcard' + (done ? ' done' : '') + '" data-tedit="' + esc(it.id) + '" data-tday="' + di + '">' +
+          '<div class="trtb">' +
+            '<span class="trtg ' + st + '">' + TR_ST[st] + '</span>' +
+            (it.c ? '<span class="trtg-c">' + esc(it.c) + '</span>' : '') +
+          '</div>' +
+          '<div class="trtname">' + (it.k === 'flight' ? '✈ ' : '') + esc(it.n) + '</div>' +
+          (it.m ? '<div class="trtnote">' + esc(it.m) + '</div>' : '') +
+          '<div class="trtb-btns">' +
+            '<button type="button" class="ttdone' + (done ? ' on' : '') + '" data-tdone="' + esc(it.id) + '" data-tday="' + di + '">' + (done ? '✓ 완료됨' : '✓ 완료') + '</button>' +
+            (it.k !== 'memo'
+              ? '<button type="button" class="ttmove" data-tup="' + esc(it.id) + '" data-tday="' + di + '"' + (pi <= 0 ? ' disabled' : '') + ' aria-label="위로">↑</button>' +
+                '<button type="button" class="ttmove" data-tdown="' + esc(it.id) + '" data-tday="' + di + '"' + (pi >= places.length - 1 ? ' disabled' : '') + ' aria-label="아래로">↓</button>'
+              : '') +
+            '<button type="button" class="ttedit" data-tedit="' + esc(it.id) + '" data-tday="' + di + '">✎ 수정</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('') + '</div>';
   }
 
   /* ---------- 여행 시트 ---------- */
@@ -2193,6 +2356,7 @@
     $('#tripFormStart').value = trip ? trip.start : todayKey();
     $('#tripFormEnd').value = trip ? (trip.end || trip.start) : todayKey();
     $('#tripFormMemo').value = trip ? (trip.memo || '') : '';
+    if ($('#tripFormTips')) $('#tripFormTips').value = trip ? (trip.tips || '') : '';
     $('#tripFormDelete').hidden = !trip;
     $('#tripSheet').hidden = false;
     document.body.style.overflow = 'hidden';
@@ -2214,6 +2378,7 @@
     $('#placeName').value = place ? place.n : '';
     $('#placeCat').value = place ? (place.c || '') : '';
     $('#placeTime').value = place ? (place.t || '') : '';
+    if ($('#placeStatus')) $('#placeStatus').value = place ? (place.st || '') : '';
     $('#placeMemo').value = place ? (place.m || '') : '';
     $('#placeDay').innerHTML = t.days.map(function (d, i) {
       return '<option value="' + i + '">Day ' + (i + 1) + ' (' + trDateLabel(d.d) + ')</option>';
@@ -2223,7 +2388,8 @@
     $('#placeResults').hidden = true;
     $('#placeResults').innerHTML = '';
     $('#placeFormDelete').hidden = !place;
-    trPinPos = (place && typeof place.lat === 'number') ? { lat: place.lat, lng: place.lng } : null;
+    trPinPos = null;
+    if (place) { var pg = trPosOf(place); if (pg) trPinPos = { lat: pg.lat, lng: pg.lng }; }
     $('#placeSheet').hidden = false;
     document.body.style.overflow = 'hidden';
     trInitPinMap();
@@ -2244,7 +2410,7 @@
     if (trPinMap) { trPinMap.remove(); trPinMap = null; trPinMarker = null; }
     var center = trPinPos ? [trPinPos.lat, trPinPos.lng] : [36.4, 127.8];
     trPinMap = L.map('pinMap', { zoomControl: true, attributionControl: true }).setView(center, trPinPos ? 14 : 7);
-    L.tileLayer(TR_TILE, { maxZoom: 19, attribution: TR_TILE_ATTR }).addTo(trPinMap);
+    trAddTiles(trPinMap);
     if (trPinPos) {
       trPinMarker = L.marker([trPinPos.lat, trPinPos.lng], { draggable: true }).addTo(trPinMap);
       trPinMarker.on('dragend', function () {
@@ -2483,13 +2649,37 @@
 
     var tl = $('#tripTimeline');
     if (tl) tl.addEventListener('click', function (e) {
+      var dn = e.target.closest('[data-tdone]');
+      if (dn) { trToggleDone(dn.getAttribute('data-tdone'), Number(dn.getAttribute('data-tday')) || 0); return; }
+      var up = e.target.closest('[data-tup]');
+      if (up) { move(up.getAttribute('data-tup'), -1); return; }
+      var dw = e.target.closest('[data-tdown]');
+      if (dw) { move(dw.getAttribute('data-tdown'), 1); return; }
       var b = e.target.closest('[data-tedit]');
       if (!b) return;
       var t = trFind(TRV.id);
+      if (!t) return;
       var di = Number(b.getAttribute('data-tday')) || 0;
       var day = t.days[di];
-      var it = (day.items || []).filter(function (x) { return x.id === b.getAttribute('data-tedit'); })[0];
+      var it = ((day && day.items) || []).filter(function (x) { return x.id === b.getAttribute('data-tedit'); })[0];
       if (it) trOpenPlaceSheet(it, di);
+    });
+
+    /* 상태 필터 칩 (전체 · 확정 · 예정 · 후보 · 확인 필요) */
+    var stf = $('#tripStatF');
+    if (stf) stf.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-stf]');
+      if (!b) return;
+      TRV.f = b.getAttribute('data-stf') || 'all';
+      trRenderTimeline();
+    });
+
+    /* 다음 방문 장소 카드 — 방문 완료 / 지도 보기 */
+    var nx = $('#tripNext');
+    if (nx) nx.addEventListener('click', function (e) {
+      var dn = e.target.closest('[data-tdone]');
+      if (dn) { trToggleDone(dn.getAttribute('data-tdone'), Number(dn.getAttribute('data-tday')) || 0); return; }
+      if (e.target.closest('[data-tmap]')) { TRV.view = 'map'; trRenderDetail(); }
     });
 
     /* 여행 시트 */
@@ -2503,11 +2693,13 @@
       var end = $('#tripFormEnd').value || start;
       if (end < start) end = start;
       var now = Date.now();
+      var tips = $('#tripFormTips') ? String($('#tripFormTips').value || '').trim() : '';
       var trip = trEditId ? trFind(trEditId) : null;
       if (trip) {
         trip.title = title;
         trip.area = String($('#tripFormArea').value || '').trim();
         trip.memo = String($('#tripFormMemo').value || '').trim();
+        if (tips) trip.tips = tips; else delete trip.tips;
         trip.start = start;
         trip.end = end;
         trip.u = now;
@@ -2521,6 +2713,7 @@
           start: start, end: end,
           days: [], c: now, u: now
         };
+        if (tips) trip.tips = tips;
         trEnsureDays(trip);
         TRIPS.push(trip);
       }
@@ -2607,12 +2800,20 @@
         m: String($('#placeMemo').value || '').trim()
       };
       if (trPinPos) { item.lat = trPinPos.lat; item.lng = trPinPos.lng; }
+      else {
+        var gk = TR_GEO_MAP[trGeoKey(name)];
+        if (gk) { item.lat = gk.lat; item.lng = gk.lng; }
+      }
+      var stv = $('#placeStatus') ? $('#placeStatus').value : '';
+      if (stv) item.st = stv;
       var oldDay = null, oldIdx = -1, oldItem = null;
       if (trPlaceEdit) {
         t.days.forEach(function (d) {
           d.items.forEach(function (it, i) { if (it.id === trPlaceEdit) { oldDay = d; oldIdx = i; oldItem = it; } });
         });
         if (oldItem && oldItem.k !== 'place') item.k = oldItem.k;
+        if (oldItem && oldItem.st && !item.st) item.st = oldItem.st;
+        if (oldItem && oldItem.dn) item.dn = oldItem.dn;
       }
       if (oldDay && oldDay === t.days[di]) {
         t.days[di].items[oldIdx] = item;
