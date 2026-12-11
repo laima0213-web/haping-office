@@ -5165,6 +5165,10 @@
 
     var OPEN = null;        /* 열린 앱 키 (없으면 null) */
     var PUSHED = false;     /* 우리가 history 칸을 하나 밀어 넣었는지 */
+    var AV_SUB = false;     /* 앱이 '뒤로 갈 곳'이 있어 그 위에 한 층 더 쌓아 둔 상태 */
+    var AV_WANT = false;    /* 앱이 마지막으로 알려 온 '뒤로 갈 곳 있음' */
+    var AV_QUIET = false;   /* 우리가 쌓아 둔 층을 걷어내며 생긴 popstate 는 무시 */
+    var CLOSING = false;    /* '← 비서실로'로 닫는 중 */
     var SCROLL = 0;         /* 돌아올 때 되돌릴 스크롤 위치 */
     var TIMER = null;
     var frame = null;
@@ -5195,6 +5199,11 @@
     function hide() {
       if (!OPEN) return;
       OPEN = null;
+      PUSHED = false;
+      AV_SUB = false;
+      AV_WANT = false;
+      AV_QUIET = false;
+      CLOSING = false;
       if (TIMER) { clearTimeout(TIMER); TIMER = null; }
       if (frame) {
         var dead = frame;
@@ -5224,23 +5233,82 @@
       loadEl.classList.remove('off');
       TIMER = setTimeout(function () { loadEl.classList.add('off'); }, 9000);  /* 느릴 때도 화면은 비우기 */
       PUSHED = false;
+      AV_SUB = false;
+      AV_WANT = false;
+      AV_QUIET = false;
+      CLOSING = false;
       if (noPush) return;
       try { history.pushState({ officeApp: key }, '', '#app-' + key); PUSHED = true; }
       catch (e) { PUSHED = false; }
     }
 
-    /* '← 비서실로' — history 칸을 되돌리며 닫기 */
-    function backToOffice() {
-      if (!OPEN) return;
-      if (!PUSHED) { hide(); clearHash(); return; }
-      PUSHED = false;
-      try { history.back(); } catch (e) {}
-      /* popstate가 오지 않는 경우의 안전판 */
-      setTimeout(function () { if (OPEN) { hide(); clearHash(); } }, 420);
+    /* 앱 안쪽에서 한 단계 더 들어갔을 때(시트·카드 상세·다른 탭) 그 위로 history 칸을 하나 더 쌓고,
+       뒤로가기가 오면 앱을 닫지 않고 앱에게 { type:'av_back' } 을 넘깁니다.
+       앱이 더 갈 곳이 없다고 하면 쌓아 둔 칸을 조용히 걷어내, 다음 뒤로가기 한 번에 비서실로 나옵니다. */
+    function postToFrame(msg) {
+      try { if (frame && frame.contentWindow) frame.contentWindow.postMessage(msg, '*'); } catch (e) {}
     }
 
-    window.addEventListener('popstate', function () {
+    function avDropSub() {
+      if (!AV_SUB) return;
+      AV_SUB = false;
+      AV_QUIET = true;
+      try { history.back(); } catch (e) { AV_QUIET = false; return; }
+      setTimeout(function () { AV_QUIET = false; }, 1000);
+    }
+
+    function avSubSet(on) {
+      AV_WANT = !!on;
+      if (!on) { avDropSub(); return; }
+      if (AV_SUB) return;
+      /* 앱이 뒤로가기를 처리한 직후 브라우저가 popstate 를 마무리할 틈을 조금 둡니다 */
+      setTimeout(function () {
+        if (!OPEN || !AV_WANT || AV_SUB) return;
+        try { history.pushState({ officeApp: OPEN, avSub: 1 }, '', '#app-' + OPEN); AV_SUB = true; } catch (e) {}
+      }, 30);
+    }
+
+    window.addEventListener('message', function (e) {
+      if (!OPEN || !frame || (e.source && e.source !== frame.contentWindow)) return;
+      var d = e.data;
+      if (!d || d.type !== 'av_sub') return;
+      avSubSet(!!d.active);
+    });
+
+    /* '← 비서실로' — 어느 단계에 있든 즉시 비서실로.
+       앱이 쌓아 둔 층(avSub)이 있으면 한 칸씩 더 되돌려 정확히 원래 칸으로 돌아옵니다. */
+    function backToOffice() {
       if (!OPEN) return;
+      if (!PUSHED && !AV_SUB) { hide(); clearHash(); return; }
+      CLOSING = true;
+      AV_WANT = false;
+      AV_QUIET = false;
+      try { history.back(); } catch (e) { CLOSING = false; hide(); clearHash(); return; }
+      /* popstate가 오지 않는 경우의 안전판 */
+      setTimeout(function () { if (OPEN && CLOSING) { CLOSING = false; PUSHED = false; AV_SUB = false; hide(); clearHash(); } }, 800);
+    }
+
+    window.addEventListener('popstate', function (e) {
+      if (!OPEN) return;
+      if (CLOSING) {
+        /* 방금 앱이 쌓아 둔 층을 걷어냈으면 원래 칸까지 한 번 더 */
+        if (AV_SUB) {
+          AV_SUB = false;
+          try { history.back(); return; } catch (err) {}
+        }
+        CLOSING = false;
+        PUSHED = false;
+        hide();
+        clearHash();
+        return;
+      }
+      if (AV_QUIET) { AV_QUIET = false; return; }     /* 우리가 걷어낸 층 — 화면은 그대로 */
+      if (AV_SUB) {                                   /* 앱이 쌓아 둔 층 — 앱에게 뒤로가기를 넘김 */
+        AV_SUB = false;
+        AV_WANT = false;
+        postToFrame({ type: 'av_back' });
+        return;
+      }
       PUSHED = false;
       hide();
     });
