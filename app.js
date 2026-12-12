@@ -1336,7 +1336,7 @@
   var TR_LS = 'haping_office_trips_v1';
   var TR_SEED_FLAG = 'haping_office_trips_seeded_v1';
   var TRIPS = [];
-  var TRV = { id: null, day: 0, view: 'map', f: 'all' };
+  var TRV = { id: null, day: 0, view: 'time', f: 'all' };
   var TR_EX_LS = 'haping_office_trips_ex_v1';
   var TR_EX = {};            /* 여행 id → { planB:{text,u}, pack:{ id:{n,d,c,u,x} } } — office_trips/<id>/planB·pack 잎과 같은 모양 */
   var TR_PLAN_T = null, TR_PLAN_SAVED = false;
