@@ -36,6 +36,10 @@
      연속으로 다른 탭을 눌러도 가드는 1층만 유지되어 히스토리가 쌓이지 않습니다. */
   var TAB_CUR = 'map';
   var NAV_GUARD = false;
+  /* 여행 탭 안쪽 층 — 상세(trDetail)·시트(trSheet)가 각각 history 칸을 하나씩 씁니다.
+     뒤로가기 한 번이면 상세 → 목록, 한 번 더면 목록 → 📍 맵으로 돌아옵니다. */
+  var TR_DETAIL_PUSHED = false;
+  var TR_SHEET_PUSHED = false;
 
   function navGuardOn() {
     if (NAV_GUARD) return;
@@ -61,6 +65,8 @@
   }
   /* 탭 버튼·바로가기로 이동 — 홈(map)이 아니면 가드를 켜고, 홈으로 오면 끕니다 */
   function goTab(name) {
+    /* 여행 상세·시트를 연 채 다른 탭으로 가면 쌓아 둔 층을 함께 걷어냅니다 */
+    if (name !== 'trip' && (TR_DETAIL_PUSHED || TR_SHEET_PUSHED)) trLeaveTripForTab(name === 'map');
     showTab(name);
     if (name === 'map') navGuardOff();
     else navGuardOn();
@@ -1991,6 +1997,7 @@
   function trOpenTrip(id, keepScroll) {
     var t = trFind(id);
     if (!t) return;
+    /* 목록 → 상세로 들어갈 때 history 칸을 1층 더 — 뒤로가기 한 번이면 목록으로 */
     TR_TAB = 'trips';
     $$('#trSwitch .trsw').forEach(function (b) {
       var on = b.getAttribute('data-trv') === 'trips';
@@ -2009,12 +2016,49 @@
     $('#tripDetailView').hidden = false;
     trRenderDetail();
     if (!keepScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (!keepScroll) trDetailPush(id);
   }
-  function trBackToList() {
+  /* 상세 층(trDetail) 한 칸 — 이미 상세 안이면(다른 날·보기 전환·재렌더) 쌓지 않습니다.
+     시트를 닫으면서 상세로 들어오면, 그 시트 층을 상세 층으로 바꿔 씁니다(replaceState). */
+  function trDetailPush(id) {
+    if (TR_SHEET_PUSHED) {
+      TR_SHEET_PUSHED = false;
+      if (TR_DETAIL_PUSHED) { try { history.back(); } catch (e) {} return; }
+      try {
+        history.replaceState({ trDetail: id }, '', location.pathname + location.search + location.hash);
+        TR_DETAIL_PUSHED = true;
+      } catch (e) { TR_DETAIL_PUSHED = false; }
+      return;
+    }
+    if (TR_DETAIL_PUSHED) return;
+    try {
+      history.pushState({ trDetail: id }, '', location.pathname + location.search + location.hash);
+      TR_DETAIL_PUSHED = true;
+    } catch (e) { TR_DETAIL_PUSHED = false; }
+  }
+  function trBackToList(fromPop) {
+    var drop = 0;
+    trHideSheets();
+    if (TR_SHEET_PUSHED) { TR_SHEET_PUSHED = false; drop++; }
+    if (TR_DETAIL_PUSHED) { TR_DETAIL_PUSHED = false; drop++; }
     TRV.id = null;
     if (trMainMap) { trMainMap.remove(); trMainMap = null; trLayer = null; }
     trPinMarks = {};
     trRenderList();
+    /* 화면 안에서 직접 돌아올 때(← 목록·삭제)는 쌓아 둔 층을 한 번에 걷어
+       목록에서 뒤로가기 한 번이면 📍 맵으로 갈 수 있게 합니다. */
+    if (fromPop !== true && drop) { try { history.go(-drop); } catch (e) {} }
+  }
+  /* 여행 상세·시트를 연 채 다른 탭으로 — 층을 한 번에 걷고 목록 화면으로 되돌립니다 */
+  function trLeaveTripForTab(toMap) {
+    var n = 0;
+    if (TR_SHEET_PUSHED) { TR_SHEET_PUSHED = false; n++; }
+    if (TR_DETAIL_PUSHED) { TR_DETAIL_PUSHED = false; n++; }
+    TRV.id = null;
+    trHideSheets();
+    trRenderList();
+    if (toMap && NAV_GUARD) { NAV_GUARD = false; n++; }
+    if (n) { try { history.go(-n); } catch (e) {} }
   }
   function trRenderDetail() {
     var t = trFind(TRV.id);
@@ -2359,11 +2403,36 @@
     $('#tripFormDelete').hidden = !trip;
     $('#tripSheet').hidden = false;
     document.body.style.overflow = 'hidden';
+    trSheetPush();
     setTimeout(function () { $('#tripFormTitleInput').focus(); }, 60);
   }
-  function trCloseTripSheet() {
-    $('#tripSheet').hidden = true;
+  /* 시트를 열면 history 칸을 하나 — 뒤로가기가 시트만 닫습니다 */
+  function trSheetPush() {
+    if (TR_SHEET_PUSHED) return;
+    try {
+      history.pushState({ trSheet: 1 }, '', location.pathname + location.search + location.hash);
+      TR_SHEET_PUSHED = true;
+    } catch (e) { TR_SHEET_PUSHED = false; }
+  }
+  function trHideTripSheet() {
+    var a = $('#tripSheet');
+    if (a) a.hidden = true;
     document.body.style.overflow = '';
+  }
+  function trHidePlaceSheet() {
+    var b = $('#placeSheet');
+    if (b) b.hidden = true;
+    document.body.style.overflow = '';
+    if (trPinMap) { trPinMap.remove(); trPinMap = null; trPinMarker = null; }
+  }
+  function trHideSheets() { trHideTripSheet(); trHidePlaceSheet(); }
+  /* fromPop: 뒤로가기가 이미 층을 빼 준 경우 · true 로 부르면 층은 부르는 쪽이 정리합니다 */
+  function trCloseTripSheet(fromPop) {
+    trHideTripSheet();
+    if (fromPop === true) return;
+    if (!TR_SHEET_PUSHED) return;
+    TR_SHEET_PUSHED = false;
+    try { history.back(); } catch (e) {}
   }
 
   /* ---------- 장소 시트 ---------- */
@@ -2391,13 +2460,16 @@
     if (place) { var pg = trPosOf(place); if (pg) trPinPos = { lat: pg.lat, lng: pg.lng }; }
     $('#placeSheet').hidden = false;
     document.body.style.overflow = 'hidden';
+    trSheetPush();
     trInitPinMap();
     setTimeout(function () { $('#placeName').focus(); }, 60);
   }
-  function trClosePlaceSheet() {
-    $('#placeSheet').hidden = true;
-    document.body.style.overflow = '';
-    if (trPinMap) { trPinMap.remove(); trPinMap = null; trPinMarker = null; }
+  function trClosePlaceSheet(fromPop) {
+    trHidePlaceSheet();
+    if (fromPop === true) return;
+    if (!TR_SHEET_PUSHED) return;
+    TR_SHEET_PUSHED = false;
+    try { history.back(); } catch (e) {}
   }
   function trPinNote() {
     $('#pinNote').textContent = trPinPos
@@ -2717,7 +2789,7 @@
         TRIPS.push(trip);
       }
       trPush(trip);
-      trCloseTripSheet();
+      trCloseTripSheet(true);   /* 시트 층은 trOpenTrip 이 상세 층으로 바꾸거나 걷어냅니다 */
       trRenderList();
       trOpenTrip(trip.id);
       toast(trEditId ? '여행 정보를 고쳤어요 ✈️' : '새 여행을 만들었어요 ✈️');
@@ -2736,10 +2808,9 @@
       trRemoveRemote(t.id, { id: t.id, title: t.title, del: true, u: t.u });
       trSaveLocal();
       if (TR_EX[t.id]) { delete TR_EX[t.id]; trExSaveLocal(); }
-      trCloseTripSheet();
+      trCloseTripSheet(true);
       trEditId = null;
-      TRV.id = null;
-      trRenderList();
+      trBackToList();
       toast('여행을 지웠어요');
     });
 
@@ -2847,6 +2918,17 @@
       trRenderDetail();
       toast('장소를 지웠어요');
       trPlaceEdit = null;
+    });
+
+    /* 안드로이드 뒤로가기 — 시트가 열려 있으면 시트만, 여행 상세면 목록으로 한 단계씩 */
+    window.addEventListener('popstate', function (e) {
+      var st = e.state || history.state;
+      if (TR_SHEET_PUSHED && !(st && st.trSheet)) {
+        TR_SHEET_PUSHED = false;
+        trHideSheets();
+        return;
+      }
+      if (TR_DETAIL_PUSHED && !(st && st.trDetail)) trBackToList(true);
     });
   }
 
@@ -5407,7 +5489,7 @@
   window.addEventListener('popstate', function (e) {
     var st = e.state || history.state;
     /* 시트·인앱 뷰어가 자기 칸을 밀어 둔 경우 — 그 칸이 빠졌으니 화면은 각자 닫았습니다 */
-    if (st && (st.hapingGuard || st.rtSheet || st.gfModal || st.officeApp)) {
+    if (st && (st.hapingGuard || st.trDetail || st.trSheet || st.rtSheet || st.gfModal || st.officeApp)) {
       if (st.hapingGuard) NAV_GUARD = true;
       return;
     }
