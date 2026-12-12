@@ -422,7 +422,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .trcard-tag.past{color:#8A7361;background:#F4EFE7}
 .trcard-m{font-size:13.5px;color:#7C6656;line-height:1.25;margin-top:1px}
 .trcard-m b{color:#5C8C6E;font-weight:700}
-.trcard-memo{font-size:13px;color:#9A8574;line-height:1.25;margin-top:3px;padding-right:44px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.trcard-memo{font-size:13px;color:#9A8574;line-height:1.25;margin-top:3px;padding-right:44px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .trcard-go{position:absolute;right:12px;bottom:11px;font-family:"Dongle",sans-serif;font-size:14px;color:#B5A091;line-height:1}
 .trempty{font-size:15px;color:#B5A091;text-align:center;padding:24px 8px;line-height:1.4}
 
