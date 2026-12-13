@@ -760,8 +760,17 @@
   var wbFormKid = 'k1';
   var wbFormStatus = 'doing';
   var wbFormStars = 0;
+  var wbFormSubj = '';                     /* 폼에서 고른 과목 (''이면 이름에서 자동) */
+  var wbFormSubjTouched = false;           /* 직접 고른 뒤에는 이름을 고쳐도 그대로 */
   var wbPhotoTarget = null;
   var WB_GRADE_MAX = 12;                   /* 1~6 초1~6 · 7~9 중1~3 · 10~12 고1~3 */
+
+  /* --- 과목 (올해 누적 카드·카드 배지·폼 칩) --- */
+  var WB_SUBJECTS = ['국어', '영어', '수학', '과학', '한자', '사회', '한국사', '전과목'];
+  var WB_SUBJ_COLOR = {
+    '국어': '#6FCF97', '영어': '#4FC3A1', '수학': '#7BC86C', '과학': '#56C596',
+    '한자': '#E8836F', '사회': '#9AA7B4', '한국사': '#A78BFA', '전과목': '#5AA9E6', '기타': '#C9A27E'
+  };
 
   /* --- 3월 1일 새학기 자동 진급 (초·중·고 모두) --- */
   function schoolYear(d) { return d.getMonth() >= 2 ? d.getFullYear() : d.getFullYear() - 1; }
@@ -792,6 +801,37 @@
     var out = [], from = wbGradeMin(kidId);
     for (var g = from; g <= WB_GRADE_MAX; g++) out.push(g);
     return out;
+  }
+
+  /* 이름에서 과목 추론 — 기존(과목 없이 저장된) 문제집도 카드·카드에 바로 보이게 */
+  function wbInferSubj(name) {
+    var n = String(name || '');
+    if (!n.trim()) return '';
+    var l = n.toLowerCase();
+    if (/한국사|역사/.test(n)) return '한국사';
+    if (/한자|급수/.test(n)) return '한자';
+    if (/전과목|국수사과|단원평가/.test(n)) return '전과목';
+    if (/국어|독해|문법|어휘|받아쓰기|글쓰기|비문학|빠작|속담|사자성어|어린이날/.test(n)) return '국어';
+    if (/영어|리딩|영단어|파닉스|grammar|reading|word|리더스|천일문|능률|워마|해커스|브릭스|bricks/.test(l)) return '영어';
+    if (/수학|연산|최상위|디딤돌|쎈|큐브|기적의 계산법|사고력|도형|응용|원리|소마셈|팩토|초등수학|일품/.test(n)) return '수학';
+    if (/과학|오투|실험/.test(n)) return '과학';
+    if (/사회|지리/.test(n)) return '사회';
+    return '기타';
+  }
+  /* 저장된 과목 → 없으면 이름에서 추론 */
+  function wbSubjOf(b) {
+    if (!b) return '';
+    var s = String(b.subj || '');
+    if (WB_SUBJECTS.indexOf(s) >= 0 || s === '기타') return s;
+    return wbInferSubj(b.name);
+  }
+  /* 올해 것인가 — 끝/시작 연도, 둘 다 없으면 적은 날 */
+  function wbYearOf(b) {
+    var Y = String(new Date().getFullYear());
+    var e = String(b.end || '').slice(0, 4), s = String(b.start || '').slice(0, 4);
+    if (e === Y || s === Y) return true;
+    if (!e && !s) return String(new Date(Number(b.c) || Date.now()).getFullYear()) === Y;
+    return false;
   }
 
   /* --- 저장: 이 폰 + 전용 잎 경로만 --- */
@@ -889,6 +929,38 @@
       b.classList.toggle('on', b.getAttribute('data-st') === wbState.status);
     });
   }
+  /* --- 딥그린 올해 누적 요약 카드 --- */
+  function wbRenderSummary() {
+    var box = $('#wbSummary');
+    if (!box) return;
+    var counts = {}, total = 0;
+    books.forEach(function (b) {
+      if (!b || b.kid !== wbState.kid) return;
+      var st = b.status || 'doing';
+      if (st !== 'doing' && st !== 'done') return;   /* 살 예정만 빠짐 */
+      if (!wbYearOf(b)) return;
+      var s = wbSubjOf(b) || '기타';
+      counts[s] = (counts[s] || 0) + 1;
+      total++;
+    });
+    var names = WB_SUBJECTS.slice();
+    if (counts['기타'] > 0) names.push('기타');       /* 기타는 있을 때만 — 합계 = 총 권수 */
+    var cells = names.map(function (s) {
+      var c = counts[s] || 0;
+      return '<div class="wbsum-i"><i style="background:' + (WB_SUBJ_COLOR[s] || '#C9A27E') + '"></i>' +
+        '<em>' + esc(s) + '</em><span>' + c + '권</span></div>';
+    }).join('');
+    box.innerHTML = '<div class="wbsum-h">' +
+        '<span class="wbsum-t">올해 누적 문제집 (푸는 중 + 완료)</span>' +
+        '<span class="wbsum-n"><b>' + total + '</b><span>권</span></span>' +
+      '</div>' +
+      '<div class="wbsum-g">' + cells + '</div>';
+  }
+  function wbSubjBadge(b) {
+    var s = wbSubjOf(b);
+    if (!s) return '';
+    return '<span class="wbsubj" data-s="' + esc(s) + '">' + esc(s) + '</span>';
+  }
   /* --- 표지: 내가 붙인 사진 → 이름으로 찾은 표지 순서 --- */
   function wbCoverOf(b) {
     if (!b) return null;
@@ -908,7 +980,7 @@
       return '<div class="wbcard wbwishcard" data-wbcard="' + esc(b.id) + '" role="button" tabindex="0">' +
         thumb +
         '<div class="wbmain">' +
-          '<div class="wbnamerow"><span class="wbname">' + esc(b.name) + '</span><span class="wbtag">살 예정</span></div>' +
+          '<div class="wbnamerow"><span class="wbname">' + esc(b.name) + '</span>' + wbSubjBadge(b) + '<span class="wbtag">살 예정</span></div>' +
           '<div class="wbwishrow">' +
             (b.memo ? '<div class="wbmemo">' + esc(b.memo) + '</div>' : '<div class="wbmemo wbmemo-none">메모 없이 적어 둔 문제집이에요</div>') +
             '<button type="button" class="wbbegin" data-wbbegin="' + esc(b.id) + '">시작하기</button>' +
@@ -925,6 +997,7 @@
       '<div class="wbmain">' +
         '<div class="wbname">' + esc(b.name) + '</div>' +
         (meta ? '<div class="wbmeta">' + meta + '</div>' : '') +
+        '<div class="wbsubjrow">' + wbSubjBadge(b) + '</div>' +
         ((stars || score) ? '<div class="wbrowstars">' + stars + score + '</div>' : '') +
         (b.memo ? '<div class="wbmemo">' + esc(b.memo) + '</div>' : '') +
       '</div>' +
@@ -942,6 +1015,7 @@
     wbRenderKids();
     wbRenderGrades();
     wbRenderStatus();
+    wbRenderSummary();
     $('#wbList').innerHTML = list.length
       ? list.map(wbCard).join('')
       : '<p class="wbempty">' + (wbState.status === 'wish'
@@ -957,6 +1031,20 @@
   }
   function wbEndLabel() {
     $('#wbEndLabel').textContent = wbFormStatus === 'done' ? '끝난 날' : '목표 기한';
+  }
+  /* 과목 칩 — 이름을 치면 아직 안 골랐을 때만 자동 추론으로 강조 */
+  function wbRenderSubjChips() {
+    var box = $('#wbFormSubj');
+    if (!box) return;
+    var inferred = wbInferSubj($('#wbName') ? $('#wbName').value : '');
+    var sel = wbFormSubj || inferred;
+    var list = WB_SUBJECTS.slice();
+    var anyEtc = books.some(function (b) { return !!b && wbSubjOf(b) === '기타'; });
+    if (anyEtc || sel === '기타') list.push('기타');
+    box.innerHTML = list.map(function (s) {
+      return '<button type="button" class="wbsubjchip' + (sel === s ? ' on' : '') + '" data-subj="' + esc(s) + '">' +
+        '<i style="background:' + (WB_SUBJ_COLOR[s] || '#C9A27E') + '"></i>' + esc(s) + '</button>';
+    }).join('');
   }
   /* 살 예정은 이름·학년·메모만 — 날짜·별표·점수는 숨김 */
   function wbFormFields() {
@@ -1011,6 +1099,10 @@
     $$('#wbFormStatus .wbsegbtn').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-st') === wbFormStatus); });
     var g = book && book.grade ? Number(book.grade) : kidGrade(wbFormKid);
     wbGradeSelect(wbFormKid, g);
+    var savedSubj = book ? String(book.subj || '') : '';
+    wbFormSubj = (WB_SUBJECTS.indexOf(savedSubj) >= 0 || savedSubj === '기타') ? savedSubj : '';
+    wbFormSubjTouched = !!wbFormSubj;
+    wbRenderSubjChips();
     wbStarsEdit();
     wbEndLabel();
     wbFormFields();
@@ -1127,7 +1219,19 @@
     $$('[data-wbclose]').forEach(function (el) { el.addEventListener('click', wbCloseSheet); });
 
     var nm = $('#wbName');
-    if (nm) nm.addEventListener('input', wbCoverHintUpdate);
+    if (nm) nm.addEventListener('input', function () {
+      if (!wbFormSubjTouched) wbFormSubj = '';
+      wbRenderSubjChips();
+      wbCoverHintUpdate();
+    });
+    var subjBox = $('#wbFormSubj');
+    if (subjBox) subjBox.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-subj]');
+      if (!b) return;
+      wbFormSubj = b.getAttribute('data-subj');
+      wbFormSubjTouched = true;
+      wbRenderSubjChips();
+    });
     var gsel = $('#wbGrade');
     if (gsel) gsel.addEventListener('change', wbCoverHintUpdate);
 
@@ -1178,6 +1282,7 @@
         kid: wbFormKid,
         grade: Number($('#wbGrade').value) || kidGrade(wbFormKid),
         name: name,
+        subj: wbFormSubj || wbInferSubj(name),
         start: wish ? '' : ($('#wbStart').value || todayKey()),
         status: wbFormStatus,
         end: wish ? '' : ($('#wbEnd').value || (wbFormStatus === 'done' ? todayKey() : '')),

@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=52">
+<link rel="stylesheet" href="styles.css?v=53">
 </head>
 <body>
 
@@ -355,6 +355,8 @@
 
     <div class="wbkids" id="wbKids" role="group" aria-label="아이 선택"></div>
 
+    <div id="wbSummary" class="wbsum"></div>
+
     <div class="wbgrades" id="wbGrades" role="group" aria-label="학년 선택"></div>
 
     <div class="wbstatus" id="wbStatus" role="group" aria-label="상태 선택">
@@ -564,6 +566,11 @@
       <div class="wbcovhint" id="wbCoverHint" hidden>
         <img id="wbCoverHintImg" alt=""><span id="wbCoverHintTxt"></span>
       </div>
+    </div>
+
+    <div class="wbfield">
+      <span class="wblabel">과목</span>
+      <div class="wbsubjpick" id="wbFormSubj" role="group" aria-label="과목 선택"></div>
     </div>
 
     <div class="wbfield">
@@ -966,6 +973,6 @@
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=3"></script>
 <script src="wb-covers.js?v=2"></script>
-<script src="app.js?v=51"></script>
+<script src="app.js?v=53"></script>
 </body>
 </html>

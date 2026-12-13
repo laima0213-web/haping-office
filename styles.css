@@ -323,6 +323,36 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .wbdot{color:#CDBAA8;font-size:16px;line-height:1}
 .wbchip{border:0;background:transparent;border-radius:999px;padding:2px 9px 3px;font-family:"Dongle",sans-serif;font-size:15px;line-height:1.2;color:#8A7361}
 .wbchip.on{background:#EDF8F1;color:#4E8268;font-weight:700}
+/* --- 딥그린 올해 누적 요약 카드 (v53) --- */
+.wbsum{background:#122B1A;border-radius:18px;padding:14px 15px;margin:0 0 11px;box-shadow:0 8px 20px rgba(18,43,26,.22)}
+.wbsum-h{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:12px}
+.wbsum-t{font-family:"Dongle",sans-serif;font-size:15.5px;line-height:1.2;color:#C7DCC7;letter-spacing:-.2px;padding-top:3px;max-width:72%;word-break:keep-all}
+.wbsum-n{display:flex;align-items:baseline;gap:4px;line-height:1;flex:0 0 auto}
+.wbsum-n b{font-family:"Dongle",sans-serif;font-weight:700;font-size:33px;color:#FFFFFF;letter-spacing:-1px}
+.wbsum-n span{font-family:"Dongle",sans-serif;font-size:14.5px;color:#B6CDB6}
+.wbsum-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 6px}
+.wbsum-i{display:flex;align-items:center;gap:5px;min-width:0;font-family:"Dongle",sans-serif;font-size:13.5px;line-height:1.1;color:#CFE3CF}
+.wbsum-i i{flex:0 0 auto;width:7px;height:7px;border-radius:50%;display:block}
+.wbsum-i em{font-style:normal;color:#EDF6ED;white-space:nowrap}
+.wbsum-i span{color:#B4CCB4;white-space:nowrap}
+/* 과목 배지 */
+.wbsubjrow{display:flex;margin-top:6px}
+.wbsubj{display:inline-block;font-family:"Dongle",sans-serif;font-weight:700;font-size:12.5px;line-height:1;border-radius:999px;padding:3px 9px 5px;background:#EDF6EE;color:#4E8268;white-space:nowrap}
+.wbsubj[data-s="국어"]{background:#E6F6EB;color:#2E7A4F}
+.wbsubj[data-s="영어"]{background:#E2F5EF;color:#25795F}
+.wbsubj[data-s="수학"]{background:#EDF7E6;color:#4A7A2E}
+.wbsubj[data-s="과학"]{background:#E4F5EC;color:#2C7B5B}
+.wbsubj[data-s="한자"]{background:#FDEDE9;color:#B4573F}
+.wbsubj[data-s="사회"]{background:#EEF1F4;color:#5C6F7D}
+.wbsubj[data-s="한국사"]{background:#EFEAFB;color:#6A4FBF}
+.wbsubj[data-s="전과목"]{background:#E6F0FA;color:#3A6E9E}
+.wbsubj[data-s="기타"]{background:#F7EFE4;color:#8A6A46}
+/* 과목 칩 (추가·수정 시트) */
+.wbsubjpick{display:flex;flex-wrap:wrap;gap:5px;flex:1;min-width:0}
+.wbsubjchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:#FEFBF6;border-radius:999px;padding:3px 9px 4px;font-family:"Dongle",sans-serif;font-size:14.5px;line-height:1.15;color:#7A6455}
+.wbsubjchip i{flex:0 0 auto;width:6px;height:6px;border-radius:50%;display:block;opacity:.8}
+.wbsubjchip.on{background:#EDF8F1;border-color:#A9D3BA;color:#4E8268;font-weight:700}
+.wbsubjchip.on i{opacity:1}
 .wbsave{text-align:center;font-size:12.5px;color:#B5A091;margin:0 0 8px;line-height:1.2}
 .wblist{display:flex;flex-direction:column;gap:10px}
 .wbcard{position:relative;background:var(--card);border-radius:22px;padding:14px 15px 13px;box-shadow:var(--shadow);text-align:left;border:0;width:100%;display:flex;gap:11px;align-items:flex-start}
