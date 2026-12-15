@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=53">
+<link rel="stylesheet" href="styles.css?v=54">
 </head>
 <body>
 
@@ -196,6 +196,22 @@
       <button class="gfmini" type="button" id="gfBackup">⇩ 백업 저장</button>
     </div>
 
+    <!-- 🔐 부부 실시간 연동 (가족 암호로 암호화) -->
+    <div class="gfsync" id="gfSync" data-state="off">
+      <span class="gfsyncico" id="gfSyncIco" aria-hidden="true">🔒</span>
+      <div class="gfsynctxt">
+        <b id="gfSyncTitle">부부 자동 연동 켜기</b>
+        <span id="gfSyncSub">가족 암호 한 번만 넣으면 두 폰이 실시간으로 맞춰져요</span>
+      </div>
+      <button class="gfsyncbtn" type="button" id="gfSyncGo">켜기</button>
+      <button class="gfsynclink" type="button" id="gfSyncOff" hidden>해제</button>
+    </div>
+    <form class="gfsyncform" id="gfSyncForm" autocomplete="off" hidden>
+      <input type="password" id="gfSyncPw" placeholder="가족 암호" aria-label="가족 암호" autocomplete="current-password" enterkeyhint="go">
+      <button type="submit" id="gfSyncSubmit">연결</button>
+    </form>
+    <p class="gfsyncmsg" id="gfSyncMsg" hidden></p>
+
     <div class="gfsum">
       <div class="gfsumc">
         <span class="gfsuml">사용 가능</span>
@@ -229,7 +245,7 @@
     <button class="gfadd" type="button" id="gfAdd">＋ 기프티콘 추가</button>
 
     <div class="gfsave">
-      <p class="gfsavenote">🔒 기프티콘 사진·쿠폰번호는 <b>이 폰에만</b> 저장돼요 · 공개 서버에 안 올라가요</p>
+      <p class="gfsavenote" id="gfsavenote">🔒 기프티콘 사진·쿠폰번호는 <b>이 폰에만</b> 저장돼요 · 공개 서버에 안 올라가요</p>
       <div class="gfsavebtns">
         <button type="button" id="gfExport">JSON 내보내기</button>
         <button type="button" id="gfImport">불러오기</button>
@@ -973,6 +989,6 @@
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=3"></script>
 <script src="wb-covers.js?v=2"></script>
-<script src="app.js?v=53"></script>
+<script src="app.js?v=54"></script>
 </body>
 </html>

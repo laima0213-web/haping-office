@@ -143,6 +143,8 @@
 
   var db = null, auth = null, signedIn = false, initDone = false;
   var DATA = { state: null, academy: null, fridge: null };
+  /* 🎁 기프티콘 부부 연동이 로그인 뒤에 실시간 수신을 붙일 수 있게 하는 연결고리 */
+  var gfsBootHook = null;
 
   function setConn(kind, text) {
     var bar = $('#connBar');
@@ -195,6 +197,7 @@
       trRemoteLoad();
       krRemoteLoad();
       rtRemoteLoad();
+      if (gfsBootHook) gfsBootHook();
     }).catch(function () {
       setConn('err', '가족 앱 기록을 읽지 못했어요 · 잠시 뒤 다시');
       renderUnconnected();
@@ -4630,8 +4633,9 @@
   rtNote();
 
   /* ============================================================
-     🎁 기프티콘 보관함 — 사진·쿠폰번호는 이 폰(localStorage)에만
-     · 공개 Firebase에는 무슨 일이 있어도 올리지 않습니다.
+     🎁 기프티콘 보관함 — 사진·쿠폰번호는 이 폰(localStorage)에 저장
+     · 부부 자동 연동을 켜면 '가족 암호로 암호화한 덩어리'만 서버에 올립니다.
+     · 평문은 절대 올리지 않습니다(비밀번호도 코드에 두지 않아요).
      ============================================================ */
   (function () {
     var GF_LS = 'haping_gifticons_v1';
@@ -4662,6 +4666,7 @@
     }
     function gfSaveBrands() {
       try { localStorage.setItem(GF_BRAND_LS, JSON.stringify(GF_BRAND_CHIPS)); } catch (e) {}
+      gfsPush();
     }
 
     /* --- 브랜드 색 --- */
@@ -4742,9 +4747,354 @@
     }
 
     function gfPersist() {
-      try { localStorage.setItem(GF_LS, JSON.stringify(GF)); return true; }
+      try { localStorage.setItem(GF_LS, JSON.stringify(GF)); }
       catch (e) { toast('폰 저장 공간이 부족해요 · 사진을 줄이거나 백업 후 지워 주세요'); return false; }
+      gfsPush();
+      return true;
     }
+
+    /* ============================================================
+       🔐 부부 실시간 연동 — 가족 암호는 이 폰에 한 번만
+       · PBKDF2(SHA-256 20만 번) → AES-GCM 256bit, 암호화는 폰에서만
+       · 폰에는 암호화 키(JWK)만 남겨 두어 다음부터는 암호를 묻지 않아요
+       · 서버에는 잎 경로 office_gifticons_enc 한 칸만 씁니다
+       ============================================================ */
+    var GFS_PATH = ROOT + '/office_gifticons_enc';
+    var GFS_LS = 'haping_gf_sync_key_v1';
+    var GFM_LS = 'haping_gifticon_sync_meta_v1';
+    var GFS_ITER = 200000;
+    var GFS = { on: false, key: null, salt: '', iter: GFS_ITER, ref: null, busy: false, quiet: false, wroteU: 0, pulse: 0 };
+    var GFM = { del: {}, touch: {} };
+    var GFS_TIMER = null;
+
+    function gfsCryptoOk() {
+      return !!(window.crypto && window.crypto.subtle && window.isSecureContext !== false);
+    }
+    function gfsB64(buf) {
+      var b = new Uint8Array(buf), s = '';
+      for (var i = 0; i < b.length; i += 8192) {
+        s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+      }
+      return btoa(s);
+    }
+    function gfsUnb64(str) {
+      var s = atob(String(str || '')), a = new Uint8Array(s.length);
+      for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+      return a;
+    }
+    function gfsEnc8(text) { return new TextEncoder().encode(text); }
+    function gfsDec8(buf) { return new TextDecoder().decode(new Uint8Array(buf)); }
+
+    /* --- 삭제·추가 표시(양쪽 폰에서 지운 것이 되살아나지 않게) --- */
+    function gfmLoad() {
+      var raw = null;
+      try { raw = JSON.parse(localStorage.getItem(GFM_LS) || 'null'); } catch (e) { raw = null; }
+      if (raw && typeof raw === 'object') {
+        if (raw.del && typeof raw.del === 'object') GFM.del = raw.del;
+        if (raw.touch && typeof raw.touch === 'object') GFM.touch = raw.touch;
+      }
+    }
+    function gfmSave() {
+      try { localStorage.setItem(GFM_LS, JSON.stringify(GFM)); } catch (e) {}
+    }
+    function gfmTombItem(id) {
+      if (!id) return;
+      GFM.del[String(id)] = Date.now();
+      gfmSave();
+      gfsPush();
+    }
+    function gfmTouchBrand(name) {
+      var k = 'b:' + String(name || '').toLowerCase();
+      GFM.touch[k] = Date.now();
+      if (GFM.del[k]) delete GFM.del[k];
+      gfmSave();
+      gfsPush();
+    }
+    function gfmTombBrand(name) {
+      var k = 'b:' + String(name || '').toLowerCase();
+      GFM.del[k] = Date.now();
+      if (GFM.touch[k]) delete GFM.touch[k];
+      gfmSave();
+      gfsPush();
+    }
+
+    /* --- 키 유도·암호화 --- */
+    function gfsDerive(pw, salt, iter) {
+      return crypto.subtle.importKey('raw', gfsEnc8(pw), 'PBKDF2', false, ['deriveKey'])
+        .then(function (base) {
+          return crypto.subtle.deriveKey(
+            { name: 'PBKDF2', salt: salt, iterations: iter, hash: 'SHA-256' },
+            base, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+        });
+    }
+    function gfsSaveKey() {
+      try {
+        return crypto.subtle.exportKey('jwk', GFS.key).then(function (jwk) {
+          try {
+            localStorage.setItem(GFS_LS, JSON.stringify({ v: 1, salt: GFS.salt, iter: GFS.iter, jwk: jwk, at: Date.now() }));
+            return true;
+          } catch (e) { return false; }
+        });
+      } catch (e) { return Promise.resolve(false); }
+    }
+    function gfsOpen(env) {
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: gfsUnb64(env.iv) }, GFS.key, gfsUnb64(env.ct))
+        .then(function (buf) { return JSON.parse(gfsDec8(buf)); });
+    }
+
+    /* --- 병합: 양쪽 목록을 id 기준으로 합치고, 지운 것은 지운 채로 --- */
+    function gfsSig(items, brands, del, touch) {
+      var ids = (items || []).map(function (x) { return String(x.id) + ':' + (Number(x.u) || 0); }).sort();
+      function smap(m) { return Object.keys(m || {}).sort().map(function (k) { return k + '=' + (Number(m[k]) || 0); }); }
+      return JSON.stringify(ids) + '|' + JSON.stringify(brands || []) + '|' + JSON.stringify(smap(del)) + '|' + JSON.stringify(smap(touch));
+    }
+    function gfsMerge(remote) {
+      var r = remote || {};
+      var del = {}, touch = {};
+      [GFM.del, r.del].forEach(function (m) {
+        Object.keys(m || {}).forEach(function (k) { var t = Number(m[k]) || 0; if (t > (del[k] || 0)) del[k] = t; });
+      });
+      [GFM.touch, r.touch].forEach(function (m) {
+        Object.keys(m || {}).forEach(function (k) { var t = Number(m[k]) || 0; if (t > (touch[k] || 0)) touch[k] = t; });
+      });
+      var by = {};
+      function put(x) {
+        var n = gfNorm(x);
+        if (!n) return;
+        var cur = by[n.id];
+        if (!cur || (Number(n.u) || 0) > (Number(cur.u) || 0)) by[n.id] = n;
+      }
+      GF.forEach(put);
+      (Array.isArray(r.items) ? r.items : []).forEach(put);
+      var items = [];
+      Object.keys(by).forEach(function (id) {
+        var x = by[id];
+        if ((Number(del[id]) || 0) >= (Number(x.u) || 0)) return;
+        items.push(x);
+      });
+      var brands = [], seen = {};
+      function addb(name) {
+        var n = String(name == null ? '' : name).replace(/\s+/g, ' ').trim().slice(0, 20);
+        if (!n) return;
+        var k = 'b:' + n.toLowerCase();
+        if (seen[k]) return;
+        if ((Number(del[k]) || 0) > (Number(touch[k]) || 0)) return;
+        seen[k] = 1;
+        brands.push(n);
+      }
+      GF_BRAND_CHIPS.forEach(addb);
+      (Array.isArray(r.brands) ? r.brands : []).forEach(addb);
+      brands = brands.slice(0, 30);
+      var cut = Date.now() - 60 * 86400000;      /* 60일 지난 삭제 표시는 정리 */
+      Object.keys(del).forEach(function (k) { if ((Number(del[k]) || 0) < cut) delete del[k]; });
+      Object.keys(touch).forEach(function (k) { if ((Number(touch[k]) || 0) < cut) delete touch[k]; });
+      return { items: items, brands: brands, del: del, touch: touch };
+    }
+
+    /* --- 서버에서 받은 자료를 이 폰에 합치기 --- */
+    function gfsApplyRemote(data) {
+      if (!data || !Array.isArray(data.items)) return;
+      var sigLocal = gfsSig(GF, GF_BRAND_CHIPS, GFM.del, GFM.touch);
+      var safeRemote = Array.isArray(data.items) ? data.items.map(gfNorm).filter(Boolean) : [];
+      var sigRemote = gfsSig(safeRemote, Array.isArray(data.brands) ? data.brands : [], data.del || {}, data.touch || {});
+      var m = gfsMerge(data);
+      var sigMerged = gfsSig(m.items, m.brands, m.del, m.touch);
+      if (sigMerged !== sigLocal) {
+        GFS.quiet = true;
+        GF = m.items;
+        GF_BRAND_CHIPS = m.brands;
+        GFM = { del: m.del, touch: m.touch };
+        gfmSave();
+        gfSaveBrands();
+        gfPersist();
+        GFS.quiet = false;
+        gfPaintBrandChips();
+        gfRender();
+        toast('남편 폰 기프티콘과 맞췄어요');
+      }
+      GFS.pulse = Date.now();
+      gfsPaint();
+      if (sigMerged !== sigRemote) gfsPush();
+    }
+
+    /* --- 이 폰 자료를 암호화해서 올리기 --- */
+    function gfsFlush() {
+      if (!GFS.on || !GFS.key || !db || !signedIn || !gfsCryptoOk()) return Promise.resolve(false);
+      var payload = { v: 1, at: Date.now(), items: GF, brands: GF_BRAND_CHIPS, del: GFM.del, touch: GFM.touch };
+      var iv = crypto.getRandomValues(new Uint8Array(12));
+      var u = Date.now();
+      return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, GFS.key, gfsEnc8(JSON.stringify(payload)))
+        .then(function (ct) {
+          return db.ref(GFS_PATH).set({
+            v: 1, kdf: 'PBKDF2-SHA256', iter: GFS.iter, salt: GFS.salt,
+            iv: gfsB64(iv), ct: gfsB64(ct), u: u
+          });
+        })
+        .then(function () { GFS.wroteU = u; GFS.pulse = Date.now(); gfsPaint(); return true; })
+        .catch(function () {
+          gfsPaint('서버에 저장하지 못했어요 · 사진이 너무 많거나 인터넷이 끊겼대요');
+          return false;
+        });
+    }
+    function gfsPush() {
+      if (!GFS.on || !GFS.key || GFS.quiet || !signedIn) return;
+      if (GFS_TIMER) clearTimeout(GFS_TIMER);
+      GFS_TIMER = setTimeout(function () { GFS_TIMER = null; gfsFlush(); }, 700);
+    }
+
+    /* --- 실시간 수신 --- */
+    function gfsAttach() {
+      if (!GFS.on || !GFS.key || !db || GFS.ref) return;
+      GFS.ref = db.ref(GFS_PATH);
+      GFS.ref.on('value', function (snap) {
+        var v = snap.val();
+        if (!v || !v.ct) return;
+        if (Number(v.u) && Number(v.u) === GFS.wroteU) { GFS.pulse = Date.now(); gfsPaint(); return; }
+        gfsOpen(v).then(function (data) { gfsApplyRemote(data); }).catch(function () {
+          gfsPaint('서버 자료를 읽지 못했어요 · 가족 암호를 다시 넣어 주세요');
+        });
+      }, function () {
+        gfsPaint('서버에 연결하지 못했어요 · 잠시 뒤 다시 맞춰질 거예요');
+      });
+    }
+    function gfsDetach() {
+      try { if (GFS.ref) GFS.ref.off(); } catch (e) {}
+      GFS.ref = null;
+    }
+
+    /* --- 상태 바 --- */
+    function gfsHHMM(ts) {
+      var d = new Date(Number(ts) || Date.now());
+      return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    }
+    function gfsPaint(msg, kind) {
+      var box = $('#gfSync');
+      if (!box) return;
+      var ico = $('#gfSyncIco'), t1 = $('#gfSyncTitle'), t2 = $('#gfSyncSub');
+      var go = $('#gfSyncGo'), off = $('#gfSyncOff');
+      box.setAttribute('data-state', GFS.on ? 'on' : 'off');
+      if (GFS.busy) {
+        ico.textContent = '⏳';
+        t1.textContent = '맞추는 중이에요…';
+        t2.textContent = '잠시만 기다려 주세요';
+        go.hidden = true; off.hidden = true;
+      } else if (GFS.on) {
+        ico.textContent = '✅';
+        t1.textContent = '부부 실시간 연동 중';
+        t2.textContent = GFS.pulse ? ('마지막 ' + gfsHHMM(GFS.pulse) + ' · 남편 폰과 바로 맞춰져요') : '남편 폰과 바로 맞춰져요';
+        go.hidden = true; off.hidden = false;
+      } else {
+        ico.textContent = GFS.key ? '🔑' : '🔒';
+        t1.textContent = GFS.key ? '가족 암호를 한 번 넣어 주세요' : '부부 자동 연동 켜기';
+        t2.textContent = GFS.key ? '이 폰에 열쇠는 있는데 로그인이 풀렸어요' : '가족 암호 한 번만 넣으면 두 폰이 실시간으로 맞춰져요';
+        go.hidden = false; go.textContent = GFS.key ? '넣기' : '켜기'; off.hidden = true;
+      }
+      var m = $('#gfSyncMsg');
+      if (m) {
+        m.textContent = msg || '';
+        m.hidden = !msg;
+        m.className = 'gfsyncmsg' + (kind === 'ok' ? ' ok' : '');
+      }
+      var note = $('#gfsavenote');
+      if (note) {
+        note.innerHTML = GFS.on
+          ? '🔐 기프티콘 사진·쿠폰번호는 <b>가족 암호로 암호화</b>해서 부부 폰에만 맞춰져요'
+          : '🔒 기프티콘 사진·쿠폰번호는 <b>이 폰에만</b> 저장돼요 · 공개 서버에 안 올라가요';
+      }
+    }
+    function gfsAsk(open) {
+      var f = $('#gfSyncForm'), i = $('#gfSyncPw');
+      if (!f) return;
+      f.hidden = !open;
+      if (open) { i.value = ''; try { i.focus(); } catch (e) {} }
+    }
+
+    /* --- 연동 켜기 --- */
+    function gfsEnable(pw) {
+      if (!gfsCryptoOk()) { gfsPaint('이 폰에서는 암호화를 쓸 수 없어요 · https 주소로 열어 주세요'); return; }
+      if (!pw) { gfsPaint('가족 암호를 적어 주세요'); return; }
+      if (!auth || !db) { gfsPaint('가족 앱에 연결하지 못했어요 · 인터넷을 확인해 주세요'); return; }
+      GFS.busy = true;
+      gfsAsk(false);
+      gfsPaint();
+      /* 이미 로그인돼 있어도 한 번 더 확인해, 틀린 암호와 '다른 암호로 잠긴 보관함'을 구분해요 */
+      var step = auth.signInWithEmailAndPassword(FAMILY_ID, pw);
+      step.then(function () {
+        if (auth && auth.currentUser) signedIn = true;
+        return db.ref(GFS_PATH).once('value');
+      }).then(function (snap) {
+        var v = snap.val() || null;
+        var salt = (v && v.salt) ? gfsUnb64(v.salt) : crypto.getRandomValues(new Uint8Array(16));
+        var iter = (v && Number(v.iter)) ? Number(v.iter) : GFS_ITER;
+        return gfsDerive(pw, salt, iter).then(function (key) {
+          GFS.key = key; GFS.salt = gfsB64(salt); GFS.iter = iter;
+          if (v && v.ct) {
+            return gfsOpen(v).then(function (data) {
+              return gfsSaveKey().then(function () {
+                GFS.on = true; GFS.busy = false;
+                gfsAttach();
+                gfsApplyRemote(data);
+                gfsPaint();
+                toast('부부 자동 연동을 켰어요 ✨');
+              });
+            }, function () { throw { gfs: 'locked' }; });
+          }
+          return gfsSaveKey().then(function () {
+            GFS.on = true; GFS.busy = false;
+            gfsAttach();
+            return gfsFlush();
+          }).then(function () {
+            gfsPaint();
+            toast('부부 자동 연동을 켰어요 ✨');
+          });
+        });
+      }).catch(function (err) {
+        GFS.busy = false;
+        var code = (err && err.code) || '';
+        if (err && err.gfs === 'locked') {
+          gfsPaint('이 보관함은 다른 암호로 잠겨 있어요 · 처음 켠 폰의 암호를 넣어 주세요');
+        } else if (/wrong-password|invalid-credential|user-not-found|invalid-login|invalid-api-key/.test(code)) {
+          gfsPaint('가족 암호가 맞지 않아요');
+        } else if (/PERMISSION_DENIED|permission/i.test(code + ' ' + String((err && err.message) || ''))) {
+          gfsPaint('서버 저장 권한이 없어요 · 잠시 뒤 다시 시도해 주세요');
+        } else {
+          gfsPaint('연동을 켜지 못했어요 · 인터넷을 확인하고 다시 시도해 주세요');
+        }
+        gfsAsk(true);
+      });
+    }
+
+    /* --- 연동 끄기 (이 폰 자료는 그대로) --- */
+    function gfsOff() {
+      if (!window.confirm('부부 자동 연동을 끌까요?\n이 폰의 기프티콘은 그대로 남아 있어요.')) return;
+      gfsDetach();
+      GFS.on = false; GFS.key = null; GFS.wroteU = 0; GFS.pulse = 0;
+      try { localStorage.removeItem(GFS_LS); } catch (e) {}
+      gfsPaint('연동을 껐어요 · 이 폰에만 저장돼요', 'ok');
+      toast('부부 자동 연동을 껐어요');
+    }
+
+    /* --- 앱을 열 때: 저장해 둔 열쇠로 바로 이어 붙기 --- */
+    function gfsInit() {
+      var raw = null;
+      try { raw = JSON.parse(localStorage.getItem(GFS_LS) || 'null'); } catch (e) { raw = null; }
+      gfsPaint();
+      if (!raw || !raw.jwk || !gfsCryptoOk()) return;
+      GFS.salt = raw.salt || '';
+      GFS.iter = Number(raw.iter) || GFS_ITER;
+      crypto.subtle.importKey('jwk', raw.jwk, { name: 'AES-GCM' }, true, ['encrypt', 'decrypt'])
+        .then(function (k) {
+          GFS.key = k; GFS.on = true;
+          if (signedIn) gfsAttach();
+          gfsPaint();
+        })
+        .catch(function () {
+          try { localStorage.removeItem(GFS_LS); } catch (e) {}
+          GFS.on = false; GFS.key = null;
+          gfsPaint();
+        });
+    }
+    gfsBootHook = function () { if (GFS.on) gfsAttach(); };
 
     /* --- 요약·정렬·필터 --- */
     function gfStats() {
@@ -5138,6 +5488,7 @@
         if (del) {
           var gone = del.getAttribute('data-gfchipdel');
           GF_BRAND_CHIPS = GF_BRAND_CHIPS.filter(function (x) { return x !== gone; });
+          gfmTombBrand(gone);
           gfSaveBrands(); gfPaintBrandChips();
           toast(gone + ' 브랜드를 뺐어요');
           return;
@@ -5158,6 +5509,7 @@
         if (dup) { el.value = ''; toast('이미 있는 브랜드예요'); el.focus(); return; }
         if (GF_BRAND_CHIPS.length >= 30) { toast('브랜드는 30개까지 넣을 수 있어요'); return; }
         GF_BRAND_CHIPS = GF_BRAND_CHIPS.concat([name]);
+        gfmTouchBrand(name);
         gfSaveBrands();
         el.value = '';
         gfPaintBrandChips();
@@ -5169,7 +5521,12 @@
         if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); gfAddBrand(); }
       });
       $('#gfChipReset').addEventListener('click', function () {
+        var before = GF_BRAND_CHIPS.slice();
         GF_BRAND_CHIPS = GF_BRAND_DEF.slice();
+        var keep = {};
+        GF_BRAND_CHIPS.forEach(function (n) { keep[n.toLowerCase()] = 1; });
+        before.forEach(function (n) { if (!keep[n.toLowerCase()]) gfmTombBrand(n); });
+        GF_BRAND_CHIPS.forEach(gfmTouchBrand);
         gfSaveBrands(); gfPaintBrandChips();
         toast('기본 브랜드로 되돌렸어요');
       });
@@ -5236,6 +5593,7 @@
         if (!it) return;
         if (!window.confirm('이 기프티콘을 지울까요?')) return;
         GF = GF.filter(function (x) { return x.id !== it.id; });
+        gfmTombItem(it.id);
         if (!gfPersist()) return;
         gfCloseModals();
         gfRender();
@@ -5287,6 +5645,7 @@
         if (!it) return;
         if (!window.confirm('이 기프티콘을 지울까요?')) return;
         GF = GF.filter(function (x) { return x.id !== it.id; });
+        gfmTombItem(it.id);
         if (!gfPersist()) return;
         gfCloseModals();
         gfRender();
@@ -5324,15 +5683,27 @@
         e.target.value = '';
       });
 
+      /* 🔐 부부 실시간 연동 */
+      $('#gfSyncGo').addEventListener('click', function () { gfsAsk(true); });
+      $('#gfSyncOff').addEventListener('click', gfsOff);
+      $('#gfSyncForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var pw = $('#gfSyncPw').value;
+        if (!pw) { gfsPaint('가족 암호를 적어 주세요'); $('#gfSyncPw').focus(); return; }
+        gfsEnable(pw);
+      });
+
       /* 기프티콘 탭을 열 때마다 D-day·요약 새로 그리기 */
       $$('.tab').forEach(function (b) {
         if (b.dataset.tab === 'gift') b.addEventListener('click', function () { gfRender(); });
       });
     }
 
+    gfmLoad();
     gfLoad();
     gfBind();
     gfRender();
+    gfsInit();
   })();
 
   /* ============================================================
