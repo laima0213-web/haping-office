@@ -11,6 +11,7 @@
 
 ## 데이터 규칙
 
+- **🎁 기프티콘 부부 실시간 연동(2026-12-15, 캐시 v54)**: 기프티콘은 이 폰(`localStorage['haping_gifticons_v1']`)에 먼저 저장하고, 탭 위 `🔒 부부 자동 연동 켜기`에서 가족 암호를 **폰마다 한 번만** 넣으면 PBKDF2(SHA-256 20만 회)로 유도한 AES-GCM 256bit 키로 목록·사진·쿠폰번호·브랜드 칩을 **폰에서 통째로 암호화**해 `homes/6013b071e038aa90/office_gifticons_enc` 한 잎에만 올립니다(봉투: `{v,kdf,iter,salt,iv,ct,u}` — 평문·비밀번호는 서버에도 코드에도 없습니다). 암호화 키는 `localStorage['haping_gf_sync_key_v1']`(JWK)에 남겨 다음부터는 묻지 않고, `ref.on('value')`로 받은 것을 id 기준으로 병합(양쪽에 있으면 `u` 최신 우선, 한쪽만 있으면 유지, 지운 것은 `haping_gifticon_sync_meta_v1`의 삭제 표시로 되살리지 않음)해 화면·오늘 요약·라운지 말풍선에 바로 반영합니다. 연동을 꺼도 이 폰 자료는 그대로 남습니다.
 - 오늘 요약은 가족 앱 Firebase RTDB를 **읽기만** 합니다 (`homes/6013b071e038aa90/state`, `/academy/yunbom_schedule_v1`, `/fridge/eunhye_fridge_v1`).
 - 기존 경로에는 절대 쓰지 않고, 메모는 `homes/6013b071e038aa90/office_memo`, 문제집 기록은 `homes/6013b071e038aa90/office_workbooks/<책 id>`, 여행은 `homes/6013b071e038aa90/office_trips/<여행 id>` 잎 경로에만 저장합니다(루트 덮어쓰기 없음). 지운 여행은 같은 잎에 `del:true` 표시만 남겨 다른 기기에서 되살아나지 않게 합니다.
 - 가족 암호는 코드에 넣지 않습니다. 같은 도메인에서 가족 앱에 로그인되어 있으면 그 세션을 그대로 쓰고, 없으면 화면에서 한 번만 입력합니다.

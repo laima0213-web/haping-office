@@ -177,6 +177,7 @@
       renderUnconnected();
       rtNote();
       loadMemosRemote(true);
+      if (gfsBootHook) gfsBootHook();
       return;
     }
     $('#authBox').hidden = true;
@@ -4972,22 +4973,22 @@
       if (!box) return;
       var ico = $('#gfSyncIco'), t1 = $('#gfSyncTitle'), t2 = $('#gfSyncSub');
       var go = $('#gfSyncGo'), off = $('#gfSyncOff');
-      box.setAttribute('data-state', GFS.on ? 'on' : 'off');
+      box.setAttribute('data-state', (GFS.on && signedIn) ? 'on' : 'off');
       if (GFS.busy) {
         ico.textContent = '⏳';
         t1.textContent = '맞추는 중이에요…';
         t2.textContent = '잠시만 기다려 주세요';
         go.hidden = true; off.hidden = true;
-      } else if (GFS.on) {
+      } else if (GFS.on && signedIn) {
         ico.textContent = '✅';
         t1.textContent = '부부 실시간 연동 중';
         t2.textContent = GFS.pulse ? ('마지막 ' + gfsHHMM(GFS.pulse) + ' · 남편 폰과 바로 맞춰져요') : '남편 폰과 바로 맞춰져요';
         go.hidden = true; off.hidden = false;
       } else {
-        ico.textContent = GFS.key ? '🔑' : '🔒';
-        t1.textContent = GFS.key ? '가족 암호를 한 번 넣어 주세요' : '부부 자동 연동 켜기';
-        t2.textContent = GFS.key ? '이 폰에 열쇠는 있는데 로그인이 풀렸어요' : '가족 암호 한 번만 넣으면 두 폰이 실시간으로 맞춰져요';
-        go.hidden = false; go.textContent = GFS.key ? '넣기' : '켜기'; off.hidden = true;
+        ico.textContent = (GFS.on || GFS.key) ? '🔑' : '🔒';
+        t1.textContent = (GFS.on || GFS.key) ? '가족 암호를 한 번 넣어 주세요' : '부부 자동 연동 켜기';
+        t2.textContent = (GFS.on || GFS.key) ? '이 폰에 열쇠는 있는데 로그인이 풀렸어요' : '가족 암호 한 번만 넣으면 두 폰이 실시간으로 맞춰져요';
+        go.hidden = false; go.textContent = (GFS.on || GFS.key) ? '넣기' : '켜기'; off.hidden = true;
       }
       var m = $('#gfSyncMsg');
       if (m) {
@@ -4997,7 +4998,7 @@
       }
       var note = $('#gfsavenote');
       if (note) {
-        note.innerHTML = GFS.on
+        note.innerHTML = (GFS.on && signedIn)
           ? '🔐 기프티콘 사진·쿠폰번호는 <b>가족 암호로 암호화</b>해서 부부 폰에만 맞춰져요'
           : '🔒 기프티콘 사진·쿠폰번호는 <b>이 폰에만</b> 저장돼요 · 공개 서버에 안 올라가요';
       }
@@ -5094,7 +5095,7 @@
           gfsPaint();
         });
     }
-    gfsBootHook = function () { if (GFS.on) gfsAttach(); };
+    gfsBootHook = function () { gfsPaint(); if (GFS.on && signedIn) gfsAttach(); };
 
     /* --- 요약·정렬·필터 --- */
     function gfStats() {
