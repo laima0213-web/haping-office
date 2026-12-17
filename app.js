@@ -67,6 +67,8 @@
   function goTab(name) {
     /* 여행 상세·시트를 연 채 다른 탭으로 가면 쌓아 둔 층을 함께 걷어냅니다 */
     if (name !== 'trip' && (TR_DETAIL_PUSHED || TR_SHEET_PUSHED)) trLeaveTripForTab(name === 'map');
+    /* 문제집 상세를 연 채 다른 탭으로 가도 층을 걷고 목록으로 되돌립니다 */
+    if (name !== 'workbook' && WB_DETAIL_PUSHED) wbLeaveForTab(name === 'map');
     showTab(name);
     if (name === 'map') navGuardOff();
     else navGuardOn();
@@ -814,10 +816,10 @@
     var l = n.toLowerCase();
     if (/한국사|역사/.test(n)) return '한국사';
     if (/한자|급수/.test(n)) return '한자';
-    if (/전과목|국수사과|단원평가/.test(n)) return '전과목';
-    if (/국어|독해|문법|어휘|받아쓰기|글쓰기|비문학|빠작|속담|사자성어|어린이날/.test(n)) return '국어';
+    if (/전과목|국수사과|단원평가|통합본/.test(n)) return '전과목';
+    if (/국어|독해|문법|어휘|받아쓰기|글쓰기|비문학|빠작|속담|사자성어|어린이날|낱말|한문장/.test(n)) return '국어';
     if (/영어|리딩|영단어|파닉스|grammar|reading|word|리더스|천일문|능률|워마|해커스|브릭스|bricks/.test(l)) return '영어';
-    if (/수학|연산|최상위|디딤돌|쎈|큐브|기적의 계산법|사고력|도형|응용|원리|소마셈|팩토|초등수학|일품/.test(n)) return '수학';
+    if (/수학|연산|최상위|디딤돌|쎈|큐브|기적의 계산법|사고력|도형|응용|원리|소마셈|팩토|초등수학|일품|바빠|약수|배수|분수|소수|비례|길이|시간계산|문장제|나눗셈|문제해결/.test(n)) return '수학';
     if (/과학|오투|실험/.test(n)) return '과학';
     if (/사회|지리/.test(n)) return '사회';
     return '기타';
@@ -836,6 +838,64 @@
     if (e === Y || s === Y) return true;
     if (!e && !s) return String(new Date(Number(b.c) || Date.now()).getFullYear()) === Y;
     return false;
+  }
+
+  /* --- 이 책의 DNA (목적·난이도·구성·해설을 1~6칸으로) --- */
+  var WB_DNA_ROWS = [
+    { k: 'goal', n: '목적', sub: '(예습→내신)' },
+    { k: 'lvl', n: '난이도', sub: '(기초→최상)' },
+    { k: 'mix', n: '구성', sub: '(개념→문제)' },
+    { k: 'expl', n: '해설', sub: '(간략→친절)' }
+  ];
+  function wbDot6(v) { v = Math.round(Number(v) || 0); return v < 0 ? 0 : (v > 6 ? 6 : v); }
+  function wbDnaOf(b) {
+    var d = (b && b.dna) || {};
+    return { goal: wbDot6(d.goal), lvl: wbDot6(d.lvl), mix: wbDot6(d.mix), expl: wbDot6(d.expl) };
+  }
+  function wbDnaHas(b) { var d = wbDnaOf(b); return !!(d.goal || d.lvl || d.mix || d.expl); }
+  /* 개념 vs 문제 (%) — 없으면 null */
+  function wbRatioOf(b) {
+    var r = (b && b.ratio) || {};
+    if (r.c === '' || r.c == null) return null;
+    var c = Number(r.c);
+    if (isNaN(c)) return null;
+    c = Math.max(0, Math.min(100, Math.round(c)));
+    return { c: c, p: 100 - c };
+  }
+  function wbWhenOf(b) {
+    var w = (b && b.when) || {};
+    return { t: String(w.t || ''), s: String(w.s || '') };
+  }
+  function wbTagsOf(b) {
+    var t = b && b.tags;
+    if (typeof t === 'string') t = t.split(/[\s,]+/);
+    if (!Array.isArray(t)) return [];
+    return t.map(function (x) { return String(x || '').trim(); })
+      .filter(function (x) { return !!x; })
+      .map(function (x) { return x.charAt(0) === '#' ? x : '#' + x; })
+      .slice(0, 8);
+  }
+  function wbQuoteOf(b) { return String((b && b.quote) || ''); }
+  /* 진도 — 푼 쪽수 / 전체 쪽수 */
+  function wbProgOf(b) {
+    var p = (b && b.pages) || {};
+    var cur = Math.max(0, Math.round(Number(p.cur) || 0));
+    var total = Math.max(0, Math.round(Number(p.total) || 0));
+    if (total > 0 && cur > total) cur = total;
+    return { cur: cur, total: total, has: total > 0, pct: total > 0 ? Math.round(cur / total * 100) : 0 };
+  }
+  /* 출판사 — 이름으로 알아볼 수 있는 것만 (모르면 빈 값) */
+  function wbPubOf(b) {
+    var n = String((b && b.name) || '');
+    if (!n) return '';
+    if (/디딤돌|최상위/.test(n)) return '디딤돌';
+    if (/쎈/.test(n)) return '신사고';
+    if (/한끝|오투/.test(n)) return '비상교육';
+    if (/바빠/.test(n)) return '이지스에듀';
+    if (/뿌독|뿌리깊은/.test(n)) return '마더텅';
+    if (/만점왕/.test(n)) return 'EBS';
+    if (/키출판사|개념이 먼저다|문제읽기가|그림으로 개념|문해력 최상위/.test(n)) return '키출판사';
+    return '';
   }
 
   /* --- 저장: 이 폰 + 전용 잎 경로만 --- */
@@ -913,6 +973,8 @@
     for (var i = 1; i <= 5; i++) h += '<span class="' + (i <= n ? '' : 'off') + '">★</span>';
     return h;
   }
+  var WB_CAM_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>';
+  var WB_QUOTE_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="#3F7458" aria-hidden="true"><path d="M9.5 6C6.5 7.5 5 10 5 13.2c0 2.6 1.6 4.3 3.8 4.3 1.9 0 3.3-1.4 3.3-3.3 0-1.8-1.3-3.1-3-3.1-.3 0-.7 0-1 .1.3-1.3 1.4-2.5 3-3.4L9.5 6zm8 0c-3 1.5-4.5 4-4.5 7.2 0 2.6 1.6 4.3 3.8 4.3 1.9 0 3.3-1.4 3.3-3.3 0-1.8-1.3-3.1-3-3.1-.3 0-.7 0-1 .1.3-1.3 1.4-2.5 3-3.4L17.5 6z"/></svg>';
 
   /* --- 그리기 --- */
   function wbRenderKids() {
@@ -978,19 +1040,38 @@
     return '<button type="button" class="wbthumb" data-wbthumb="' + esc(b.id) + '" aria-label="' + esc(b.name) + ' 표지 크게 보기">' +
       '<img src="' + esc(cov.f) + '" alt="' + esc(b.name) + ' 표지" loading="lazy"></button>';
   }
+  function wbDnaBadge(b) {
+    var d = wbDnaOf(b), r = wbRatioOf(b), parts = [];
+    if (d.lvl) parts.push('난이도 ' + d.lvl);
+    if (r) parts.push('개념 ' + r.c + ' : 문제 ' + r.p);
+    if (!parts.length) return '<span class="wbdnadim">DNA 미입력</span>';
+    return '<span class="wbdnabadge">' + esc(parts.join(' · ')) + '</span>';
+  }
+  function wbProgHtml(b) {
+    var p = wbProgOf(b);
+    if (!p.has) {
+      return '<div class="wbprog"><div class="wbprog-h"><span class="wbprog-none">진도 미입력</span></div></div>';
+    }
+    return '<div class="wbprog">' +
+      '<div class="wbprog-h"><span>' + p.cur + ' / ' + p.total + '쪽</span><b>' + p.pct + '%</b></div>' +
+      '<div class="pbar' + (p.pct >= 100 ? ' done' : '') + '"><span style="width:' + p.pct + '%"></span></div>' +
+    '</div>';
+  }
   function wbCard(b) {
     var thumb = wbThumbHtml(b);
-    if ((b.status || 'doing') === 'wish') {
+    var st = b.status || 'doing';
+    if (st === 'wish') {
       return '<div class="wbcard wbwishcard" data-wbcard="' + esc(b.id) + '" role="button" tabindex="0">' +
         thumb +
         '<div class="wbmain">' +
           '<div class="wbnamerow"><span class="wbname">' + esc(b.name) + '</span>' + wbSubjBadge(b) + '<span class="wbtag">살 예정</span></div>' +
+          '<div class="wbadv">' + wbDnaBadge(b) + '</div>' +
           '<div class="wbwishrow">' +
             (b.memo ? '<div class="wbmemo">' + esc(b.memo) + '</div>' : '<div class="wbmemo wbmemo-none">메모 없이 적어 둔 문제집이에요</div>') +
             '<button type="button" class="wbbegin" data-wbbegin="' + esc(b.id) + '">시작하기</button>' +
           '</div>' +
         '</div>' +
-        '<button type="button" class="wbphoto' + (b.photo ? ' has' : '') + '" data-wbphoto="' + esc(b.id) + '" aria-label="문제집 사진">📷</button>' +
+        '<button type="button" class="wbphoto' + (b.photo ? ' has' : '') + '" data-wbphoto="' + esc(b.id) + '" aria-label="문제집 사진">' + WB_CAM_SVG + '</button>' +
       '</div>';
     }
     var meta = wbMeta(b);
@@ -1001,11 +1082,14 @@
       '<div class="wbmain">' +
         '<div class="wbname">' + esc(b.name) + '</div>' +
         (meta ? '<div class="wbmeta">' + meta + '</div>' : '') +
-        '<div class="wbsubjrow">' + wbSubjBadge(b) + '</div>' +
+        '<div class="wbadv">' + wbSubjBadge(b) +
+          (st === 'done' ? '<span class="wbadv-st done">완독</span>' : '') +
+          wbDnaBadge(b) + '</div>' +
+        wbProgHtml(b) +
         ((stars || score) ? '<div class="wbrowstars">' + stars + score + '</div>' : '') +
         (b.memo ? '<div class="wbmemo">' + esc(b.memo) + '</div>' : '') +
       '</div>' +
-      '<button type="button" class="wbphoto' + (b.photo ? ' has' : '') + '" data-wbphoto="' + esc(b.id) + '" aria-label="문제집 사진">📷</button>' +
+      '<button type="button" class="wbphoto' + (b.photo ? ' has' : '') + '" data-wbphoto="' + esc(b.id) + '" aria-label="문제집 사진">' + WB_CAM_SVG + '</button>' +
     '</div>';
   }
   function wbRender() {
@@ -1025,6 +1109,157 @@
       : '<p class="wbempty">' + (wbState.status === 'wish'
           ? '아직 \'살 예정\' 문제집이 없어요<br>사고 싶은 문제집을 가볍게 적어 두세요'
           : '아직 등록된 문제집이 없어요<br>아래 \'＋ 문제집 추가\'로 첫 권을 적어 보세요') + '</p>';
+    if (WB_DETAIL_ID) wbRenderDetail();
+  }
+
+  /* --- 상세 화면 (카드를 누르면 열림 · 뒤로가기 한 번이면 목록) --- */
+  var WB_DETAIL_ID = null;
+  var WB_DETAIL_PUSHED = false;
+  var WB_QUOTE_EDIT = false;
+  function wbDotsHtml(v) {
+    v = wbDot6(v);
+    var h = '';
+    for (var i = 1; i <= 6; i++) h += '<i class="' + (i <= v ? 'on' : '') + '"></i>';
+    return h;
+  }
+  function wbDetailHtml(b) {
+    var cov = wbCoverOf(b);
+    var p = wbProgOf(b);
+    var st = b.status || 'doing';
+    var subj = wbSubjOf(b);
+    var sd = wbDate(b.start);
+    var pub = wbPubOf(b);
+    var metaBits = [];
+    if (pub) metaBits.push(pub);
+    if (sd) metaBits.push(sd.y + '.' + sd.md + ' 시작');
+    else if (st === 'wish') metaBits.push('아직 시작 전');
+    var d = wbDnaOf(b), hasDna = wbDnaHas(b);
+    var r = wbRatioOf(b), when = wbWhenOf(b), tags = wbTagsOf(b), quote = wbQuoteOf(b);
+    var h = '';
+
+    /* 책 정보 */
+    h += '<section class="wbdbook">' +
+      '<div class="wbdbookrow">' +
+        (cov
+          ? '<button type="button" class="wbdcover" id="wbDetailCover" aria-label="' + esc(b.name) + ' 표지 크게 보기"><img src="' + esc(cov.f) + '" alt="' + esc(b.name) + ' 표지"></button>'
+          : '<div class="wbdcover nobook"></div>') +
+        '<div class="wbdmain">' +
+          '<h2 class="wbdname">' + esc(b.name) + '</h2>' +
+          '<div class="wbdchips">' +
+            (subj ? '<span class="wbdchip subj" data-s="' + esc(subj) + '">' + esc(subj) + '</span>' : '') +
+            '<span class="wbdchip">' + esc(gradeLabel(Number(b.grade) || 1)) + '</span>' +
+            (st === 'done' ? '<span class="wbdchip st done">완독</span>'
+              : st === 'wish' ? '<span class="wbdchip st wish">살 예정</span>'
+              : '<span class="wbdchip st">푸는 중</span>') +
+          '</div>' +
+          (metaBits.length ? '<div class="wbdmeta">' + esc(metaBits.join(' · ')) + '</div>' : '') +
+        '</div>' +
+      '</div>' +
+      (st === 'wish' ? '' :
+      '<div class="wbdprog">' +
+        '<div class="wbdprog-h"><span class="l">진도율</span><span class="r">' +
+          (p.has ? '<b>' + p.pct + '%</b><i>' + p.cur + ' / ' + p.total + '쪽</i>' : '<i class="none">진도 미입력</i>') +
+        '</span></div>' +
+        '<div class="wbdbar"><span style="width:' + (p.has ? p.pct : 0) + '%"></span></div>' +
+      '</div>') +
+    '</section>';
+
+    /* 한줄평 */
+    h += '<section class="wbdquote">' +
+      '<div class="wbdhead">' +
+        '<span class="wbdqlabel"><span class="q">' + WB_QUOTE_SVG + '</span>한줄평</span>' +
+        '<button type="button" class="wbdqedit" id="wbQuoteEdit">' + (WB_QUOTE_EDIT ? '취소' : '고치기') + '</button>' +
+      '</div>' +
+      (WB_QUOTE_EDIT
+        ? '<textarea class="wbdqinput" id="wbQuoteInput" rows="2" maxlength="90" placeholder="한줄평을 적어 보세요">' + esc(quote) + '</textarea>' +
+          '<div class="wbdqbtns"><button type="button" class="wbdqsave" id="wbQuoteSave">저장</button></div>'
+        : '<div class="wbdqbox' + (quote ? '' : ' none') + '">' +
+          (quote ? esc(quote) : '아직 한줄평이 없어요 · 고치기를 눌러 적어 보세요') + '</div>') +
+    '</section>';
+
+    /* 이 책의 DNA */
+    h += '<section class="wbddna">' +
+      '<div class="wbdhead"><span class="wbdt">이 책의 DNA</span><span class="wbdnote">' +
+        (hasDna ? '6칸 중 채운 정도' : '아직 비어 있어요') + '</span></div>' +
+      WB_DNA_ROWS.map(function (row) {
+        return '<div class="wbdrow"><span class="wbdlabel">' + row.n + ' <em>' + row.sub + '</em></span>' +
+          '<span class="wbdots">' + wbDotsHtml(d[row.k]) + '</span></div>';
+      }).join('') +
+    '</section>';
+
+    /* 개념 vs 문제 · 사용 시기 */
+    h += '<div class="wbd2">' +
+      '<section class="wbdmini">' +
+        '<div class="wbdmlabel">개념 vs 문제</div>' +
+        (r
+          ? '<div class="wbdratio"><span class="c" style="width:' + r.c + '%"></span><span class="p" style="width:' + r.p + '%"></span></div>' +
+            '<div class="wbdleg"><span class="c">개념 ' + r.c + '%</span><span class="p">문제 ' + r.p + '%</span></div>'
+          : '<div class="wbdnone">미입력</div>') +
+      '</section>' +
+      '<section class="wbdmini">' +
+        '<div class="wbdmlabel">사용 시기</div>' +
+        ((when.t || when.s)
+          ? (when.t ? '<div class="wbdwhenb">' + esc(when.t) + '</div>' : '') +
+            (when.s ? '<div class="wbdwhens">' + esc(when.s) + '</div>' : '')
+          : '<div class="wbdnone">미입력</div>') +
+      '</section>' +
+    '</div>';
+
+    /* 핵심 태그 */
+    h += '<section class="wbdtags">' +
+      '<div class="wbdmlabel">핵심 태그</div>' +
+      (tags.length
+        ? '<div class="wbdtaglist">' + tags.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>'
+        : '<div class="wbdnone">아직 태그가 없어요</div>') +
+    '</section>';
+
+    h += '<button type="button" class="wbdcta" id="wbDetailProg">' + (st === 'wish' ? '오늘부터 풀기 · 쪽수 기록' : '오늘 푼 쪽수 기록') + '</button>';
+    return h;
+  }
+  function wbRenderDetail() {
+    var body = $('#wbDetailBody');
+    if (!body || !WB_DETAIL_ID) return;
+    var b = wbBook(WB_DETAIL_ID);
+    if (!b) { wbBackToList(true); return; }
+    body.innerHTML = wbDetailHtml(b);
+  }
+  function wbOpenDetail(id) {
+    var b = wbBook(id);
+    if (!b) return;
+    WB_DETAIL_ID = id;
+    WB_QUOTE_EDIT = false;
+    $('#wbListView').hidden = true;
+    $('#wbDetailView').hidden = false;
+    wbRenderDetail();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (!WB_DETAIL_PUSHED) {
+      try {
+        history.pushState({ wbDetail: id }, '', location.pathname + location.search + location.hash);
+        WB_DETAIL_PUSHED = true;
+      } catch (e) { WB_DETAIL_PUSHED = false; }
+    }
+  }
+  function wbBackToList(fromPop) {
+    var drop = WB_DETAIL_PUSHED ? 1 : 0;
+    WB_DETAIL_PUSHED = false;
+    WB_DETAIL_ID = null;
+    WB_QUOTE_EDIT = false;
+    var dv = $('#wbDetailView'), lv = $('#wbListView');
+    if (dv) dv.hidden = true;
+    if (lv) lv.hidden = false;
+    if (fromPop !== true && drop) { try { history.go(-drop); } catch (e) {} }
+  }
+  /* 상세를 열어 둔 채 다른 탭으로 — 쌓아 둔 층을 한 번에 걷고 목록으로 되돌려 둡니다 */
+  function wbLeaveForTab(toMap) {
+    var n = 0;
+    if (WB_DETAIL_PUSHED) { WB_DETAIL_PUSHED = false; n++; }
+    WB_DETAIL_ID = null;
+    WB_QUOTE_EDIT = false;
+    var dv = $('#wbDetailView'), lv = $('#wbListView');
+    if (dv) dv.hidden = true;
+    if (lv) lv.hidden = false;
+    if (toMap && NAV_GUARD) { NAV_GUARD = false; n++; }
+    if (n) { try { history.go(-n); } catch (e) {} }
   }
 
   /* --- 추가·수정 시트 --- */
@@ -1053,7 +1288,7 @@
   /* 살 예정은 이름·학년·메모만 — 날짜·별표·점수는 숨김 */
   function wbFormFields() {
     var wish = wbFormStatus === 'wish';
-    ['#wbFieldStart', '#wbFieldEnd', '#wbFieldStars', '#wbFieldScore'].forEach(function (s) {
+    ['#wbFieldStart', '#wbFieldEnd', '#wbFieldStars', '#wbFieldScore', '#wbFieldPages'].forEach(function (s) {
       var el = $(s);
       if (el) el.hidden = wish;
     });
@@ -1099,6 +1334,19 @@
     $('#wbEnd').value = book ? (book.end || '') : '';
     $('#wbScore').value = (book && book.score !== '' && book.score != null) ? book.score : '';
     $('#wbMemo').value = book ? (book.memo || '') : '';
+    $('#wbQuote').value = book ? wbQuoteOf(book) : '';
+    $('#wbWhenT').value = book ? wbWhenOf(book).t : '';
+    $('#wbWhenS').value = book ? wbWhenOf(book).s : '';
+    $('#wbTags').value = book ? wbTagsOf(book).join(' ') : '';
+    var rr = book ? wbRatioOf(book) : null;
+    $('#wbRatio').value = String(rr ? rr.c : 50);
+    wbRatioTouched = !!rr;
+    wbPaintRatio();
+    wbFormDna = book ? wbDnaOf(book) : { goal: 0, lvl: 0, mix: 0, expl: 0 };
+    wbRenderDnaEdit();
+    var pg = wbProgOf(book);
+    $('#wbPagesCur').value = pg.cur ? String(pg.cur) : '';
+    $('#wbPagesTot').value = pg.total ? String(pg.total) : '';
     $$('#wbFormKids .wbsegbtn').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-kid') === wbFormKid); });
     $$('#wbFormStatus .wbsegbtn').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-st') === wbFormStatus); });
     var g = book && book.grade ? Number(book.grade) : kidGrade(wbFormKid);
@@ -1120,6 +1368,31 @@
     wbEditingId = null;
     $('#wbSheet').hidden = true;
     document.body.style.overflow = '';
+  }
+
+  /* --- DNA · 개념/문제 편집 --- */
+  var wbFormDna = { goal: 0, lvl: 0, mix: 0, expl: 0 };
+  var wbRatioTouched = false;
+  function wbRenderDnaEdit() {
+    var box = $('#wbFormDna');
+    if (!box) return;
+    box.innerHTML = WB_DNA_ROWS.map(function (row) {
+      var v = wbFormDna[row.k] || 0;
+      var dots = '';
+      for (var i = 1; i <= 6; i++) {
+        dots += '<button type="button" class="wbdotbtn' + (i <= v ? ' on' : '') + '" data-dk="' + row.k + '" data-dv="' + i +
+          '" aria-label="' + row.n + ' ' + i + '" aria-pressed="' + (i <= v ? 'true' : 'false') + '">' + i + '</button>';
+      }
+      return '<div class="wbdnaerow"><span class="wbdnaelabel">' + row.n + ' <em>' + row.sub + '</em></span>' +
+        '<span class="wbdnaedots">' + dots + '</span></div>';
+    }).join('');
+  }
+  function wbPaintRatio() {
+    var el = $('#wbRatio');
+    if (!el) return;
+    var c = Math.round(Number(el.value) || 0);
+    if ($('#wbRatioC')) $('#wbRatioC').textContent = '개념 ' + c + '%';
+    if ($('#wbRatioP')) $('#wbRatioP').textContent = '문제 ' + (100 - c) + '%';
   }
 
   /* --- 사진 (720px JPEG로 줄여서 1장) --- */
@@ -1207,7 +1480,7 @@
       var card = e.target.closest('[data-wbcard]');
       if (!card) return;
       var bk = wbBook(card.getAttribute('data-wbcard'));
-      if (bk) wbOpenSheet(bk);
+      if (bk) wbOpenDetail(bk.id);
     });
     if (list) list.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -1215,11 +1488,48 @@
       if (!card) return;
       e.preventDefault();
       var bk = wbBook(card.getAttribute('data-wbcard'));
-      if (bk) wbOpenSheet(bk);
+      if (bk) wbOpenDetail(bk.id);
     });
     var add = $('#wbAdd');
     if (add) add.addEventListener('click', function () { wbOpenSheet(null); });
 
+    /* --- 상세: 뒤로가기 · 정보 수정 · 한줄평 고치기 · 쪽수 기록 --- */
+    var dback = $('#wbDetailBack');
+    if (dback) dback.addEventListener('click', function () { wbBackToList(); });
+    var dedit = $('#wbDetailEdit');
+    if (dedit) dedit.addEventListener('click', function () {
+      var b = WB_DETAIL_ID ? wbBook(WB_DETAIL_ID) : null;
+      if (b) wbOpenSheet(b);
+    });
+    var dbody = $('#wbDetailBody');
+    if (dbody) dbody.addEventListener('click', function (e) {
+      if (e.target.closest('#wbDetailCover')) {
+        if (WB_DETAIL_ID) wbOpenCover(WB_DETAIL_ID);
+        return;
+      }
+      if (e.target.closest('#wbQuoteEdit')) {
+        WB_QUOTE_EDIT = !WB_QUOTE_EDIT;
+        wbRenderDetail();
+        if (WB_QUOTE_EDIT) setTimeout(function () { var q = $('#wbQuoteInput'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 50);
+        return;
+      }
+      if (e.target.closest('#wbQuoteSave')) {
+        var b = WB_DETAIL_ID ? wbBook(WB_DETAIL_ID) : null;
+        if (!b) return;
+        var qv = $('#wbQuoteInput') ? String($('#wbQuoteInput').value || '').trim() : '';
+        b.quote = qv;
+        b.u = Date.now();
+        wbSaveLocal(); wbPush(b);
+        WB_QUOTE_EDIT = false;
+        wbRender();
+        toast(qv ? '한줄평을 남겼어요 ✍️' : '한줄평을 지웠어요');
+        return;
+      }
+      if (e.target.closest('#wbDetailProg')) {
+        if (WB_DETAIL_ID) wbOpenProgress(WB_DETAIL_ID);
+        return;
+      }
+    });
     $$('[data-wbclose]').forEach(function (el) { el.addEventListener('click', wbCloseSheet); });
 
     var nm = $('#wbName');
@@ -1238,6 +1548,21 @@
     });
     var gsel = $('#wbGrade');
     if (gsel) gsel.addEventListener('change', wbCoverHintUpdate);
+
+    /* DNA 칸 — 같은 숫자를 다시 누르면 비움 */
+    var dnaBox = $('#wbFormDna');
+    if (dnaBox) dnaBox.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-dk]');
+      if (!b) return;
+      var k = b.getAttribute('data-dk'), v = Number(b.getAttribute('data-dv')) || 0;
+      wbFormDna[k] = (wbFormDna[k] === v) ? 0 : v;
+      wbRenderDnaEdit();
+    });
+    var ratioEl = $('#wbRatio');
+    if (ratioEl) ratioEl.addEventListener('input', function () {
+      wbRatioTouched = true;
+      wbPaintRatio();
+    });
 
     var fk = $('#wbFormKids');
     if (fk) fk.addEventListener('click', function (e) {
@@ -1281,6 +1606,17 @@
       var old = id ? wbBook(id) : null;
       var now = Date.now();
       var wish = wbFormStatus === 'wish';
+      var dnaAny = !!(wbFormDna.goal || wbFormDna.lvl || wbFormDna.mix || wbFormDna.expl);
+      var rc = Math.round(Number($('#wbRatio').value) || 0);
+      var tagList = String($('#wbTags').value || '').split(/[\s,]+/)
+        .map(function (x) { return x.trim(); })
+        .filter(function (x) { return !!x; })
+        .map(function (x) { return x.charAt(0) === '#' ? x : '#' + x; })
+        .slice(0, 8);
+      var pCur = Math.max(0, Math.round(Number($('#wbPagesCur').value) || 0));
+      var pTot = Math.max(0, Math.round(Number($('#wbPagesTot').value) || 0));
+      var wt = String($('#wbWhenT').value || '').trim();
+      var ws = String($('#wbWhenS').value || '').trim();
       var book = {
         id: id || ('w' + now.toString(36) + Math.random().toString(36).slice(2, 5)),
         kid: wbFormKid,
@@ -1293,6 +1629,12 @@
         stars: wish ? 0 : (wbFormStars || 0),
         score: wish ? '' : String($('#wbScore').value || '').trim(),
         memo: String($('#wbMemo').value || '').trim(),
+        dna: dnaAny ? { goal: wbFormDna.goal, lvl: wbFormDna.lvl, mix: wbFormDna.mix, expl: wbFormDna.expl } : null,
+        ratio: wbRatioTouched ? { c: rc, p: 100 - rc } : null,
+        when: (wt || ws) ? { t: wt, s: ws } : null,
+        tags: tagList,
+        quote: String($('#wbQuote').value || '').trim(),
+        pages: wish ? { cur: 0, total: 0 } : { cur: pCur, total: pTot },
         photo: old ? (old.photo || '') : '',
         c: old ? (Number(old.c) || now) : now,
         u: now
@@ -1319,6 +1661,7 @@
       books = books.filter(function (b) { return b.id !== bk.id; });
       wbSaveLocal();
       wbRemoveRemote(bk.id);
+      if (WB_DETAIL_ID === bk.id) wbBackToList();
       wbRender();
       wbCloseSheet();
       toast('기록을 지웠어요');
@@ -1361,6 +1704,99 @@
       wbRender();
       toast('사진을 지웠어요');
     });
+
+    /* --- 오늘 푼 쪽수 기록 시트 --- */
+    $$('[data-wbpclose]').forEach(function (el) { el.addEventListener('click', wbCloseProgress); });
+    var pmode = $('#wbProgMode');
+    if (pmode) pmode.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pm]');
+      if (!b) return;
+      wbProgMode = b.getAttribute('data-pm');
+      $$('#wbProgMode .wbsegbtn').forEach(function (x) { x.classList.toggle('on', x === b); });
+      wbProgPaint();
+    });
+    ['#wbProgVal', '#wbProgTotal'].forEach(function (s) {
+      var el = $(s);
+      if (el) el.addEventListener('input', wbProgPaint);
+    });
+    var psave = $('#wbProgSave');
+    if (psave) psave.addEventListener('click', wbSaveProgress);
+
+    /* 안드로이드 뒤로가기 — 상세면 목록으로 한 단계 */
+    window.addEventListener('popstate', function (e) {
+      var stt = e.state || history.state;
+      if (WB_DETAIL_PUSHED && !(stt && stt.wbDetail)) wbBackToList(true);
+    });
+  }
+  /* --- 진도 기록 --- */
+  var wbProgId = null, wbProgMode = 'add';
+  function wbOpenProgress(id) {
+    var b = wbBook(id);
+    if (!b) return;
+    wbProgId = id;
+    wbProgMode = 'add';
+    var p = wbProgOf(b);
+    $('#wbProgBook').textContent = b.name + (p.has ? ' · ' + p.cur + ' / ' + p.total + '쪽' : ' · 진도 미입력');
+    $('#wbProgVal').value = '';
+    $('#wbProgTotal').value = p.total ? String(p.total) : '';
+    $('#wbProgDone').checked = false;
+    $('#wbProgDoneRow').hidden = true;
+    $$('#wbProgMode .wbsegbtn').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-pm') === 'add'); });
+    wbProgPaint();
+    $('#wbProgSheet').hidden = false;
+    document.body.style.overflow = 'hidden';
+    setTimeout(function () { $('#wbProgVal').focus(); }, 60);
+  }
+  function wbCloseProgress() {
+    wbProgId = null;
+    var sh = $('#wbProgSheet');
+    if (sh) sh.hidden = true;
+    document.body.style.overflow = '';
+  }
+  function wbProgDraft() {
+    var b = wbBook(wbProgId);
+    var p = wbProgOf(b);
+    var total = Math.max(0, Math.round(Number($('#wbProgTotal').value) || 0));
+    var val = Math.max(0, Math.round(Number($('#wbProgVal').value) || 0));
+    var cur = wbProgMode === 'set' ? val : p.cur + val;
+    if (total > 0 && cur > total) cur = total;
+    return { cur: cur, total: total, base: p.cur, pct: total > 0 ? Math.round(cur / total * 100) : 0 };
+  }
+  function wbProgPaint() {
+    var lab = $('#wbProgValLabel');
+    if (lab) lab.textContent = wbProgMode === 'set' ? '지금까지 푼 쪽수' : '오늘 푼 쪽수';
+    var b = wbBook(wbProgId);
+    var p = wbProgOf(b);
+    var d = wbProgDraft();
+    var prev = $('#wbProgPrev');
+    if (prev) {
+      if (!d.total) {
+        prev.innerHTML = '<span class="none">전체 쪽수를 적으면 진도율이 채워져요</span>';
+      } else {
+        prev.innerHTML = '<span class="now">' + (p.has ? p.cur + ' / ' + p.total + '쪽 · ' + p.pct + '%' : '아직 미입력') +
+          '</span><span class="arw">→</span><b>' + d.cur + ' / ' + d.total + '쪽 · ' + d.pct + '%</b>';
+      }
+    }
+    var done = d.total > 0 && d.cur >= d.total;
+    var row = $('#wbProgDoneRow');
+    if (row) row.hidden = !done;
+    var chk = $('#wbProgDone');
+    if (chk) { if (done) chk.checked = true; else chk.checked = false; }
+  }
+  function wbSaveProgress() {
+    var b = wbBook(wbProgId);
+    if (!b) return;
+    var d = wbProgDraft();
+    if (!d.total) { toast('전체 쪽수를 적어 주세요'); if ($('#wbProgTotal')) $('#wbProgTotal').focus(); return; }
+    b.pages = { cur: d.cur, total: d.total };
+    if ((b.status || 'doing') === 'wish') { b.status = 'doing'; b.start = b.start || todayKey(); }
+    var row = $('#wbProgDoneRow');
+    if (row && !row.hidden && $('#wbProgDone').checked) { b.status = 'done'; b.end = todayKey(); }
+    b.u = Date.now();
+    wbSaveLocal(); wbPush(b);
+    wbRender();
+    wbCloseProgress();
+    toast(d.cur >= d.total ? (b.name + ' 완독! 🎉') : (b.name + ' · ' + d.cur + '쪽까지 기록했어요 📚'));
   }
   function wbPickPhoto(id) {
     wbPhotoTarget = id;
@@ -5966,7 +6402,7 @@
   window.addEventListener('popstate', function (e) {
     var st = e.state || history.state;
     /* 시트·인앱 뷰어가 자기 칸을 밀어 둔 경우 — 그 칸이 빠졌으니 화면은 각자 닫았습니다 */
-    if (st && (st.hapingGuard || st.trDetail || st.trSheet || st.rtSheet || st.gfModal || st.officeApp)) {
+    if (st && (st.hapingGuard || st.trDetail || st.trSheet || st.rtSheet || st.gfModal || st.officeApp || st.wbDetail)) {
       if (st.hapingGuard) NAV_GUARD = true;
       return;
     }

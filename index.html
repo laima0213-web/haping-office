@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=54">
+<link rel="stylesheet" href="styles.css?v=55">
 </head>
 <body>
 
@@ -367,29 +367,42 @@
 
   <!-- ================= 📚 문제집 기록장 ================= -->
   <section class="pane wb" id="pane-workbook" role="tabpanel">
-    <h2 class="wbtitle">📚 우리집 문제집 기록장</h2>
 
-    <div class="wbkids" id="wbKids" role="group" aria-label="아이 선택"></div>
+    <!-- 문제집 목록 -->
+    <div id="wbListView">
+      <h2 class="wbtitle">📚 우리집 문제집 기록장</h2>
 
-    <div id="wbSummary" class="wbsum"></div>
+      <div class="wbkids" id="wbKids" role="group" aria-label="아이 선택"></div>
 
-    <div class="wbgrades" id="wbGrades" role="group" aria-label="학년 선택"></div>
+      <div id="wbSummary" class="wbsum"></div>
 
-    <div class="wbstatus" id="wbStatus" role="group" aria-label="상태 선택">
-      <button class="wbchip on" type="button" data-st="all">전체</button>
-      <span class="wbdot">·</span>
-      <button class="wbchip" type="button" data-st="wish">살 예정</button>
-      <span class="wbdot">·</span>
-      <button class="wbchip" type="button" data-st="doing">푸는 중</button>
-      <span class="wbdot">·</span>
-      <button class="wbchip" type="button" data-st="done">완독</button>
+      <div class="wbgrades" id="wbGrades" role="group" aria-label="학년 선택"></div>
+
+      <div class="wbstatus" id="wbStatus" role="group" aria-label="상태 선택">
+        <button class="wbchip on" type="button" data-st="all">전체</button>
+        <span class="wbdot">·</span>
+        <button class="wbchip" type="button" data-st="wish">살 예정</button>
+        <span class="wbdot">·</span>
+        <button class="wbchip" type="button" data-st="doing">푸는 중</button>
+        <span class="wbdot">·</span>
+        <button class="wbchip" type="button" data-st="done">완독</button>
+      </div>
+
+      <p class="wbsave" id="wbSaveNote">이 폰에 저장돼요</p>
+
+      <div class="wblist" id="wbList"></div>
+
+      <button class="wbfab" type="button" id="wbAdd">＋ 문제집 추가</button>
     </div>
 
-    <p class="wbsave" id="wbSaveNote">이 폰에 저장돼요</p>
-
-    <div class="wblist" id="wbList"></div>
-
-    <button class="wbfab" type="button" id="wbAdd">＋ 문제집 추가</button>
+    <!-- 문제집 상세 -->
+    <div id="wbDetailView" hidden>
+      <div class="wbdtop">
+        <button class="wbdback" type="button" id="wbDetailBack"><b>←</b> 문제집 기록장</button>
+        <button class="wbdedit" type="button" id="wbDetailEdit">정보 수정</button>
+      </div>
+      <div id="wbDetailBody"></div>
+    </div>
   </section>
 
   <!-- ================= ✈️ 우리집 여행 ================= -->
@@ -589,6 +602,45 @@
       <div class="wbsubjpick" id="wbFormSubj" role="group" aria-label="과목 선택"></div>
     </div>
 
+    <div class="wbfield wbfield-col">
+      <span class="wblabel">이 책의 DNA</span>
+      <div class="wbdnaedit" id="wbFormDna"></div>
+    </div>
+
+    <div class="wbfield wbfield-col">
+      <span class="wblabel">개념 vs 문제</span>
+      <div class="wbratio">
+        <input type="range" id="wbRatio" min="0" max="100" step="5" value="50" aria-label="개념 비율">
+        <div class="wbratio-leg"><span class="c" id="wbRatioC">개념 50%</span><span class="p" id="wbRatioP">문제 50%</span></div>
+      </div>
+    </div>
+
+    <div class="wbfield">
+      <span class="wblabel">사용 시기</span>
+      <input id="wbWhenT" class="wbinput" type="text" maxlength="16" placeholder="예) 현행 학기">
+    </div>
+    <div class="wbfield">
+      <span class="wblabel">　</span>
+      <input id="wbWhenS" class="wbinput" type="text" maxlength="24" placeholder="예) 기본기 다지기">
+    </div>
+
+    <div class="wbfield">
+      <span class="wblabel">핵심 태그</span>
+      <input id="wbTags" class="wbinput" type="text" maxlength="90" placeholder="예) #응용심화 #매일두장">
+    </div>
+
+    <div class="wbfield">
+      <span class="wblabel">한줄평</span>
+      <textarea id="wbQuote" class="wbinput wbarea" rows="2" maxlength="90" placeholder="예) 개념 설명이 차분해서 혼자 풀기 좋아요"></textarea>
+    </div>
+
+    <div class="wbfield" id="wbFieldPages">
+      <span class="wblabel">쪽수</span>
+      <input id="wbPagesCur" class="wbinput" type="number" min="0" inputmode="numeric" placeholder="푼 쪽수">
+      <span class="wbslash">/</span>
+      <input id="wbPagesTot" class="wbinput" type="number" min="0" inputmode="numeric" placeholder="전체 쪽수">
+    </div>
+
     <div class="wbfield">
       <span class="wblabel">상태</span>
       <div class="wbseg" id="wbFormStatus">
@@ -629,6 +681,44 @@
       <button type="submit" class="wbsavebtn">저장</button>
     </div>
   </form>
+</div>
+
+<!-- ===== 오늘 푼 쪽수 기록 시트 ===== -->
+<div class="wbsheet" id="wbProgSheet" hidden>
+  <div class="wbsheet-bg" data-wbpclose></div>
+  <div class="wbsheet-card" id="wbProgCard" role="dialog" aria-label="오늘 푼 쪽수 기록">
+    <div class="wbsheet-h"><b>오늘 푼 쪽수 기록</b><button class="wbsheet-x" type="button" data-wbpclose aria-label="닫기">×</button></div>
+    <p class="wbpbook" id="wbProgBook"></p>
+
+    <div class="wbfield">
+      <span class="wblabel">기록 방식</span>
+      <div class="wbseg" id="wbProgMode">
+        <button type="button" class="wbsegbtn on" data-pm="add">오늘 푼 쪽수</button>
+        <button type="button" class="wbsegbtn" data-pm="set">지금까지 푼 쪽수</button>
+      </div>
+    </div>
+
+    <div class="wbfield">
+      <span class="wblabel" id="wbProgValLabel">오늘 푼 쪽수</span>
+      <input id="wbProgVal" class="wbinput" type="number" min="0" inputmode="numeric" placeholder="예) 4">
+    </div>
+
+    <div class="wbfield">
+      <span class="wblabel">전체 쪽수</span>
+      <input id="wbProgTotal" class="wbinput" type="number" min="0" inputmode="numeric" placeholder="예) 152">
+    </div>
+
+    <div class="wbpprev" id="wbProgPrev"></div>
+
+    <label class="wbpdone" id="wbProgDoneRow" hidden>
+      <input type="checkbox" id="wbProgDone"><span>다 풀었어요 · 완독으로 바꾸기</span>
+    </label>
+
+    <div class="wbsheet-btns">
+      <button type="button" class="wbcancel" data-wbpclose>닫기</button>
+      <button type="button" class="wbsavebtn" id="wbProgSave">기록</button>
+    </div>
+  </div>
 </div>
 
 <!-- ===== 사진 크게 보기 ===== -->
@@ -989,6 +1079,6 @@
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=3"></script>
 <script src="wb-covers.js?v=2"></script>
-<script src="app.js?v=54"></script>
+<script src="app.js?v=55"></script>
 </body>
 </html>

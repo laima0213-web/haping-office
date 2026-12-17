@@ -431,6 +431,123 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .wbview-btns{display:flex;gap:6px;margin-top:9px}
 .wbview-btns button{border-radius:14px;padding:6px 0 8px;font-family:"Dongle",sans-serif;font-size:16px;line-height:1.2;flex:1;border:0}
 
+/* ---------- 📚 문제집 DNA — 목록 배지·진도율 ---------- */
+.wbphoto svg{width:16px;height:16px;stroke:#A08B79;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.wbadv{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:7px}
+.wbsubjrow{display:flex;margin-top:6px}
+.wbdnabadge{display:inline-block;font-size:12.5px;line-height:1.1;color:#4E8268;background:#F1F9F4;border:1px solid #D5EADF;border-radius:999px;padding:4px 9px 5px;white-space:nowrap}
+.wbdnadim{display:inline-block;font-size:12.5px;line-height:1.1;color:#B5A091;background:#F9F4EC;border:1px solid #EDE2D4;border-radius:999px;padding:4px 9px 5px;white-space:nowrap}
+.wbadv-st{display:inline-block;font-size:12.5px;line-height:1.1;border-radius:999px;padding:4px 9px 5px;white-space:nowrap;background:#EDF6EE;color:#4E8268}
+.wbprog{margin-top:9px}
+.wbprog-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px}
+.wbprog-h span{font-size:12.5px;color:#B5A091;line-height:1.1}
+.wbprog-h b{font-size:16px;font-weight:700;color:#2F6B51;line-height:1.1;letter-spacing:-.2px}
+.wbprog-h .wbprog-none{color:#C0AC9C}
+.pbar{height:8px;border-radius:999px;background:#EFE5D7;overflow:hidden}
+.pbar span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#9CCFB5 0%,#5E9E80 100%)}
+.pbar.done span{background:#4E8268}
+
+/* ---------- 📚 문제집 상세 ---------- */
+.wbdtop{display:flex;align-items:center;justify-content:space-between;margin:2px 2px 11px}
+.wbdback{border:0;background:transparent;padding:4px 2px;font-size:15.5px;color:#7A6455;line-height:1.2;letter-spacing:-.2px}
+.wbdback b{font-weight:400;color:#4E8268;margin-right:3px}
+.wbdedit{font-size:13.5px;color:#7A6455;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px 5px;box-shadow:var(--shadow-s)}
+
+.wbdbook{background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:16px 16px 15px;margin-bottom:11px}
+.wbdbookrow{display:flex;gap:14px;align-items:flex-start}
+.wbdcover{flex:0 0 auto;width:84px;height:112px;border-radius:11px;overflow:hidden;border:1px solid var(--line);background:#FBF6EE;box-shadow:0 5px 12px rgba(120,90,66,.16);padding:0}
+.wbdcover img{display:block;width:100%;height:100%;object-fit:cover}
+.wbdcover.nobook{background:#F4EAE0}
+.wbdmain{flex:1;min-width:0;padding-top:1px}
+.wbdname{font-size:23px;font-weight:700;line-height:1.2;color:#4F3C2C;letter-spacing:-.5px;word-break:keep-all;margin:0}
+.wbdchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.wbdchip{display:inline-block;font-size:13px;line-height:1.1;border-radius:999px;padding:4px 10px 5px;background:#F7EFE4;color:#7C6656;white-space:nowrap}
+.wbdchip.subj{background:#E3F4EA;color:#3E7A5B}
+.wbdchip.subj[data-s="사회"]{background:#EEF1F4;color:#5C6F7D}
+.wbdchip.subj[data-s="한국사"]{background:#EFEAFB;color:#6A4FBF}
+.wbdchip.subj[data-s="전과목"]{background:#E6F0FA;color:#3A6E9E}
+.wbdchip.subj[data-s="한자"]{background:#FDEDE9;color:#B4573F}
+.wbdchip.subj[data-s="기타"]{background:#F7EFE4;color:#8A6A46}
+.wbdchip.st{background:#4E8268;color:#FFFDF9}
+.wbdchip.st.done{background:#DCEFE3;color:#3F7458}
+.wbdchip.st.wish{background:#F7EFE4;color:#8A6A46}
+.wbdmeta{font-size:14px;color:#B5A091;margin-top:8px;line-height:1.2}
+.wbdprog{margin-top:15px;border-top:1px solid #F6EEE2;padding-top:12px}
+.wbdprog-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:7px}
+.wbdprog-h .l{font-size:14px;color:#7A6455}
+.wbdprog-h .r{display:flex;align-items:baseline;gap:7px}
+.wbdprog-h b{font-size:23px;font-weight:700;color:#2F6B51;line-height:1;letter-spacing:-.4px}
+.wbdprog-h i{font-style:normal;font-size:13.5px;color:#B5A091}
+.wbdprog-h i.none{color:#C0AC9C}
+.wbdbar{height:11px;border-radius:999px;background:#EFE5D7;overflow:hidden}
+.wbdbar span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#9CCFB5 0%,#5E9E80 100%)}
+
+.wbdquote,.wbddna,.wbdtags{background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:15px 16px;margin-bottom:11px}
+.wbdhead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
+.wbdqlabel{display:inline-flex;align-items:center;gap:5px;font-size:15px;font-weight:700;color:#4E8268}
+.wbdqlabel .q{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#DCEFE3}
+.wbdqedit{border:0;background:transparent;padding:0;font-size:13px;color:#B5A091}
+.wbdqbox{background:#F3FAF5;border:1px solid #D9ECE0;border-radius:16px;padding:11px 14px 12px;font-size:16px;line-height:1.55;color:#4B5A4E;word-break:keep-all}
+.wbdqbox.none{color:#A9B8AC;border-style:dashed}
+.wbdqinput{display:block;width:100%;resize:none;background:#F3FAF5;border:1px solid #CFE6D8;border-radius:16px;padding:11px 14px 12px;font-family:inherit;font-size:16px;line-height:1.5;color:#4B5A4E}
+.wbdqinput:focus{outline:2px solid #CFE7D9;outline-offset:0}
+.wbdqbtns{display:flex;justify-content:flex-end;margin-top:8px}
+.wbdqsave{border:0;border-radius:13px;background:#7FB79A;color:#FFFDF9;font-size:15px;font-weight:700;padding:5px 18px 7px}
+.wbdt{font-size:18.5px;font-weight:700;color:#4F3C2C;letter-spacing:-.3px}
+.wbdnote{font-size:13px;color:#B5A091}
+.wbdrow{display:flex;align-items:center;justify-content:space-between;padding:9px 1px}
+.wbdrow + .wbdrow{border-top:1px solid #F7F0E5}
+.wbdlabel{font-size:16px;color:#5A4634;line-height:1.15}
+.wbdlabel em{font-style:normal;font-size:13.5px;color:#B5A091;margin-left:3px;letter-spacing:-.3px}
+.wbdots{display:flex;gap:6px}
+.wbdots i{display:block;width:14px;height:14px;border-radius:50%;background:#EDE4D6}
+.wbdots i.on{background:#4E8268}
+.wbd2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:11px}
+.wbdmini{background:var(--card);border-radius:19px;box-shadow:var(--shadow);padding:13px 14px}
+.wbdmlabel{font-size:14px;color:#7A6455;line-height:1.2}
+.wbdratio{display:flex;height:10px;border-radius:999px;overflow:hidden;margin-top:12px;background:#EFE5D7}
+.wbdratio .c{background:#A9D3BA}
+.wbdratio .p{background:#4E8268}
+.wbdleg{display:flex;justify-content:space-between;margin-top:8px;font-size:13.5px;line-height:1.2}
+.wbdleg .c{color:#4E8268}
+.wbdleg .p{color:#2F6B51;font-weight:700}
+.wbdwhenb{font-size:20px;font-weight:700;color:#4F3C2C;margin-top:8px;line-height:1.15;letter-spacing:-.4px;word-break:keep-all}
+.wbdwhens{font-size:15px;color:#7A6455;margin-top:3px;line-height:1.2;word-break:keep-all}
+.wbdnone{font-size:14px;color:#B5A091;margin-top:8px;line-height:1.3}
+.wbdtaglist{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.wbdtaglist span{font-size:14.5px;line-height:1.1;color:#3F7458;background:#EDF8F1;border:1px solid #D2E9DB;border-radius:999px;padding:5px 12px 6px}
+.wbdcta{display:block;width:100%;margin:14px 0 4px;border:0;border-radius:18px;background:#7FB79A;color:#FFFDF9;font-family:inherit;font-size:19px;font-weight:700;padding:12px 0 13px;letter-spacing:-.2px;box-shadow:0 8px 18px rgba(107,158,132,.28)}
+.wbdcta:active{transform:scale(.99)}
+
+/* ---------- 📚 정보 수정 시트 — DNA·개념/문제·쪽수 ---------- */
+.wbfield-col{align-items:flex-start;flex-direction:column;gap:5px}
+.wbfield-col .wblabel{flex:0 0 auto}
+.wbdnaedit{display:flex;flex-direction:column;gap:2px;width:100%}
+.wbdnaerow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 0}
+.wbdnaelabel{font-size:15px;color:#5A4634;line-height:1.15}
+.wbdnaelabel em{font-style:normal;font-size:12.5px;color:#B5A091;margin-left:2px}
+.wbdnaedots{display:flex;gap:4px}
+.wbdotbtn{width:27px;height:27px;border-radius:50%;border:1px solid #EBDCC9;background:#FEFBF6;font-family:inherit;font-size:13px;line-height:1;color:#B5A091;padding:0}
+.wbdotbtn.on{background:#4E8268;border-color:#4E8268;color:#FFFDF9;font-weight:700}
+.wbratio{width:100%}
+.wbratio input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:transparent;margin:0}
+.wbratio input[type=range]::-webkit-slider-runnable-track{height:9px;border-radius:999px;background:#EFE5D7}
+.wbratio input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#5E9E80;border:2px solid #FFFDF9;box-shadow:0 2px 6px rgba(107,158,132,.45);margin-top:-6.5px}
+.wbratio input[type=range]::-moz-range-track{height:9px;border-radius:999px;background:#EFE5D7}
+.wbratio input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#5E9E80;border:2px solid #FFFDF9}
+.wbratio-leg{display:flex;justify-content:space-between;font-size:13.5px;line-height:1.2;margin-top:2px}
+.wbratio-leg .c{color:#4E8268}
+.wbratio-leg .p{color:#2F6B51;font-weight:700}
+.wbslash{font-size:15px;color:#B5A091;flex:0 0 auto}
+.wbpbook{margin:0 0 9px;font-size:14px;color:#7A6455;line-height:1.3}
+.wbpprev{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;margin:2px 0 4px;padding:8px 11px;border-radius:13px;background:#F3FAF5;border:1px solid #DCEDE2;font-size:13.5px;color:#7A6455;line-height:1.25}
+.wbpprev .now{color:#8A7361}
+.wbpprev .arw{color:#B5A091}
+.wbpprev b{font-size:15px;color:#2F6B51;font-weight:700}
+.wbpdone{display:flex;align-items:center;gap:7px;margin:6px 0 2px;font-size:14.5px;color:#3F7458}
+.wbpdone[hidden]{display:none}
+.wbpdone input{width:18px;height:18px;accent-color:#4E8268}
+
 /* ============================================================
    ✈️ 우리집 여행 (동글체 Dongle)
    ============================================================ */
