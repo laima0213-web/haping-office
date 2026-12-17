@@ -69,6 +69,8 @@
     if (name !== 'trip' && (TR_DETAIL_PUSHED || TR_SHEET_PUSHED)) trLeaveTripForTab(name === 'map');
     /* 문제집 상세를 연 채 다른 탭으로 가도 층을 걷고 목록으로 되돌립니다 */
     if (name !== 'workbook' && WB_DETAIL_PUSHED) wbLeaveForTab(name === 'map');
+    /* 👗 윤봄 OOTD 달력·모달을 연 채 다른 탭으로 가도 입구로 되돌립니다 */
+    if (name !== 'ootd' && (OT_CAL_PUSHED || OT_MODAL_PUSHED)) otLeaveForTab();
     showTab(name);
     if (name === 'map') navGuardOff();
     else navGuardOn();
@@ -177,7 +179,6 @@
       setConn('warn', '가족 암호를 넣으면 요약이 채워져요');
       $('#authBox').hidden = false;
       renderUnconnected();
-      rtNote();
       loadMemosRemote(true);
       if (gfsBootHook) gfsBootHook();
       return;
@@ -199,7 +200,6 @@
       wbRemoteLoad();
       trRemoteLoad();
       krRemoteLoad();
-      rtRemoteLoad();
       if (gfsBootHook) gfsBootHook();
     }).catch(function () {
       setConn('err', '가족 앱 기록을 읽지 못했어요 · 잠시 뒤 다시');
@@ -482,16 +482,6 @@
     var n = (TRIPS || []).filter(function (t) { return t && !t.del; }).length;
     return n ? '여행 ' + n + '번' : '여행을 담아 볼까요';
   }
-  /* ✨ 루틴·100 — 이번 달 습관 중 오늘 체크한 수 */
-  function bubRoutine() {
-    if (!Array.isArray(RT_HABITS)) return '오늘 O/X 체크';
-    var t = new Date(), mk = t.getFullYear() + '-' + pad2(t.getMonth() + 1);
-    var hs = rtMonthHabits(mk);
-    if (!hs.length) return '습관 등록하기';
-    var done = 0;
-    hs.forEach(function (h) { if (rtDayVal(mk, t.getDate(), h.id)) done++; });
-    return '오늘 ' + done + '/' + hs.length + ' 체크';
-  }
   /* 🎁 기프티콘 — 이 폰(localStorage) 보관함만 읽어요 */
   function bubGift() {
     var arr = [];
@@ -518,7 +508,7 @@
     bubSet('fridge', bubFridge(DATA.fridge));
     bubSet('workbook', bubBooks());
     bubSet('trip', bubTrip());
-    bubSet('routine', bubRoutine());
+    bubSet('ootd', bubOotd());
     bubSet('gift', bubGift());
   }
 
@@ -4357,717 +4347,730 @@
   krNote();
 
   /* ============================================================
-     11. ✨ 나의 루틴·100 (Firebase 잎 경로 office_routine 전용)
-        habits/{id} · logs/{YYYY-MM}/{day}/{habitId} · bucket100/{year}/{num}
-        — office_routine 밖의 경로는 읽지도 쓰지도 않습니다.
+     11. 👗 윤봄 OOTD — 아이별 월간 옷 기록
+        · 사진은 이 폰 IndexedDB(haping_ootd_v1)에만 저장합니다.
+          서버·Firebase·공개 저장소로는 한 장도 보내지 않습니다.
+        · 배경 지우기(누끼)는 브라우저 안에서만(MediaPipe selfie segmenter)
+          돌리고, 실패하면 원본 사진 그대로 저장합니다.
+        rec = { id:'kid:YYYY-MM-DD', kid, date, memo, ts, w, h,
+                orig:Blob(JPEG 0.82 · 긴 변 900), cut:Blob(PNG 누끼)|null, thumb:Blob(240) }
      ============================================================ */
-  var RT_HAB_PATH = ROOT + '/office_routine/habits';
-  var RT_LOG_PATH = ROOT + '/office_routine/logs';
-  var RT_B100_PATH = ROOT + '/office_routine/bucket100';
-  var RT_H_LS = 'haping_office_rt_habits_v1';
-  var RT_L_LS = 'haping_office_rt_logs_v1';
-  var RT_B_LS = 'haping_office_rt_bucket100_v1';
+  var OT_DB = 'haping_ootd_v1', OT_STORE = 'photos';
+  var OT_KID = { yun: { n: '윤', g: '초5', full: '윤이' }, bomi: { n: '봄', g: '초2', full: '봄이' } };
+  var OT_MAXEDGE = 900, OT_THUMB = 240;
+  var OT_SEG_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+  var OT_SEG_WASM = OT_SEG_BASE + '/wasm';
+  var OT_SEG_MODEL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
 
-  var RT_HABITS = [];          /* [{ id, n, o, f, u }] */
-  var RT_LOGS = {};            /* { 'YYYY-MM': { day: { habitId: 'O'|'X' } } } */
-  var RT_B100 = {};            /* { '2026': { num: { t, cat, st, d, u } } } */
-  var RT_MONTHS_LOADED = {};
-  var RT_YEARS_LOADED = {};
-  var RT_VIEW = 'ox';
-  var RT_MONTH = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-  var RT_YEAR = new Date().getFullYear();
-  var RT_BVIEW = 'g5';
-  var RT_BSTAT = 'all';
-  var RT_HAB_EDIT = null;
-  var RT_GOAL_NUM = null;
-  var RT_GOAL = { st: 'doing' };
-  var RT_SHEET_PUSHED = false;   /* 시트를 열 때 history 칸을 하나 밀어, 안드로이드 뒤로가기로 닫기 */
+  var OT_BUB = '오늘 옷 기록';
+  var OT = {
+    kid: 'yun',
+    month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+    map: {},        /* 'YYYY-MM-DD' → rec (지금 달력의 아이·달 것만) */
+    all: [],        /* 이 폰에 있는 모든 기록(요약·말풍선용) */
+    urls: {},
+    ready: false
+  };
+  var OT_CAL_PUSHED = false, OT_MODAL_PUSHED = false;
+  var OT_VIEW = null;          /* 모달로 보고 있는 날짜 키 */
+  var OT_SHOW_ORIG = false;    /* 모달에서 원본 보기 */
+  var OT_DEL_ARMED = false;
+  var OT_FILE_ARG = null;      /* 업로드 대상 { kid, date, replace } */
+  var OT_BUSY_N = 0;
 
-  var RT_SUGGEST = ['물 1.5L', '영양제', '무지출', '스트레칭', '일찍 자기'];
-
-  /* ---------- 작은 도우미 ---------- */
-  /* 목표 상태는 달성(⭕ O) / 미달성(✖️ X) 두 가지. 예전 데이터의 'pass' 등은 X로 본다. */
-  function rtSt(s) { return s === 'done' ? 'done' : 'doing'; }
-  function rtMK(d) { d = d || RT_MONTH; return d.getFullYear() + '-' + pad2(d.getMonth() + 1); }
-  function rtDim(d) { d = d || RT_MONTH; return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); }
-  function rtIsThisMonth(d) {
-    var n = new Date();
-    return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth();
+  /* ---------- IndexedDB ---------- */
+  var otDbP = null;
+  function otIdb() {
+    if (otDbP) return otDbP;
+    otDbP = new Promise(function (res, rej) {
+      if (!window.indexedDB) { rej(new Error('no-idb')); return; }
+      var r = indexedDB.open(OT_DB, 1);
+      r.onupgradeneeded = function () {
+        var d = r.result;
+        if (!d.objectStoreNames.contains(OT_STORE)) {
+          var st = d.createObjectStore(OT_STORE, { keyPath: 'id' });
+          st.createIndex('kid', 'kid', { unique: false });
+          st.createIndex('date', 'date', { unique: false });
+        }
+      };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error || new Error('idb')); };
+    });
+    return otDbP;
   }
-  function rtNum3(n) { return String(n).padStart(3, '0'); }
-  function rtHabitsSorted() {
-    return RT_HABITS.slice().sort(function (a, b) {
-      var oa = Number(a.o) || 0, ob = Number(b.o) || 0;
-      if (oa !== ob) return oa - ob;
-      return String(a.n || '').localeCompare(String(b.n || ''), 'ko');
+  function otReq(r) {
+    return new Promise(function (res, rej) {
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error || new Error('idb-req')); };
     });
   }
-  function rtMonthHabits(mk) {
-    return rtHabitsSorted().filter(function (h) { return !h.f || String(h.f) <= mk; });
+  function otStore(mode) {
+    return otIdb().then(function (d) {
+      return d.transaction(OT_STORE, mode).objectStore(OT_STORE);
+    });
   }
-  function rtDayVal(mk, day, hid) {
-    var m = RT_LOGS[mk];
-    if (!m) return '';
-    var d = m[day];
-    if (!d) return '';
-    var v = d[hid];
-    return (v === 'O' || v === 'X') ? v : '';
-  }
-  function rtCount(mk, hid) {
-    var m = RT_LOGS[mk] || {}, n = 0;
-    Object.keys(m).forEach(function (d) { if (m[d] && m[d][hid] === 'O') n++; });
-    return n;
-  }
-  function rtSaveFail() { toast('가족 앱에 올리지 못했어요 · 이 폰에 저장했어요'); }
+  function otDbPut(rec) { return otStore('readwrite').then(function (s) { return otReq(s.put(rec)); }); }
+  function otDbDel(id) { return otStore('readwrite').then(function (s) { return otReq(s.delete(id)); }); }
+  function otDbAll() { return otStore('readonly').then(function (s) { return otReq(s.getAll()); }); }
 
-  /* ---------- 저장 (이 폰 + 잎 경로만) ---------- */
-  function rtLoadLocal() {
-    try {
-      var h = JSON.parse(localStorage.getItem(RT_H_LS) || '[]');
-      if (Array.isArray(h)) {
-        RT_HABITS = h.filter(function (x) {
-          return x && typeof x.id === 'string' && typeof x.n === 'string' && x.n.trim();
-        });
+  /* ---------- blob URL 캐시 ---------- */
+  function otUrl(rec, kind) {
+    if (!rec) return '';
+    var blob = kind === 'cut' ? rec.cut : (kind === 'thumb' ? rec.thumb : rec.orig);
+    if (!blob) return '';
+    var key = rec.id + '|' + kind;
+    if (OT.urls[key]) return OT.urls[key];
+    var u = URL.createObjectURL(blob);
+    OT.urls[key] = u;
+    return u;
+  }
+  function otDropUrls(id) {
+    ['cut', 'orig', 'thumb'].forEach(function (k) {
+      var key = id + '|' + k;
+      if (OT.urls[key]) {
+        try { URL.revokeObjectURL(OT.urls[key]); } catch (e) {}
+        delete OT.urls[key];
       }
-    } catch (e) { RT_HABITS = []; }
-    try {
-      var l = JSON.parse(localStorage.getItem(RT_L_LS) || '{}');
-      if (l && typeof l === 'object' && !Array.isArray(l)) RT_LOGS = l;
-    } catch (e) { RT_LOGS = {}; }
-    try {
-      var b = JSON.parse(localStorage.getItem(RT_B_LS) || '{}');
-      if (b && typeof b === 'object' && !Array.isArray(b)) RT_B100 = b;
-    } catch (e) { RT_B100 = {}; }
-  }
-  function rtSaveLocal() {
-    try {
-      localStorage.setItem(RT_H_LS, JSON.stringify(RT_HABITS));
-      localStorage.setItem(RT_L_LS, JSON.stringify(RT_LOGS));
-      localStorage.setItem(RT_B_LS, JSON.stringify(RT_B100));
-    } catch (e) {}
-  }
-  function rtNote() {
-    var el = $('#rtSaveNote');
-    if (el) {
-      el.textContent = (signedIn && db)
-        ? '가족 앱과 함께 저장돼요 · 폰을 바꿔도 그대로'
-        : '이 폰에 저장돼요 · 가족 앱에 연결하면 함께 저장돼요';
-    }
-    var c = $('#rtConnect');
-    if (c) c.hidden = !!(signedIn && db);
-  }
-
-  function rtPushHabit(h) {
-    if (!signedIn || !db) { rtNote(); return; }
-    db.ref(RT_HAB_PATH + '/' + h.id).set(h).catch(rtSaveFail);
-  }
-  function rtLogSet(mk, day, hid, val) {
-    var m = RT_LOGS[mk] || (RT_LOGS[mk] = {});
-    var dd = m[day] || (m[day] = {});
-    if (val === 'O' || val === 'X') dd[hid] = val;
-    else delete dd[hid];
-    if (!Object.keys(dd).length) delete m[day];
-    if (!Object.keys(m).length) delete RT_LOGS[mk];
-    rtSaveLocal();
-    if (!signedIn || !db) { rtNote(); return; }
-    var p = RT_LOG_PATH + '/' + mk + '/' + day + '/' + hid;
-    if (val === 'O' || val === 'X') db.ref(p).set(val).catch(rtSaveFail);
-    else db.ref(p).remove().catch(function () {});
-  }
-  function rtPutGoal(num, obj) {
-    var y = String(RT_YEAR);
-    var map = RT_B100[y] || (RT_B100[y] = {});
-    if (obj) map[num] = obj; else delete map[num];
-    if (!Object.keys(map).length) delete RT_B100[y];
-    rtSaveLocal();
-    if (!signedIn || !db) { rtNote(); return; }
-    var p = RT_B100_PATH + '/' + y + '/' + num;
-    if (obj) db.ref(p).set(obj).catch(rtSaveFail);
-    else db.ref(p).remove().catch(function () {});
-  }
-
-  /* ---------- 원격 읽기·병합 ---------- */
-  function rtMergeHabits(obj) {
-    var map = {};
-    RT_HABITS.forEach(function (h) { map[h.id] = h; });
-    Object.keys(obj || {}).forEach(function (id) {
-      var r = obj[id];
-      if (!r || typeof r !== 'object' || typeof r.n !== 'string' || !r.n.trim()) return;
-      r.id = id;
-      var cur = map[id];
-      if (!cur || (Number(r.u) || 0) > (Number(cur.u) || 0)) map[id] = r;
     });
-    RT_HABITS = Object.keys(map).map(function (k) { return map[k]; });
   }
-  function rtMergeLogs(mk, obj) {
-    var out = {};
-    var local = RT_LOGS[mk] || {};
-    Object.keys(local).forEach(function (day) { out[day] = Object.assign({}, local[day]); });
-    Object.keys(obj || {}).forEach(function (day) {
-      var r = obj[day];
-      if (!r || typeof r !== 'object') return;
-      var merged = Object.assign({}, out[day] || {});
-      Object.keys(r).forEach(function (hid) {
-        var v = r[hid];
-        if (v === 'O' || v === 'X') merged[hid] = v;
+
+  /* ---------- 이미지 도우미 ---------- */
+  function otBitmap(src, maxEdge) {
+    return new Promise(function (res, rej) {
+      var m = maxEdge || OT_MAXEDGE;
+      var fit = function (bmp) {
+        var w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
+        if (!w || !h) { rej(new Error('empty-image')); return; }
+        if (Math.max(w, h) <= m) { res(bmp); return; }
+        var sc = m / Math.max(w, h);
+        var nw = Math.max(1, Math.round(w * sc)), nh = Math.max(1, Math.round(h * sc));
+        var c = document.createElement('canvas'); c.width = nw; c.height = nh;
+        var cx = c.getContext('2d');
+        cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
+        cx.drawImage(bmp, 0, 0, nw, nh);
+        res(c);
+      };
+      var viaImg = function () {
+        var im = new Image();
+        var u = URL.createObjectURL(src);
+        im.onload = function () { URL.revokeObjectURL(u); fit(im); };
+        im.onerror = function () { URL.revokeObjectURL(u); rej(new Error('decode')); };
+        im.src = u;
+      };
+      if (window.createImageBitmap) {
+        createImageBitmap(src, { imageOrientation: 'from-image' })
+          .then(fit)
+          .catch(function () {
+            createImageBitmap(src).then(fit).catch(viaImg);
+          });
+      } else {
+        viaImg();
+      }
+    });
+  }
+  function otCanvas(bmp, white) {
+    var w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var cx = c.getContext('2d');
+    if (white) { cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); }
+    cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
+    cx.drawImage(bmp, 0, 0, w, h);
+    return c;
+  }
+  function otBlob(c, type, q) {
+    return new Promise(function (res, rej) {
+      if (!c.toBlob) { rej(new Error('no-toblob')); return; }
+      c.toBlob(function (b) { b ? res(b) : rej(new Error('blob')); }, type, q);
+    });
+  }
+
+  /* ---------- 배경 지우기 (100% 브라우저 안 · 폰 밖으로 나가지 않음) ---------- */
+  var otSegP = null;
+  function otSegmenter() {
+    if (otSegP) return otSegP;
+    otSegP = new Promise(function (res, rej) {
+      import(OT_SEG_BASE + '/vision_bundle.mjs').then(function (mod) {
+        return mod.FilesetResolver.forVisionTasks(OT_SEG_WASM).then(function (fileset) {
+          var opts = function (delegate) {
+            return {
+              baseOptions: { modelAssetPath: OT_SEG_MODEL, delegate: delegate },
+              runningMode: 'IMAGE',
+              outputCategoryMask: false,
+              outputConfidenceMasks: true
+            };
+          };
+          var make = function (d) { return mod.ImageSegmenter.createFromOptions(fileset, opts(d)); };
+          /* 휴대폰은 GPU가 빠르고, 안 되면 CPU로 */
+          return make('GPU').catch(function () { return make('CPU'); });
+        });
+      }).then(function (seg) { res(seg); })
+        .catch(function (e) { otSegP = null; rej(e); });
+    });
+    return otSegP;
+  }
+  /* 알파 테두리 다듬기 — 1px 깎고(남은 배경선 제거) 1px 번지게 */
+  function otAlphaEdge(a, W, H) {
+    var e = new Uint8ClampedArray(W * H), o = new Uint8ClampedArray(W * H);
+    var x, y, dx, dy, xx, yy, v, m, s, n;
+    for (y = 0; y < H; y++) {
+      for (x = 0; x < W; x++) {
+        m = 255;
+        for (dy = -1; dy <= 1; dy++) {
+          yy = y + dy; if (yy < 0 || yy >= H) continue;
+          for (dx = -1; dx <= 1; dx++) {
+            xx = x + dx; if (xx < 0 || xx >= W) continue;
+            v = a[yy * W + xx];
+            if (v < m) m = v;
+          }
+        }
+        e[y * W + x] = m;
+      }
+    }
+    for (y = 0; y < H; y++) {
+      for (x = 0; x < W; x++) {
+        s = 0; n = 0;
+        for (dy = -1; dy <= 1; dy++) {
+          yy = y + dy; if (yy < 0 || yy >= H) continue;
+          for (dx = -1; dx <= 1; dx++) {
+            xx = x + dx; if (xx < 0 || xx >= W) continue;
+            s += e[yy * W + xx]; n++;
+          }
+        }
+        o[y * W + x] = n ? s / n : 0;
+      }
+    }
+    return o;
+  }
+  /* 사진 → 투명 배경 PNG(누끼). 사람을 못 찾으면 오류를 내 원본으로 넘어갑니다. */
+  function otCutout(srcCanvas) {
+    return otSegmenter().then(function (seg) {
+      var res = seg.segment(srcCanvas);
+      var mask = (res.confidenceMasks && res.confidenceMasks[0]) || res.categoryMask;
+      if (!mask) { if (res.close) res.close(); throw new Error('no-mask'); }
+      var W = mask.width, H = mask.height;
+      var f = mask.getAsFloat32Array ? mask.getAsFloat32Array() : null;
+      var u = f ? null : mask.getAsUint8Array();
+      var a = new Uint8ClampedArray(W * H), i, v, t, keep = 0;
+      for (i = 0; i < a.length; i++) {
+        v = f ? f[i] : (u[i] / 255);
+        t = (v - 0.30) / 0.45;
+        a[i] = t <= 0 ? 0 : (t >= 1 ? 255 : Math.round(t * 255));
+        if (a[i] > 40) keep++;
+      }
+      if (res.close) { try { res.close(); } catch (e2) {} }
+      if (keep < a.length * 0.02) throw new Error('no-person');
+      a = otAlphaEdge(a, W, H);
+
+      var c = document.createElement('canvas'); c.width = W; c.height = H;
+      var cx = c.getContext('2d');
+      cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
+      cx.drawImage(srcCanvas, 0, 0, W, H);
+      var id = cx.getImageData(0, 0, W, H), d = id.data;
+      var minX = W, minY = H, maxX = -1, maxY = -1;
+      for (var p = 0, j = 0; p < d.length; p += 4, j++) {
+        var av = a[j];
+        if (av <= 6) { d[p + 3] = 0; continue; }
+        d[p + 3] = Math.min(d[p + 3], av);
+        var px = j % W, py = (j - px) / W;
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+      }
+      cx.putImageData(id, 0, 0);
+      if (maxX < 0) throw new Error('no-person');
+
+      /* 인물만 남게 잘라 스티커처럼 (여백 2%) */
+      var padX = Math.round((maxX - minX + 1) * 0.02) + 2;
+      var padY = Math.round((maxY - minY + 1) * 0.02) + 2;
+      var bx = Math.max(0, minX - padX), by = Math.max(0, minY - padY);
+      var bw = Math.min(W - bx, (maxX - minX + 1) + padX * 2);
+      var bh = Math.min(H - by, (maxY - minY + 1) + padY * 2);
+      var out = document.createElement('canvas'); out.width = bw; out.height = bh;
+      out.getContext('2d').drawImage(c, bx, by, bw, bh, 0, 0, bw, bh);
+      return otBlob(out, 'image/png');
+    });
+  }
+
+  /* 사진 한 장 처리 — 원본(JPEG) + 누끼(PNG) + 달력용 썸네일 */
+  function otProcess(file) {
+    return otBitmap(file, OT_MAXEDGE).then(function (bmp) {
+      var base = otCanvas(bmp, true);
+      return otBlob(base, 'image/jpeg', 0.82).then(function (orig) {
+        return otCutout(base).catch(function () { return null; }).then(function (cut) {
+          var tp = otBitmap(cut || orig, OT_THUMB)
+            .then(function (small) {
+              var tc = otCanvas(small, !cut);
+              return otBlob(tc, 'image/webp', 0.86).catch(function () { return otBlob(tc, 'image/png'); });
+            })
+            .catch(function () { return otBlob(base, 'image/png'); });
+          return tp.then(function (thumb) {
+            return { orig: orig, cut: cut, thumb: thumb, w: base.width, h: base.height };
+          });
+        });
       });
-      out[day] = merged;
     });
-    RT_LOGS[mk] = out;
-  }
-  function rtMergeB100(y, obj) {
-    var map = {};
-    var cur = RT_B100[y] || {};
-    Object.keys(cur).forEach(function (k) { map[k] = cur[k]; });
-    Object.keys(obj || {}).forEach(function (n) {
-      var r = obj[n];
-      if (!r || typeof r !== 'object' || typeof r.t !== 'string' || !r.t.trim()) return;
-      var c = map[n];
-      if (!c || (Number(r.u) || 0) > (Number(c.u) || 0)) map[n] = r;
-    });
-    RT_B100[y] = map;
-  }
-  function rtEnsureMonthRemote(force) {
-    if (!signedIn || !db) return;
-    var mk = rtMK(RT_MONTH);
-    if (RT_MONTHS_LOADED[mk] && !force) return;
-    RT_MONTHS_LOADED[mk] = 1;
-    db.ref(RT_LOG_PATH + '/' + mk).once('value').then(function (snap) {
-      rtMergeLogs(mk, snap.val());
-      rtSaveLocal();
-      if (rtMK(RT_MONTH) === mk) rtRenderOx();
-    }).catch(function () { RT_MONTHS_LOADED[mk] = 0; });
-  }
-  function rtLoadYear(y) {
-    if (!signedIn || !db) return;
-    var k = String(y);
-    db.ref(RT_B100_PATH + '/' + k).once('value').then(function (snap) {
-      rtMergeB100(k, snap.val());
-      RT_YEARS_LOADED[k] = 1;
-      rtSaveLocal();
-      if (String(RT_YEAR) === k) rtRenderB100();
-    }).catch(function () {});
-  }
-  function rtRemoteLoad() {
-    if (!signedIn || !db) { rtNote(); return; }
-    db.ref(RT_HAB_PATH).once('value').then(function (snap) {
-      rtMergeHabits(snap.val());
-      rtSaveLocal();
-      rtRenderAll();
-      rtNote();
-    }).catch(function () { rtNote(); });
-    rtLoadYear(RT_YEAR);
-    rtEnsureMonthRemote(true);
   }
 
-  /* ---------- 매일 O/X 그리기 ---------- */
-  function rtPaintSuggest() {
-    var box = $('#rtSuggest');
+  /* ---------- 화면 ---------- */
+  function otBusy(on, text) {
+    var box = $('#otBusy');
     if (!box) return;
-    box.innerHTML = RT_SUGGEST.map(function (s) {
-      return '<button class="rt-chip" type="button" data-rtqh="' + esc(s) + '">' + esc(s) + '</button>';
-    }).join('');
+    OT_BUSY_N = Math.max(0, OT_BUSY_N + (on ? 1 : -1));
+    var b = box.querySelector('b');
+    if (b && text) b.textContent = text;
+    box.hidden = OT_BUSY_N === 0;
   }
-  function rtRenderQuick() {
-    bubSet('routine', bubRoutine());
-    var box = $('#rtQuick');
-    var isCur = rtIsThisMonth(RT_MONTH);
-    var todayBox = $('#rtTodayBox');
-    if (todayBox) todayBox.hidden = !isCur;
-    if (!isCur || !box) return;
-    var t = new Date();
-    var label = $('#rtTodayLabel');
-    if (label) label.textContent = (t.getMonth() + 1) + '월 ' + t.getDate() + '일 오늘 체크';
-    var mk = rtMK(RT_MONTH);
-    var hs = rtMonthHabits(mk);
-    if (!hs.length) {
-      box.innerHTML = '<span class="rt-quick-empty">습관을 추가하면 여기서 바로 누를 수 있어요</span>';
-      return;
-    }
-    box.innerHTML = hs.map(function (h) {
-      var v = rtDayVal(mk, t.getDate(), h.id);
-      var st = v === 'O' ? '성공' : (v === 'X' ? '실패' : '미체크');
-      return '<button class="rt-q" type="button" data-rtq="' + esc(h.id) + '" aria-label="' + esc(h.n) + ' 오늘 ' + st + '">' +
-        '<span class="rt-qn">' + esc(h.n) + '</span>' +
-        '<span class="rt-qc' + (v ? ' v-' + v.toLowerCase() : '') + '">' + (v || '○') + '</span>' +
-      '</button>';
-    }).join('');
-  }
-  function rtRenderOx(keepScroll) {
-    if (!$('#rtMatrix')) return;
-    var scKeep = $('#rtMatrixScroll');
-    var slKeep = (keepScroll && scKeep) ? scKeep.scrollLeft : null;
-    var mk = rtMK(RT_MONTH), dim = rtDim(RT_MONTH);
-    var isCur = rtIsThisMonth(RT_MONTH);
-    var t = new Date();
-    var ml = $('#rtMonthLabel');
-    if (ml) ml.textContent = RT_MONTH.getFullYear() + '년 ' + (RT_MONTH.getMonth() + 1) + '월';
-
-    rtRenderQuick();
-
-    var hs = rtMonthHabits(mk);
-    var has = hs.length > 0;
-    var card = $('#rtMatrixCard'), empty = $('#rtEmptyCard'), topc = $('#rtTopCard');
-    if (card) card.hidden = !has;
-    if (empty) empty.hidden = has;
-    if (topc) topc.hidden = !has;
-    if (!has) {
-      $('#rtMatrix').innerHTML = '';
-      var tl = $('#rtTopList'); if (tl) tl.innerHTML = '';
-      rtPaintSuggest();
-      return;
-    }
-
-    var head = '<thead><tr><th class="rt-th-h" scope="col"><div class="rt-thh"><span>습관</span></div></th>';
-    for (var d = 1; d <= dim; d++) {
-      head += '<th class="rt-th-d' + (isCur && d === t.getDate() ? ' is-today' : '') + '" scope="col">' + d + '</th>';
-    }
-    head += '<th class="rt-th-s" scope="col">합계</th></tr></thead>';
-
-    var body = '<tbody>';
-    var tops = [];
-    hs.forEach(function (h) {
-      var ok = rtCount(mk, h.id);
-      var pct = Math.round(ok / dim * 100);
-      tops.push({ n: h.n, ok: ok, pct: pct });
-      body += '<tr><th class="rt-h" scope="row">' +
-        '<button class="rt-hname" type="button" data-rthab="' + esc(h.id) + '" title="눌러서 이름 고치기">' + esc(h.n) + '</button></th>';
-      for (var dd = 1; dd <= dim; dd++) {
-        var v = rtDayVal(mk, dd, h.id);
-        body += '<td class="rt-d"><button type="button" class="rt-cell' +
-          (v ? ' v-' + v.toLowerCase() : '') + (isCur && dd === t.getDate() ? ' is-today' : '') +
-          '" data-rtcell="1" data-h="' + esc(h.id) + '" data-d="' + dd +
-          '" aria-label="' + esc(h.n) + ' ' + dd + '일 ' + (v === 'O' ? '성공' : v === 'X' ? '실패' : '미체크') + '">' +
-          (v || '') + '</button></td>';
-      }
-      body += '<td class="rt-s"><div class="rt-sum"><b>' + ok + '<i>/' + dim + '</i></b>' +
-        '<small>(' + pct + '%)</small><span class="rt-bar"><i style="width:' + pct + '%"></i></span></div></td></tr>';
+  function bubOotd() { return OT_BUB || '오늘 옷 기록'; }
+  function otPaintSummary() {
+    var d = new Date(), mk = d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+    var cy = 0, cb = 0;
+    OT.all.forEach(function (r) {
+      if (!r || String(r.date).slice(0, 7) !== mk) return;
+      if (r.kid === 'yun') cy++;
+      else if (r.kid === 'bomi') cb++;
     });
-    body += '</tbody>';
-    $('#rtMatrix').innerHTML = head + body;
+    var ey = $('#otSumY'), eb = $('#otSumB');
+    if (ey) ey.textContent = cy;
+    if (eb) eb.textContent = cb;
+    var my = $('#otSumYM'), mb = $('#otSumBM');
+    if (my) my.textContent = (d.getMonth() + 1) + '월 기록 ' + cy + '일';
+    if (mb) mb.textContent = (d.getMonth() + 1) + '월 기록 ' + cb + '일';
+    OT_BUB = (cy + cb) ? ('윤 ' + cy + ' · 봄 ' + cb) : '오늘 옷 기록';
+    bubSet('ootd', bubOotd());
+  }
 
-    tops.sort(function (a, b) { return b.ok - a.ok || b.pct - a.pct; });
-    var sub = $('#rtTopSub');
-    if (sub) sub.textContent = (RT_MONTH.getMonth() + 1) + '월 ' + dim + '일 기준';
-    var tl2 = $('#rtTopList');
-    if (tl2) {
-      tl2.innerHTML = tops.map(function (x, i) {
-        return '<li class="rt-toprow">' +
-          '<span class="rt-rank' + (i < 3 ? ' r' + (i + 1) : '') + '">' + (i + 1) + '</span>' +
-          '<span class="rt-tl-name">' + esc(x.n) + '</span>' +
-          '<span class="rt-tl-bar"><i style="width:' + x.pct + '%"></i></span>' +
-          '<span class="rt-tl-pct">' + x.pct + '%</span>' +
-          '<span class="rt-tl-cnt">' + x.ok + '/' + dim + '</span>' +
-        '</li>';
-      }).join('');
-    }
-
-    var sc = $('#rtMatrixScroll');
-    if (sc) {
-      if (slKeep !== null) {
-        sc.scrollLeft = slKeep;
-      } else if (isCur) {
-        requestAnimationFrame(function () {
-          var cell = sc.querySelector('.rt-th-d.is-today');
-          if (!cell) return;
-          var cr = cell.getBoundingClientRect(), sr = sc.getBoundingClientRect();
-          var target = (cr.left - sr.left) + sc.scrollLeft - (sc.clientWidth / 2) + (cr.width / 2);
-          sc.scrollLeft = Math.max(0, target);
-        });
+  function otPaintCal() {
+    var grid = $('#otGrid');
+    if (!grid) return;
+    var y = OT.month.getFullYear(), m = OT.month.getMonth();
+    var days = new Date(y, m + 1, 0).getDate();
+    var lead = new Date(y, m, 1).getDay();
+    var today = new Date();
+    var isThisMonth = today.getFullYear() === y && today.getMonth() === m;
+    var html = '', i, d, key, rec, tcls;
+    for (i = 0; i < lead; i++) html += '<span class="ot-cell ot-blank"></span>';
+    for (d = 1; d <= days; d++) {
+      key = y + '-' + pad2(m + 1) + '-' + pad2(d);
+      rec = OT.map[key];
+      tcls = (isThisMonth && today.getDate() === d) ? ' ot-today' : '';
+      if (rec) {
+        html += '<button class="ot-cell ot-has' + tcls + '" type="button" data-otday="' + key + '" aria-label="' + (m + 1) + '월 ' + d + '일 사진 보기">'
+          + '<span class="ot-d">' + d + '</span>'
+          + '<img src="' + otUrl(rec, 'thumb') + '" alt="" class="' + (rec.cut ? 'ot-stick' : 'ot-fill') + '" loading="lazy">'
+          + (rec.memo ? '<span class="ot-memo" aria-hidden="true">✎</span>' : '')
+          + '</button>';
       } else {
-        sc.scrollLeft = 0;
+        html += '<button class="ot-cell' + tcls + '" type="button" data-otday="' + key + '" aria-label="' + (m + 1) + '월 ' + d + '일 사진 넣기">'
+          + '<span class="ot-d">' + d + '</span><span class="ot-plus">＋</span></button>';
       }
     }
-  }
-
-  /* ---------- 올해 100가지 그리기 ---------- */
-  function rtGoalCardHtml(n, g) {
-    var num = rtNum3(n);
-    if (!g || !g.t) {
-      return '<button class="rt-bcard empty" type="button" data-rtgoal="' + n + '">' +
-        '<span class="rt-bnum">' + num + '</span><span class="rt-bt">＋ 목표 적기</span></button>';
-    }
-    var st = rtSt(g.st);
-    var meta = st === 'done'
-      ? (g.d ? String(g.d).slice(5).replace('-', '.') + ' 달성' : '달성')
-      : '미달성';
-    return '<button class="rt-bcard st-' + st + '" type="button" data-rtgoal="' + n + '">' +
-      '<span class="rt-bnum">' + num + '</span>' +
-      '<span class="rt-bst" aria-hidden="true">' + (st === 'done' ? '✓' : '') + '</span>' +
-      '<span class="rt-bt">' + esc(g.t) + '</span>' +
-      '<span class="rt-bm">' + esc(meta) + '</span></button>';
-  }
-  function rtBStatMatch(g) {
-    return RT_BSTAT === 'all' || rtSt(g && g.st) === RT_BSTAT;
-  }
-  function rtRenderB100() {
-    if (!$('#rtCards')) return;
-    var yl = $('#rtYearLabel');
-    if (yl) yl.textContent = RT_YEAR + '년';
-    var map = RT_B100[String(RT_YEAR)] || {};
-    var done = 0, filled = 0;
-    for (var i = 1; i <= 100; i++) {
-      var g = map[i];
-      if (!g || !g.t) continue;
-      filled++;
-      if (rtSt(g.st) === 'done') done++;
-    }
-    if ($('#rtProgN')) $('#rtProgN').textContent = done;
-    if ($('#rtProgBar')) $('#rtProgBar').style.width = done + '%';
-
-    var stHtml = '<button class="rt-bstat' + (RT_BSTAT === 'all' ? ' on' : '') + '" type="button" data-rtbstat="all">전체<span class="n">' + filled + '</span></button>' +
-      '<button class="rt-bstat' + (RT_BSTAT === 'done' ? ' on' : '') + '" type="button" data-rtbstat="done"><i class="rt-lg done"></i>⭕ O<span class="n">' + done + '</span></button>' +
-      '<button class="rt-bstat' + (RT_BSTAT === 'doing' ? ' on' : '') + '" type="button" data-rtbstat="doing"><i class="rt-lg doing"></i>✖️ X<span class="n">' + (filled - done) + '</span></button>';
-    if ($('#rtBStats')) $('#rtBStats').innerHTML = stHtml;
-
-    var rows = '';
-    for (var n = 1; n <= 100; n++) {
-      var gg = map[n];
-      if (!rtBStatMatch(gg)) continue;
-      rows += rtGoalCardHtml(n, gg);
-    }
-    if (!rows) {
-      rows = '<p class="rt-cards-empty">' + (RT_BSTAT === 'all' ? '아직 적은 목표가 없어요' : '이 상태인 목표가 아직 없어요') + '</p>';
-    }
-    if (RT_BSTAT === 'doing') {
-      rows += '<button class="rt-bcard empty rt-badd" type="button" data-rtbadd="1">' +
-        '<span class="rt-bt">＋ 새 목표 추가</span></button>';
-    }
-    if ($('#rtCards')) $('#rtCards').innerHTML = rows;
-
-    var gr = '';
-    for (var n2 = 1; n2 <= 100; n2++) {
-      var g2 = map[n2];
-      var dimc = rtBStatMatch(g2) ? '' : ' dim';
-      if (g2 && g2.t) {
-        var s2 = rtSt(g2.st);
-        gr += '<button type="button" class="rt-gcell st-' + s2 + dimc + '" data-rtgoal="' + n2 +
-          '" title="' + esc(rtNum3(n2) + ' ' + g2.t + ' · ' + (s2 === 'done' ? 'O 달성' : 'X 미달성')) + '">' + n2 + '</button>';
-      } else {
-        gr += '<button type="button" class="rt-gcell' + dimc + '" data-rtgoal="' + n2 +
-          '" title="' + rtNum3(n2) + ' 목표 적기">' + n2 + '</button>';
-      }
-    }
-    if ($('#rtGrid100')) $('#rtGrid100').innerHTML = gr;
-
-    /* 5×20 글씨판 — 5열 × 20행, 칸마다 번호·상태 배지·목표 제목(최대 3줄) */
-    var g5 = '';
-    for (var n3 = 1; n3 <= 100; n3++) {
-      var g3 = map[n3];
-      var dim3 = rtBStatMatch(g3) ? '' : ' dim';
-      var t3 = g3 && g3.t ? String(g3.t) : '';
-      if (t3) {
-        var s3 = rtSt(g3.st);
-        g5 += '<button type="button" class="rt-g5c st-' + s3 + dim3 + '" data-rtgoal="' + n3 +
-          '" title="' + esc(rtNum3(n3) + ' ' + t3 + ' · ' + (s3 === 'done' ? 'O 달성' : 'X 미달성')) + '">' +
-          '<span class="rt-g5n">' + n3 + '</span>' +
-          '<span class="rt-g5b" aria-hidden="true">' + (s3 === 'done' ? '✓' : '') + '</span>' +
-          '<span class="rt-g5t">' + esc(t3) + '</span></button>';
-      } else {
-        g5 += '<button type="button" class="rt-g5c' + dim3 + '" data-rtgoal="' + n3 +
-          '" title="' + rtNum3(n3) + ' 목표 적기">' +
-          '<span class="rt-g5n">' + n3 + '</span></button>';
-      }
-    }
-    if ($('#rtGrid5')) $('#rtGrid5').innerHTML = g5;
-    if ($('#rtGrid5Wrap')) $('#rtGrid5Wrap').hidden = RT_BVIEW !== 'g5';
-    if ($('#rtCards')) $('#rtCards').hidden = RT_BVIEW !== 'cards';
-    if ($('#rtGridWrap')) $('#rtGridWrap').hidden = RT_BVIEW !== 'grid';
-    $$('#rtBViewSeg [data-rtbview]').forEach(function (b) {
-      b.classList.toggle('on', b.getAttribute('data-rtbview') === RT_BVIEW);
-    });
-    var bs = $('#rtB100Sub');
-    if (bs) bs.textContent = filled ? filled + '개 적음' : '올해 100가지';
-  }
-
-  function rtRenderSwitch() {
-    $$('[data-rtview]').forEach(function (b) {
-      var on = b.getAttribute('data-rtview') === RT_VIEW;
+    grid.innerHTML = html;
+    var lab = $('#otLabel');
+    if (lab) lab.textContent = y + '년 ' + (m + 1) + '월';
+    var cnt = $('#otMonthN');
+    if (cnt) cnt.textContent = Object.keys(OT.map).length;
+    var kn = $('#otMonthKids');
+    if (kn) kn.textContent = OT_KID[OT.kid].full;
+    $$('.ot-kidsw button').forEach(function (b) {
+      var on = b.dataset.otkid === OT.kid;
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    if ($('#rtOxView')) $('#rtOxView').hidden = RT_VIEW !== 'ox';
-    if ($('#rtB100View')) $('#rtB100View').hidden = RT_VIEW !== 'b100';
-  }
-  function rtRenderAll() {
-    rtRenderSwitch();
-    rtRenderOx();
-    rtRenderB100();
-    rtNote();
   }
 
-  /* ---------- 동작 ---------- */
-  function rtShiftMonth(delta) {
-    RT_MONTH = new Date(RT_MONTH.getFullYear(), RT_MONTH.getMonth() + delta, 1);
-    rtRenderOx();
-    rtEnsureMonthRemote();
-  }
-  function rtShiftYear(delta) {
-    RT_YEAR += delta;
-    rtRenderB100();
-    rtLoadYear(RT_YEAR);
-  }
-  function rtCycle(hid, day) {
-    var mk = rtMK(RT_MONTH);
-    var cur = rtDayVal(mk, day, hid);
-    var nxt = cur === 'O' ? 'X' : (cur === 'X' ? '' : 'O');
-    rtLogSet(mk, day, hid, nxt);
-    rtRenderOx(true);
-  }
-  function rtAddHabit(name) {
-    var n = String(name || '').trim().slice(0, 20);
-    if (!n) { toast('습관 이름을 적어 주세요'); return false; }
-    var dup = RT_HABITS.filter(function (h) { return h.n === n; })[0];
-    if (dup) { toast('이미 있는 습관이에요'); return false; }
-    var maxO = 0;
-    RT_HABITS.forEach(function (h) { maxO = Math.max(maxO, Number(h.o) || 0); });
-    var h = {
-      id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
-      n: n, o: maxO + 1, f: rtMK(RT_MONTH), u: Date.now()
-    };
-    RT_HABITS.push(h);
-    rtSaveLocal();
-    rtPushHabit(h);
-    rtRenderOx();
-    toast('"' + n + '" 습관을 시작했어요');
-    return true;
-  }
-  function rtRenameHabit(id, name) {
-    var h = RT_HABITS.filter(function (x) { return x.id === id; })[0];
-    if (!h) return false;
-    var n = String(name || '').trim().slice(0, 20);
-    if (!n) { toast('습관 이름을 적어 주세요'); return false; }
-    h.n = n;
-    h.u = Date.now();
-    rtSaveLocal();
-    rtPushHabit(h);
-    rtRenderOx();
-    toast('이름을 고쳤어요');
-    return true;
-  }
-  function rtDeleteHabit(id) {
-    var h = RT_HABITS.filter(function (x) { return x.id === id; })[0];
-    if (!h) return;
-    RT_HABITS = RT_HABITS.filter(function (x) { return x.id !== id; });
-    Object.keys(RT_LOGS).forEach(function (mk) {
-      Object.keys(RT_LOGS[mk]).forEach(function (day) {
-        delete RT_LOGS[mk][day][id];
-        if (!Object.keys(RT_LOGS[mk][day]).length) delete RT_LOGS[mk][day];
-      });
-      if (!Object.keys(RT_LOGS[mk]).length) delete RT_LOGS[mk];
+  /* 지금 달력(아이·달)의 기록만 OT.map 에 담습니다 */
+  function otIndex() {
+    var mk = OT.month.getFullYear() + '-' + pad2(OT.month.getMonth() + 1);
+    OT.map = {};
+    OT.all.forEach(function (r) {
+      if (!r || r.kid !== OT.kid) return;
+      if (String(r.date).slice(0, 7) !== mk) return;
+      OT.map[r.date] = r;
     });
-    rtSaveLocal();
-    if (signedIn && db) {
-      db.ref(RT_HAB_PATH + '/' + id).remove().catch(function () {
-        toast('가족 앱에서 지우지 못했어요 · 잠시 뒤 다시');
-      });
-    } else rtNote();
-    rtRenderOx();
-    toast('습관을 지웠어요');
   }
-
-  /* ---------- 습관 시트 ---------- */
-  function rtPaintHabitChips() {
-    var box = $('#rtHabitChips');
-    if (!box) return;
-    box.innerHTML = RT_SUGGEST.map(function (s) {
-      return '<button class="rt-catchip" type="button" data-rtfill-habit="' + esc(s) + '">' + esc(s) + '</button>';
-    }).join('');
-  }
-  /* 시트 열기 — 뒤로가기(popstate)가 시트를 닫도록 history 칸을 하나 밀어 둡니다 */
-  function rtOpenSheet(id) {
-    var el = $('#' + id);
-    if (!el) return;
-    el.hidden = false;
-    if (RT_SHEET_PUSHED) return;
-    try {
-      history.pushState({ rtSheet: id }, '', location.pathname + location.search + location.hash);
-      RT_SHEET_PUSHED = true;
-    } catch (e) { RT_SHEET_PUSHED = false; }
-  }
-  function rtOpenHabit(id) {
-    RT_HAB_EDIT = id || null;
-    var h = id ? RT_HABITS.filter(function (x) { return x.id === id; })[0] : null;
-    $('#rtHabitTitle').textContent = h ? '습관 고치기' : '습관 추가';
-    $('#rtHabitName').value = h ? h.n : '';
-    $('#rtHabitDel').hidden = !h;
-    rtPaintHabitChips();
-    rtOpenSheet('rtHabitSheet');
-    setTimeout(function () { try { $('#rtHabitName').focus(); } catch (e) {} }, 120);
-  }
-
-  /* ---------- 100 시트 ---------- */
-  function rtPaintGoalPicks() {
-    $$('#rtGoalStatus [data-rtstatus]').forEach(function (b) {
-      b.classList.toggle('on', b.getAttribute('data-rtstatus') === rtSt(RT_GOAL.st));
+  function otReload() {
+    return otDbAll().then(function (rows) {
+      OT.all = (rows || []).filter(function (r) { return r && r.id; });
+      OT.ready = true;
+      otIndex();
+      otPaintSummary();
+      if ($('#otCal') && !$('#otCal').hidden) otPaintCal();
+      return OT.all;
+    }).catch(function () {
+      OT.all = [];
+      OT.ready = true;
+      otPaintSummary();
+      return [];
     });
-    var isDone = rtSt(RT_GOAL.st) === 'done';
-    $('#rtGoalDateWrap').hidden = !isDone;
-    if (isDone && !$('#rtGoalDate').value) $('#rtGoalDate').value = todayKey();
   }
-  function rtOpenGoal(num) {
-    RT_GOAL_NUM = num;
-    var g = (RT_B100[String(RT_YEAR)] || {})[num] || null;
-    RT_GOAL = { st: rtSt(g && g.st) };
-    $('#rtGoalNum').textContent = rtNum3(num) + ' / 100';
-    $('#rtGoalTitle').textContent = g ? '목표 고치기' : '목표 적기';
-    $('#rtGoalText').value = g ? (g.t || '') : '';
-    $('#rtGoalDate').value = (g && g.d) ? g.d : '';
-    $('#rtGoalDel').hidden = !g;
-    rtPaintGoalPicks();
-    rtOpenSheet('rtGoalSheet');
-    setTimeout(function () { try { $('#rtGoalText').focus(); } catch (e) {} }, 120);
+
+  function otShowEntry() {
+    var e = $('#otEntry'), c = $('#otCal');
+    if (e) e.hidden = false;
+    if (c) c.hidden = true;
   }
-  function rtCloseSheets(fromPop) {
-    var a = $('#rtHabitSheet'), b = $('#rtGoalSheet');
-    var wasOpen = !!((a && !a.hidden) || (b && !b.hidden));
-    if (a) a.hidden = true;
-    if (b) b.hidden = true;
-    if (!RT_SHEET_PUSHED) { return; }
-    RT_SHEET_PUSHED = false;
-    if (fromPop !== true && wasOpen) {
-      try { history.back(); } catch (e) {}
+  function otShowCal(kid, push) {
+    if (kid && OT_KID[kid]) OT.kid = kid;
+    $('#otEntry').hidden = true;
+    $('#otCal').hidden = false;
+    otIndex();
+    otPaintCal();
+    if (push && !OT_CAL_PUSHED) {
+      try {
+        history.pushState({ otCal: OT.kid }, '', location.pathname + location.search + location.hash);
+        OT_CAL_PUSHED = true;
+      } catch (e) { OT_CAL_PUSHED = false; }
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  /* 다른 탭으로 갈 때 쌓아 둔 층을 한 번에 걷고 입구로 되돌립니다 */
+  function otLeaveForTab() {
+    var drop = 0;
+    if (OT_MODAL_PUSHED) { OT_MODAL_PUSHED = false; drop++; }
+    if (OT_CAL_PUSHED) { OT_CAL_PUSHED = false; drop++; }
+    if (OT_VIEW) {
+      OT_VIEW = null;
+      OT_SHOW_ORIG = false;
+      var mo = $('#otModal');
+      if (mo) mo.hidden = true;
+      document.body.classList.remove('oton');
+    }
+    otShowEntry();
+    if (drop) { try { history.go(-drop); } catch (e) {} }
+  }
+
+  /* ---------- 사진 담기 ---------- */
+  function otPick(kid, date) {
+    OT_FILE_ARG = { kid: kid, date: date };
+    var inp = $('#otFile');
+    if (!inp) return;
+    try { inp.value = ''; } catch (e) {}
+    inp.click();
+  }
+  function otTake(file, kid, date) {
+    if (!file) return;
+    if (!/^image\//.test(file.type || '')) { toast('사진 파일만 담을 수 있어요'); return; }
+    otBusy(true, '✂️ 배경 지우는 중…');
+    otProcess(file).then(function (p) {
+      var id = kid + ':' + date;
+      var old = null;
+      for (var i = 0; i < OT.all.length; i++) if (OT.all[i].id === id) { old = OT.all[i]; break; }
+      var rec = {
+        id: id, kid: kid, date: date,
+        memo: old ? (old.memo || '') : '',
+        ts: Date.now(), w: p.w, h: p.h,
+        orig: p.orig, cut: p.cut, thumb: p.thumb
+      };
+      return otDbPut(rec).then(function () {
+        otDropUrls(id);
+        var idx = -1;
+        for (var j = 0; j < OT.all.length; j++) if (OT.all[j].id === id) { idx = j; break; }
+        if (idx >= 0) OT.all[idx] = rec; else OT.all.push(rec);
+        /* 담은 날이 보이게 그 달로 이동 */
+        var vm = OT.month.getFullYear() + '-' + pad2(OT.month.getMonth() + 1);
+        if (date.slice(0, 7) !== vm) {
+          var pd = parseKey(date);
+          OT.month = new Date(pd.getFullYear(), pd.getMonth(), 1);
+        }
+        otIndex();
+        otPaintSummary();
+        otPaintCal();
+        if (p.cut) toast('✂️ 누끼로 담았어요 · ' + OT_KID[kid].full + ' OOTD');
+        else toast('사진을 담았어요 · 배경 지우기는 다음에 다시 해 볼게요');
+      });
+    }).catch(function () {
+      toast('사진을 담지 못했어요 · 다시 시도해 주세요');
+    }).then(function () { otBusy(false); });
+  }
+
+  /* ---------- 크게 보기 모달 ---------- */
+  function otOpenModal(key) {
+    var rec = OT.map[key];
+    if (!rec) return;
+    OT_VIEW = key;
+    OT_SHOW_ORIG = false;
+    OT_DEL_ARMED = false;
+    otPaintModal();
+    $('#otModal').hidden = false;
+    document.body.classList.add('oton');
+    if (!OT_MODAL_PUSHED) {
+      try {
+        history.pushState({ otModal: 1 }, '', location.pathname + location.search + location.hash);
+        OT_MODAL_PUSHED = true;
+      } catch (e) { OT_MODAL_PUSHED = false; }
     }
   }
+  function otPaintModal() {
+    var rec = OT.map[OT_VIEW];
+    if (!rec) return;
+    var d = parseKey(rec.date);
+    $('#otmTitle').textContent = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 · ' + OT_KID[rec.kid].full;
+    var useCut = !!(rec.cut && !OT_SHOW_ORIG);
+    var img = $('#otmImg');
+    img.src = otUrl(rec, useCut ? 'cut' : 'orig');
+    img.className = useCut ? 'otm-cut' : 'otm-orig';
+    var tg = $('#otmToggle');
+    if (tg) tg.hidden = !rec.cut;
+    $('#otmCut').classList.toggle('on', useCut);
+    $('#otmOrig').classList.toggle('on', !useCut);
+    $('#otmMemo').value = rec.memo || '';
+    var del = $('#otmDel');
+    del.textContent = '삭제';
+    del.classList.remove('arm');
+  }
+  function otCloseModal(fromPop) {
+    if (!OT_VIEW) return;
+    var rec = OT.map[OT_VIEW];
+    var memoEl = $('#otmMemo');
+    var memo = memoEl ? memoEl.value.trim().slice(0, 40) : '';
+    var drop = (OT_MODAL_PUSHED && fromPop !== true) ? 1 : 0;
+    OT_MODAL_PUSHED = false;
+    OT_VIEW = null;
+    OT_SHOW_ORIG = false;
+    OT_DEL_ARMED = false;
+    $('#otModal').hidden = true;
+    document.body.classList.remove('oton');
+    if (rec && memo !== (rec.memo || '')) {
+      rec.memo = memo;
+      otDbPut(rec).then(function () { if ($('#otCal') && !$('#otCal').hidden) otPaintCal(); }).catch(function () {});
+    }
+    if (drop) { try { history.go(-drop); } catch (e) {} }
+  }
 
-  /* ---------- 이벤트 ---------- */
-  function rtBind() {
-    var pane = $('#pane-routine100');
+  /* ---------- 한 달 모아보기 이미지 ---------- */
+  function otRoundRect(g, x, y, w, h, r) {
+    if (g.roundRect) { g.beginPath(); g.roundRect(x, y, w, h, r); return; }
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+  function otSaveMonth() {
+    var y = OT.month.getFullYear(), m = OT.month.getMonth();
+    var mk = y + '-' + pad2(m + 1);
+    var days = new Date(y, m + 1, 0).getDate();
+    var lead = new Date(y, m, 1).getDay();
+    var rows = Math.ceil((lead + days) / 7);
+    var W = 1080, PAD = 54, GAP = 12;
+    var cw = (W - PAD * 2 - GAP * 6) / 7;
+    var chh = Math.round(cw * 1.16);
+    var headH = 168, wdH = 46;
+    var H = Math.round(headH + wdH + rows * (chh + GAP) + 86);
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var g = c.getContext('2d');
+    g.fillStyle = '#FDF9F2'; g.fillRect(0, 0, W, H);
+
+    var list = [];
+    for (var d = 1; d <= days; d++) {
+      var key = mk + '-' + pad2(d);
+      if (OT.map[key]) list.push(key);
+    }
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.fillStyle = '#7A5A44';
+    g.font = '400 50px "Jua","Noto Sans KR",sans-serif';
+    g.fillText(OT_KID[OT.kid].full + ' OOTD', PAD, 84);
+    g.font = '400 30px "Jua","Noto Sans KR",sans-serif';
+    g.fillStyle = '#A8907B';
+    g.fillText(y + '년 ' + (m + 1) + '월 · ' + list.length + '일 기록', PAD, 128);
+
+    var WD7 = ['일', '월', '화', '수', '목', '금', '토'];
+    g.font = '400 24px "Jua","Noto Sans KR",sans-serif';
+    g.textAlign = 'center';
+    for (var i = 0; i < 7; i++) {
+      g.fillStyle = i === 0 ? '#D89AA4' : (i === 6 ? '#93AECB' : '#B5A091');
+      g.fillText(WD7[i], PAD + i * (cw + GAP) + cw / 2, headH + 26);
+    }
+    g.textAlign = 'left';
+
+    var imgs = {};
+    return Promise.all(list.map(function (k) {
+      var rec = OT.map[k];
+      var src = rec.cut || rec.orig || rec.thumb;
+      return otBitmap(src, 420).then(function (bmp) { imgs[k] = bmp; }).catch(function () { imgs[k] = null; });
+    })).then(function () {
+      var today = new Date();
+      for (var d2 = 1; d2 <= days; d2++) {
+        var idx = lead + d2 - 1;
+        var col = idx % 7, row = Math.floor(idx / 7);
+        var x = PAD + col * (cw + GAP);
+        var yTop = headH + wdH + row * (chh + GAP);
+        var key2 = mk + '-' + pad2(d2);
+        var has = !!OT.map[key2];
+        g.fillStyle = has ? '#FFFDF9' : '#FBF4EA';
+        otRoundRect(g, x, yTop, cw, chh, 18);
+        g.fill();
+        g.strokeStyle = has ? '#F0E0CE' : '#F6EADC';
+        g.lineWidth = 2; g.stroke();
+        g.fillStyle = has ? '#8A7361' : '#C9B7A6';
+        g.font = '400 22px "Noto Sans KR",sans-serif';
+        g.fillText(String(d2), x + 12, yTop + 28);
+        var bmp = imgs[key2];
+        if (bmp && bmp.width) {
+          var pad = 8;
+          var aw = cw - pad * 2, ah = chh - pad * 2 - 12;
+          var sc = Math.min(aw / bmp.width, ah / bmp.height);
+          var dw = bmp.width * sc, dh = bmp.height * sc;
+          g.drawImage(bmp, x + (cw - dw) / 2, yTop + chh - pad - dh, dw, dh);
+        }
+        if (today.getFullYear() === y && today.getMonth() === m && today.getDate() === d2) {
+          g.strokeStyle = '#E7B9C4'; g.lineWidth = 3;
+          otRoundRect(g, x, yTop, cw, chh, 18);
+          g.stroke();
+        }
+      }
+      g.textAlign = 'center';
+      g.fillStyle = '#BDAA99';
+      g.font = '400 22px "Noto Sans KR",sans-serif';
+      g.fillText('은혜의 하핑 비서실 · 사진은 이 폰 안에만 보관돼요', W / 2, H - 34);
+      g.textAlign = 'left';
+      Object.keys(imgs).forEach(function (k) {
+        if (imgs[k] && imgs[k].close) { try { imgs[k].close(); } catch (e) {} }
+      });
+      return otBlob(c, 'image/png').then(function (blob) {
+        var u = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = u;
+        a.download = 'ootd-' + OT.kid + '-' + y + pad2(m + 1) + '.png';
+        document.body.appendChild(a);
+        a.click();
+        try { a.remove(); } catch (e) {}
+        setTimeout(function () { try { URL.revokeObjectURL(u); } catch (e) {} }, 8000);
+        toast('한 달 모아보기를 저장했어요 📸');
+      });
+    }).catch(function () {
+      toast('이미지를 만들지 못했어요 · 다시 시도해 주세요');
+    });
+  }
+
+  /* ---------- 화면 연결 ---------- */
+  (function otBind() {
+    var pane = $('#pane-ootd');
     if (!pane) return;
 
     pane.addEventListener('click', function (e) {
-      var el;
-      if ((el = e.target.closest('[data-rtcell]'))) {
-        rtCycle(el.getAttribute('data-h'), Number(el.getAttribute('data-d')));
-        return;
-      }
-      if ((el = e.target.closest('[data-rtq]'))) {
-        if (rtIsThisMonth(RT_MONTH)) rtCycle(el.getAttribute('data-rtq'), new Date().getDate());
-        return;
-      }
-      if ((el = e.target.closest('[data-rtqh]'))) {
-        rtAddHabit(el.getAttribute('data-rtqh'));
-        return;
-      }
-      if ((el = e.target.closest('[data-rtadd]'))) {
-        rtOpenHabit(null);
-        return;
-      }
-      if ((el = e.target.closest('[data-rthab]'))) {
-        rtOpenHabit(el.getAttribute('data-rthab'));
-        return;
-      }
-      if ((el = e.target.closest('[data-rtview]'))) {
-        RT_VIEW = el.getAttribute('data-rtview');
-        rtRenderAll();
-        return;
-      }
-      if ((el = e.target.closest('[data-rtbview]'))) {
-        RT_BVIEW = el.getAttribute('data-rtbview');
-        rtRenderB100();
-        return;
-      }
-      if ((el = e.target.closest('[data-rtbstat]'))) {
-        RT_BSTAT = el.getAttribute('data-rtbstat');
-        rtRenderB100();
-        return;
-      }
-      if ((el = e.target.closest('[data-rtbadd]'))) {
-        var free = 1;
-        var mp = RT_B100[String(RT_YEAR)] || {};
-        while (free <= 100 && mp[free] && mp[free].t) free++;
-        if (free > 100) { toast('100칸이 모두 찼어요 🎉'); return; }
-        rtOpenGoal(free);
-        return;
-      }
-      if ((el = e.target.closest('[data-rtgoal]'))) {
-        rtOpenGoal(Number(el.getAttribute('data-rtgoal')));
-        return;
-      }
+      var b = e.target.closest ? e.target.closest('[data-otkid]') : null;
+      if (!b || !pane.contains(b)) return;
+      otShowCal(b.dataset.otkid, true);
     });
 
-    var prev = $('#rtPrev'); if (prev) prev.addEventListener('click', function () { rtShiftMonth(-1); });
-    var next = $('#rtNext'); if (next) next.addEventListener('click', function () { rtShiftMonth(1); });
-    var yp = $('#rtYearPrev'); if (yp) yp.addEventListener('click', function () { rtShiftYear(-1); });
-    var yn = $('#rtYearNext'); if (yn) yn.addEventListener('click', function () { rtShiftYear(1); });
-    var conn = $('#rtConnect');
-    if (conn) conn.addEventListener('click', function () {
-      goTab('today');
-      toast('요약 탭에서 가족 암호를 한 번만 넣어 주세요');
+    var exit = $('#otExit');
+    if (exit) exit.addEventListener('click', function () {
+      var drop = OT_CAL_PUSHED ? 1 : 0;
+      OT_CAL_PUSHED = false;
+      otShowEntry();
+      if (drop) { try { history.go(-drop); } catch (e) {} }
     });
 
-    $$('[data-rtclose]').forEach(function (b) { b.addEventListener('click', rtCloseSheets); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') rtCloseSheets(); });
-    window.addEventListener('popstate', function () {
-      if (RT_SHEET_PUSHED) rtCloseSheets(true);
+    var prev = $('#otPrev'), next = $('#otNext');
+    if (prev) prev.addEventListener('click', function () {
+      OT.month = new Date(OT.month.getFullYear(), OT.month.getMonth() - 1, 1);
+      otIndex(); otPaintCal();
+    });
+    if (next) next.addEventListener('click', function () {
+      OT.month = new Date(OT.month.getFullYear(), OT.month.getMonth() + 1, 1);
+      otIndex(); otPaintCal();
     });
 
-    var hf = $('#rtHabitForm');
-    if (hf) hf.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var v = String($('#rtHabitName').value || '').trim();
-      if (!v) { toast('습관 이름을 적어 주세요'); return; }
-      var ok = RT_HAB_EDIT ? rtRenameHabit(RT_HAB_EDIT, v) : rtAddHabit(v);
-      if (ok) rtCloseSheets();
+    var addT = $('#otAddToday');
+    if (addT) addT.addEventListener('click', function () {
+      var t = todayKey();
+      if (OT.map[t]) { otOpenModal(t); return; }
+      otPick(OT.kid, t);
     });
-    var hd = $('#rtHabitDel');
-    if (hd) hd.addEventListener('click', function () {
-      if (!RT_HAB_EDIT) return;
-      var h = RT_HABITS.filter(function (x) { return x.id === RT_HAB_EDIT; })[0];
-      if (!h) return;
-      if (!window.confirm('"' + h.n + '" 습관을 지울까요?\n이 습관의 O/X 기록도 함께 지워져요.')) return;
-      rtDeleteHabit(RT_HAB_EDIT);
-      rtCloseSheets();
-    });
-    var hc = $('#rtHabitChips');
-    if (hc) hc.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-rtfill-habit]');
+
+    var grid = $('#otGrid');
+    if (grid) grid.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-otday]') : null;
       if (!b) return;
-      $('#rtHabitName').value = b.getAttribute('data-rtfill-habit');
-      try { $('#rtHabitName').focus(); } catch (er) {}
+      var key = b.dataset.otday;
+      if (OT.map[key]) { otOpenModal(key); return; }
+      if (key > todayKey()) { toast('아직 오지 않은 날이에요'); return; }
+      otPick(OT.kid, key);
     });
 
-    var gf = $('#rtGoalForm');
-    if (gf) gf.addEventListener('submit', function (e) {
-      e.preventDefault();
-      if (!RT_GOAL_NUM) return;
-      var t = String($('#rtGoalText').value || '').trim().slice(0, 60);
-      if (!t) { toast('목표를 적어 주세요'); return; }
-      var obj = { t: t, st: rtSt(RT_GOAL.st), u: Date.now() };
-      if (rtSt(RT_GOAL.st) === 'done') obj.d = $('#rtGoalDate').value || todayKey();
-      rtPutGoal(RT_GOAL_NUM, obj);
-      rtCloseSheets();
-      rtRenderB100();
-      toast(RT_GOAL.st === 'done' ? '달성! 정말 잘했어요 🎉' : '목표를 저장했어요');
+    var inp = $('#otFile');
+    if (inp) inp.addEventListener('change', function () {
+      var f = this.files && this.files[0];
+      var arg = OT_FILE_ARG;
+      OT_FILE_ARG = null;
+      if (!f || !arg) return;
+      otTake(f, arg.kid, arg.date);
     });
-    var gd = $('#rtGoalDel');
-    if (gd) gd.addEventListener('click', function () {
-      if (!RT_GOAL_NUM) return;
-      if (!window.confirm('이 목표를 지울까요?')) return;
-      rtPutGoal(RT_GOAL_NUM, null);
-      rtCloseSheets();
-      rtRenderB100();
-      toast('목표를 지웠어요');
-    });
-    $$('#rtGoalStatus [data-rtstatus]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        RT_GOAL.st = rtSt(b.getAttribute('data-rtstatus'));
-        rtPaintGoalPicks();
-      });
-    });
-    var gt = $('#rtGoalToday');
-    if (gt) gt.addEventListener('click', function () { $('#rtGoalDate').value = todayKey(); });
 
-    /* 루틴·100 탭을 열 때마다 오늘 날짜·기록을 새로 그려요 */
+    var saveM = $('#otSaveMonth');
+    if (saveM) saveM.addEventListener('click', function () { otSaveMonth(); });
+
+    $$('[data-otclose]').forEach(function (el) {
+      el.addEventListener('click', function () { otCloseModal(false); });
+    });
+    var cutB = $('#otmCut'), origB = $('#otmOrig');
+    if (cutB) cutB.addEventListener('click', function () { OT_SHOW_ORIG = false; otPaintModal(); });
+    if (origB) origB.addEventListener('click', function () { OT_SHOW_ORIG = true; otPaintModal(); });
+
+    var swap = $('#otmSwap');
+    if (swap) swap.addEventListener('click', function () {
+      var rec = OT.map[OT_VIEW];
+      if (!rec) return;
+      var kid = rec.kid, date = rec.date;
+      otCloseModal(false);
+      setTimeout(function () { otPick(kid, date); }, 240);
+    });
+
+    var del = $('#otmDel');
+    if (del) del.addEventListener('click', function () {
+      var rec = OT.map[OT_VIEW];
+      if (!rec) return;
+      if (!OT_DEL_ARMED) {
+        OT_DEL_ARMED = true;
+        del.textContent = '한 번 더 누르면 삭제';
+        del.classList.add('arm');
+        setTimeout(function () {
+          if (!OT_VIEW) return;
+          OT_DEL_ARMED = false;
+          del.textContent = '삭제';
+          del.classList.remove('arm');
+        }, 3200);
+        return;
+      }
+      OT_DEL_ARMED = false;
+      var id = rec.id, kid = rec.kid, date = rec.date;
+      otDbDel(id).then(function () {
+        otDropUrls(id);
+        OT.all = OT.all.filter(function (r) { return r.id !== id; });
+        otCloseModal(false);
+        otIndex();
+        otPaintCal();
+        otPaintSummary();
+        var pd = parseKey(date);
+        toast(OT_KID[kid].full + ' ' + (pd.getMonth() + 1) + '월 ' + pd.getDate() + '일 사진을 지웠어요');
+      }).catch(function () { toast('지우지 못했어요 · 다시 시도해 주세요'); });
+    });
+
+    var mSave = $('#otmSave');
+    if (mSave) mSave.addEventListener('click', function () { otCloseModal(false); });
+
+    window.addEventListener('popstate', function (e) {
+      var st = e.state || history.state || {};
+      if (st && st.otModal) { OT_MODAL_PUSHED = true; return; }
+      if (OT_MODAL_PUSHED) { otCloseModal(true); return; }
+      if (st && st.otCal) { OT_CAL_PUSHED = true; return; }
+      if (OT_CAL_PUSHED) {
+        OT_CAL_PUSHED = false;
+        otShowEntry();
+      }
+    });
+
     $$('.tab').forEach(function (b) {
-      if (b.dataset.tab === 'routine100') b.addEventListener('click', function () { rtRenderAll(); });
+      if (b.dataset.tab === 'ootd') b.addEventListener('click', function () { otReload(); });
     });
-  }
 
-  rtLoadLocal();
-  rtBind();
-  rtRenderAll();
-  rtNote();
+    otReload();
+    otShowEntry();
+  })();
 
   /* ============================================================
      🎁 기프티콘 보관함 — 사진·쿠폰번호는 이 폰(localStorage)에 저장
@@ -6402,7 +6405,7 @@
   window.addEventListener('popstate', function (e) {
     var st = e.state || history.state;
     /* 시트·인앱 뷰어가 자기 칸을 밀어 둔 경우 — 그 칸이 빠졌으니 화면은 각자 닫았습니다 */
-    if (st && (st.hapingGuard || st.trDetail || st.trSheet || st.rtSheet || st.gfModal || st.officeApp || st.wbDetail)) {
+    if (st && (st.hapingGuard || st.trDetail || st.trSheet || st.otCal || st.otModal || st.gfModal || st.officeApp || st.wbDetail)) {
       if (st.hapingGuard) NAV_GUARD = true;
       return;
     }
