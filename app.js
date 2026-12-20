@@ -86,6 +86,61 @@
   $('#todayLine').textContent = (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' +
     WD[now.getDay()] + '요일 · 하핑이가 챙길게요';
 
+  /* 1-a2. 🎄 겨울방학 디데이 배너 (12-21) — 오늘 날짜 기준 자동
+     · 방학식 2026-12-24(목) · 개학식 2027-01-28(목) · 종업식 2027-02-12(금)
+     · 화면 표시만 — 저장·전송 없음 */
+  (function () {
+    var el = $('#winterDday'); if (!el) return;
+    function dayNum(y, m, d) { return Math.round(Date.UTC(y, m - 1, d) / 86400000); }
+    var START = dayNum(2026, 12, 24), BACK = dayNum(2027, 1, 28), END = dayNum(2027, 2, 12);
+    var TOTAL = BACK - START, WEEKDAYS = 0, i;
+    for (i = 0; i < TOTAL; i++) {
+      var wd = new Date((START + i) * 86400000).getUTCDay();
+      if (wd >= 1 && wd <= 5) WEEKDAYS++;
+    }
+    var tn = new Date();
+    var t = dayNum(tn.getFullYear(), tn.getMonth() + 1, tn.getDate());
+    if (t > END) { el.hidden = true; return; }
+    var icon, badge, isLong = false, title, hl;
+    if (t < START) {
+      var dd = START - t;
+      icon = '❄️'; badge = 'D-' + dd; title = '겨울방학 D-' + dd + ' · 12월 24일(목) 방학식!'; hl = 'start';
+    } else if (t === START) {
+      icon = '❄️'; badge = 'D-DAY'; isLong = true;
+      title = '오늘 방학식! 🎄 · 1월 28일(목) 개학식까지 ' + TOTAL + '일'; hl = 'back';
+    } else if (t < BACK) {
+      var n = t - START, d2 = BACK - t;
+      icon = '❄️'; badge = 'D-' + d2; title = '겨울방학 ' + n + '일째 · 개학까지 D-' + d2; hl = 'back';
+    } else if (t === BACK) {
+      icon = '🎒'; badge = '개학'; isLong = true;
+      title = '오늘 개학식! 🎒 · 종업식까지 D-' + (END - BACK); hl = 'end';
+    } else if (t < END) {
+      var d3 = END - t;
+      icon = '🎒'; badge = 'D-' + d3; title = '종업식 D-' + d3 + ' · 2월 12일(금)'; hl = 'end';
+    } else {
+      icon = '🎓'; badge = '종업'; isLong = true;
+      title = '오늘 종업식! 🎓 · 봄방학 시작'; hl = 'end';
+    }
+    var items = [
+      ['start', '12월 24일(목) 방학식'],
+      ['back', '1월 28일(목) 개학식'],
+      ['end', '2월 12일(금) 종업식']
+    ];
+    var sub = items.map(function (it) {
+      return it[0] === hl ? '<b>' + it[1] + '</b>' : it[1];
+    }).join('<i>·</i>');
+    el.hidden = false;
+    el.innerHTML = '<div class="wdb-in">'
+      + '<div class="wdb-period">방학기간 <b>2026.12.24(목)</b> – <b>2027.01.27(수)</b> · 방학 ' + TOTAL + '일 · 평일 ' + WEEKDAYS + '일</div>'
+      + '<div class="wdb-main">'
+      +   '<span class="wdb-ico" aria-hidden="true">' + icon + '</span>'
+      +   '<div class="wdb-title">' + title + '</div>'
+      +   '<span class="wdb-badge' + (isLong ? ' long' : '') + '">' + badge + '</span>'
+      + '</div>'
+      + '<div class="wdb-sub">' + sub + '</div>'
+      + '</div>';
+  })();
+
   /* 1-b. 오피스 맵 말풍선 움직임 ON/OFF (이 폰에 기억) */
   (function () {
     var MOTION_LS = 'haping_office_motion_v1';

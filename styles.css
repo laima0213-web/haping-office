@@ -1438,3 +1438,29 @@ html,body,body *{font-family:'KyoboHandwriting2019','Dongle',sans-serif !importa
 .trtb-btns button:active{transform:scale(.96)}
 .trtb-btns button:disabled{opacity:.32}
 .trtcard.done .trtname{text-decoration:line-through;color:#9A8574}
+
+/* ---------- 🎄 겨울방학 디데이 배너 (12-21) ---------- */
+.wdb{position:relative;overflow:hidden;padding:13px 15px 12px;
+  background:linear-gradient(125deg,#FFFDF9 0%,#F4F8F3 52%,#EAF2F8 100%);
+  border:1px solid #EDE4D6}
+.wdb[hidden]{display:none!important}
+.wdb-in{position:relative;z-index:1}
+.wdb-period{font-size:11.5px;font-weight:700;color:var(--ink2);letter-spacing:-.2px;line-height:1.35}
+.wdb-period b{color:#C0456A;font-weight:800}
+.wdb-main{display:flex;align-items:center;gap:9px;margin-top:5px}
+.wdb-ico{flex:0 0 30px;font-size:25px;line-height:1;text-align:center}
+.wdb-title{flex:1;min-width:0;font-family:"Jua","Noto Sans KR",sans-serif;font-weight:400;
+  font-size:17px;color:#5E4635;letter-spacing:-.4px;line-height:1.3;word-break:keep-all}
+.wdb-badge{flex:0 0 auto;min-width:56px;padding:6px 12px;border-radius:999px;text-align:center;
+  background:linear-gradient(150deg,#C94A70,#A62C56);color:#fff;font-size:15px;font-weight:800;
+  letter-spacing:-.2px;white-space:nowrap;box-shadow:0 3px 9px rgba(166,44,86,.24)}
+.wdb-badge.long{font-size:13.5px}
+.wdb-sub{margin-top:4px;font-size:11.5px;font-weight:500;color:var(--ink2);line-height:1.4}
+.wdb-sub b{color:#C0456A;font-weight:700}
+.wdb-sub i{font-style:normal;color:var(--ink3);margin:0 3px}
+@media (max-width:374px){
+  .wdb-title{font-size:15.5px}
+  .wdb-badge{font-size:13.5px;min-width:48px;padding:5px 9px}
+  .wdb-badge.long{font-size:12.5px}
+  .wdb-ico{flex-basis:24px;font-size:21px}
+}
