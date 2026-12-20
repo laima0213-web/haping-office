@@ -1262,9 +1262,11 @@ html,body,body *{font-family:'KyoboHandwriting2019','Dongle',sans-serif !importa
 .trnolink:active{background:#F4F9F0}
 .trnolhint{font-size:11.5px;color:#B5A091;padding:5px 2px 1px;line-height:1.3}
 
-/* 지도 타일 톤 — 밝게 살짝 눌러서 시트·카드와 어울리게 */
-.leaflet-container{background:#F2F0EA}
-.trmapbox .leaflet-tile,.trpinbox .leaflet-tile{filter:grayscale(.8) saturate(.25) brightness(1.06) contrast(.94)}
+/* 지도 타일 톤 — 지명 없는 회색 타일에 따뜻한 파스텔 크림빛을 살짝 입혀 시트·카드와 어울리게 */
+.leaflet-container{background:#F7F1E5}
+.trmapbox .leaflet-tile{filter:sepia(.30) saturate(1.08) brightness(1.035) contrast(.97)}
+.trmapbox .leaflet-container{background:#F7F1E5}
+.trpinbox .leaflet-tile{filter:grayscale(.8) saturate(.25) brightness(1.06) contrast(.94)}
 .leaflet-control-attribution{font-size:9px!important;background:rgba(255,253,249,.75)!important;color:#A8907C!important}
 .leaflet-control-attribution a{color:#8A7361!important}
 
@@ -1326,10 +1328,41 @@ html,body,body *{font-family:'KyoboHandwriting2019','Dongle',sans-serif !importa
 .trmaptotal{position:absolute;top:9px;right:9px;z-index:460;background:rgba(255,253,249,.95);border:1px solid #EDE3D4;border-radius:999px;padding:5px 12px 6px;font-family:"Dongle",sans-serif;font-weight:700;font-size:15px;line-height:1;color:#3E6B96;letter-spacing:-.3px;box-shadow:0 3px 10px rgba(90,70,50,.16);pointer-events:none}
 .trmaptotal[hidden]{display:none}
 
-/* 지도 핀 — 번호 + 이름 라벨 */
-.trmk{position:relative;width:26px;height:26px}
-.trmk-num{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-family:"Dongle",sans-serif;font-weight:700;font-size:13px;color:#FFFDF9;line-height:1;border:2.5px solid #FFFDF9;box-shadow:0 3px 8px rgba(90,70,50,.32)}
-.trmk-lb{position:absolute;left:30px;top:50%;transform:translateY(-50%);white-space:nowrap;background:rgba(255,253,249,.96);border-radius:8px;padding:2px 7px 3px;font-family:"Dongle",sans-serif;font-size:12px;line-height:1;color:#5E4635;box-shadow:0 2px 6px rgba(90,70,50,.18);letter-spacing:-.2px}
+/* 지도 핀 — 번호 원 + 장소명 알약 라벨(핀 위/아래/좌우로 겹침 피해 배치) */
+.trmk{position:relative;width:28px;height:28px}
+.trmk-num{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-family:"Noto Sans KR",sans-serif;font-weight:700;font-size:13px;color:#FFFDF9;line-height:1;border:2.5px solid #FFFDF9;box-shadow:0 3px 9px rgba(90,70,50,.34)}
+.trmk-lb{position:absolute;white-space:nowrap;background:rgba(255,253,249,.97);border:1.5px solid #8FB6DE;border-radius:999px;padding:3px 9px 4px;font-family:"Noto Sans KR",sans-serif;font-weight:700;font-size:11.5px;line-height:1.15;color:#5E4635;box-shadow:0 2px 7px rgba(90,70,50,.18);letter-spacing:-.2px}
+.trmk-lb::after{content:"";position:absolute;width:7px;height:7px;background:rgba(255,253,249,.97);border-right:1.5px solid;border-bottom:1.5px solid;border-color:inherit;border-radius:0 0 2px 0}
+.trpin-top .trmk-lb{left:50%;bottom:calc(100% + 7px);transform:translateX(-50%)}
+.trpin-top .trmk-lb::after{left:50%;bottom:-5px;transform:translateX(-50%) rotate(45deg)}
+.trpin-tr .trmk-lb{left:50%;bottom:calc(100% + 7px);transform:translateX(-10%)}
+.trpin-tr .trmk-lb::after{left:32%;bottom:-5px;transform:translateX(-50%) rotate(45deg)}
+.trpin-tl .trmk-lb{left:50%;bottom:calc(100% + 7px);transform:translateX(-90%)}
+.trpin-tl .trmk-lb::after{left:68%;bottom:-5px;transform:translateX(-50%) rotate(45deg)}
+.trpin-bottom .trmk-lb{left:50%;top:calc(100% + 7px);transform:translateX(-50%)}
+.trpin-bottom .trmk-lb::after{left:50%;top:-5px;transform:translateX(-50%) rotate(225deg)}
+.trpin-br .trmk-lb{left:50%;top:calc(100% + 7px);transform:translateX(-10%)}
+.trpin-br .trmk-lb::after{left:32%;top:-5px;transform:translateX(-50%) rotate(225deg)}
+.trpin-bl .trmk-lb{left:50%;top:calc(100% + 7px);transform:translateX(-90%)}
+.trpin-bl .trmk-lb::after{left:68%;top:-5px;transform:translateX(-50%) rotate(225deg)}
+.trpin-right .trmk-lb{left:calc(100% + 7px);top:50%;transform:translateY(-50%)}
+.trpin-right .trmk-lb::after{left:-5px;top:50%;transform:translateY(-50%) rotate(135deg)}
+.trpin-left .trmk-lb{right:calc(100% + 7px);top:50%;transform:translateY(-50%)}
+.trpin-left .trmk-lb::after{right:-5px;top:50%;transform:translateY(-50%) rotate(-45deg)}
+
+/* 지명 없는 타일 위 주요 도시 이름 — 은은한 회색 글씨 */
+.trcity-wrap{width:0!important;height:0!important;overflow:visible}
+.trcity{position:absolute;left:0;top:0;transform:translate(-50%,-50%);white-space:nowrap;font-family:"Noto Sans KR",sans-serif;font-weight:500;font-size:11px;line-height:1;color:#7A8494;opacity:.72;letter-spacing:-.2px;pointer-events:none;text-shadow:0 0 3px rgba(255,253,249,.95),0 0 2px rgba(255,253,249,.95)}
+
+/* 지도 바로 아래 한 줄 동선 요약 바 — ① 우리집 ⋯ 약 76 km ⋯ ② 황룡사 ⋯ ③ 송아카라반 */
+.trroutesum{display:flex;align-items:center;margin:8px 0 0;padding:6px 9px 7px;background:var(--card);border-radius:14px;box-shadow:var(--shadow-s);overflow-x:auto;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.trroutesum[hidden]{display:none}
+.trroutesum::-webkit-scrollbar{display:none}
+.trsum-stop{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto}
+.trsum-stop i{flex:0 0 auto;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-family:"Noto Sans KR",sans-serif;font-weight:700;font-size:9.5px;color:#FFFDF9;line-height:1;border:1.5px solid #FFFDF9;box-shadow:0 1px 3px rgba(90,70,50,.22)}
+.trsum-stop b{font-family:"Noto Sans KR",sans-serif;font-weight:700;font-size:10.5px;line-height:1.2;color:#5E4635;letter-spacing:-.45px}
+.trsum-dash{flex:0 0 auto;width:7px;border-top:1.5px dashed #C9D8E8;margin:0 3px}
+.trsum-km{flex:0 0 auto;font-family:"Noto Sans KR",sans-serif;font-weight:500;font-size:9.5px;line-height:1;color:#8A98A8;letter-spacing:-.3px}
 
 /* 지도 아래 카드 사이 구간 거리 — 세로 연결선 + 알약 배지 */
 .trdist{display:block;position:relative;min-height:24px;padding:0;font-size:0}

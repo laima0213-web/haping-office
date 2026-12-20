@@ -1876,11 +1876,33 @@
   var TR_EX = {};            /* 여행 id → { planB:{text,u}, pack:{ id:{n,d,c,u,x} } } — office_trips/<id>/planB·pack 잎과 같은 모양 */
   var TR_PLAN_T = null, TR_PLAN_SAVED = false;
   var TR_COLORS = ['#E08C9B', '#7FA3C9', '#8DAA7B', '#D9B168', '#A18BBE', '#7FB79A', '#D39B7A'];
-  /* 지도 타일 — OSM 타일에 옅은 회색 필터를 줘서 등고선·색이 적은 미니멀 라이트 맵으로.
-     (CartoDB Positron·Esri Light Gray는 API 키가 필요하거나 확대 시 타일이 비어 OSM을 씁니다) */
-  var TR_TILE = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-  var TR_TILE_ATTR = '© OpenStreetMap contributors';
+  /* 지도 타일 — Esri World Light Gray Base(지명·도로명·일본어 라벨이 전혀 없는 초미니멀 라이트 타일,
+     키 없이 무료). CartoDB Positron No Labels는 API 키를 요구해 2026-12 대체했고,
+     타일이 연달아 실패하면 기존 OSM 타일로 조용히 바꿔요. 네이티브 타일은 z13까지라 그 위는 확대해서 보여 줌 */
+  var TR_TILE = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}';
+  var TR_TILE_ATTR = 'Tiles &copy; Esri';
+  var TR_TILE_OSM = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+  var TR_TILE_OSM_ATTR = '© OpenStreetMap contributors';
+  /* 주요 도시 이름 — 지명 없는 타일 위에 은은하게 얹어 어느 지역인지 알 수 있게 (공개 지명 좌표) */
+  var TR_CITIES = [
+    { n: '서울', lat: 37.5665, lng: 126.9780 }, { n: '부산', lat: 35.1796, lng: 129.0756 },
+    { n: '대구', lat: 35.8714, lng: 128.6014 }, { n: '인천', lat: 37.4563, lng: 126.7052 },
+    { n: '광주', lat: 35.1595, lng: 126.8526 }, { n: '대전', lat: 36.3504, lng: 127.3845 },
+    { n: '울산', lat: 35.5384, lng: 129.3114 }, { n: '세종', lat: 36.4800, lng: 127.2890 },
+    { n: '수원', lat: 37.2636, lng: 127.0286 }, { n: '춘천', lat: 37.8813, lng: 127.7300 },
+    { n: '강릉', lat: 37.7519, lng: 128.8761 }, { n: '청주', lat: 36.6424, lng: 127.4890 },
+    { n: '전주', lat: 35.8242, lng: 127.1480 }, { n: '목포', lat: 34.8118, lng: 126.3922 },
+    { n: '여수', lat: 34.7604, lng: 127.6622 }, { n: '순천', lat: 34.9506, lng: 127.4872 },
+    { n: '안동', lat: 36.5684, lng: 128.7294 }, { n: '포항', lat: 36.0190, lng: 129.3435 },
+    { n: '경주', lat: 35.8562, lng: 129.2247 }, { n: '창원', lat: 35.2281, lng: 128.6811 },
+    { n: '진주', lat: 35.1800, lng: 128.1076 }, { n: '통영', lat: 34.8544, lng: 128.4330 },
+    { n: '거제', lat: 34.8806, lng: 128.6211 }, { n: '밀양', lat: 35.5038, lng: 128.7463 },
+    { n: '양산', lat: 35.3350, lng: 129.0370 }, { n: '김해', lat: 35.2285, lng: 128.8894 },
+    { n: '제주', lat: 33.4996, lng: 126.5312 }, { n: '원주', lat: 37.3422, lng: 127.9202 },
+    { n: '천안', lat: 36.8151, lng: 127.1139 }, { n: '구미', lat: 36.1195, lng: 128.3446 }
+  ];
   var trMainMap = null, trLayer = null, trPinMarks = {}, trFocusPin = null, trEditId = null, trPlaceEdit = null;
+  var trPinList = [], trCityLayer = null, trCityItems = [];
   var trPinMap = null, trPinMarker = null, trPinPos = null, trPlaceDayIdx = 0;
 
   /* 우리집(경남 양산시 동면) — 좌표가 비어 있는 옛 기록도 핀·거리가 되게 이름으로 보강해요 */
@@ -1901,9 +1923,54 @@
     var g = TR_GEO_MAP[trGeoKey(it.n)];
     return g ? { lat: g.lat, lng: g.lng } : null;
   }
-  function trAddTiles(map) {
+  function trAddTiles(map, labelsOk) {
     if (!window.L) return null;
-    return L.tileLayer(TR_TILE, { maxZoom: 19, attribution: TR_TILE_ATTR }).addTo(map);
+    if (labelsOk) return L.tileLayer(TR_TILE_OSM, { maxZoom: 19, attribution: TR_TILE_OSM_ATTR }).addTo(map);
+    var layer = L.tileLayer(TR_TILE, { maxZoom: 19, maxNativeZoom: 13, attribution: TR_TILE_ATTR }).addTo(map);
+    var errs = 0, ok = false, swapped = false;
+    layer.on('tileload', function () { ok = true; });
+    layer.on('tileerror', function () {
+      errs++;
+      if (swapped || ok || errs < 4) return;
+      swapped = true;
+      try { map.removeLayer(layer); } catch (e) {}
+      L.tileLayer(TR_TILE_OSM, { maxZoom: 19, attribution: TR_TILE_OSM_ATTR }).addTo(map);
+    });
+    return layer;
+  }
+  function trAddCities(map) {
+    if (!window.L || !map || trCityLayer) return;
+    if (!map.getPane('trCityPane')) {
+      map.createPane('trCityPane');
+      map.getPane('trCityPane').style.zIndex = 350;
+      map.getPane('trCityPane').style.pointerEvents = 'none';
+    }
+    trCityLayer = L.layerGroup().addTo(map);
+    trCityItems = TR_CITIES.map(function (c) {
+      var mk = L.marker([c.lat, c.lng], {
+        pane: 'trCityPane', interactive: false, keyboard: false,
+        icon: L.divIcon({ className: 'trcity-wrap', html: '<span class="trcity">' + esc(c.n) + '</span>', iconSize: [0, 0], iconAnchor: [0, 0] })
+      }).addTo(trCityLayer);
+      return { n: c.n, lat: c.lat, lng: c.lng, mk: mk };
+    });
+  }
+  function trInkFor(hex) {
+    var h = String(hex || '').replace('#', '');
+    if (h.length !== 6) return '#5E4635';
+    var c = [0, 2, 4].map(function (i) {
+      var v = Math.round(parseInt(h.slice(i, i + 2), 16) * 0.68 + 20);
+      v = Math.max(0, Math.min(255, v)).toString(16);
+      return v.length < 2 ? '0' + v : v;
+    });
+    return '#' + c.join('');
+  }
+  function trPinIcon(p, dir) {
+    return L.divIcon({
+      className: 'trpin-wrap trpin-' + dir,
+      html: '<div class="trmk"><i class="trmk-num" style="background:' + p.col + '">' + p.num + '</i>' +
+        '<b class="trmk-lb" style="color:' + trInkFor(p.col) + ';border-color:' + p.col + '">' + esc(p.lbl) + '</b></div>',
+      iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -16]
+    });
   }
 
   function trWon(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
@@ -2663,7 +2730,7 @@
     var nPlaces = items.filter(function (it) { return it.k !== 'memo'; }).length;
 
     /* 카드 목록 — 카드 사이에 세로 연결선 + ↓ 구간 거리 */
-    var html = '', n = 0, prevPos = null, total = 0, pinned = 0;
+    var html = '', n = 0, prevPos = null, total = 0, pinned = 0, stops = [];
     items.forEach(function (it) {
       if (it.k === 'memo') {
         html += '<div class="trprow plain"><div class="trpmain"><div class="trpnote">' + esc(it.n) + (it.m ? '\n' + esc(it.m) : '') + '</div></div>' +
@@ -2673,14 +2740,17 @@
       n++;
       var pos = trPosOf(it);
       var color = (it.k === 'flight') ? '#7FA3C9' : TR_COLORS[(n - 1) % TR_COLORS.length];
-      var seg = '';
+      var num = (it.k === 'flight' ? '✈' : n);
+      var seg = '', m = null;
       if (pos && prevPos) {
-        var m = trSegKm(prevPos, pos);
+        m = trSegKm(prevPos, pos);
         total += m;
         if (m >= 50) seg = '<div class="trdist"><b>↓ ' + trKmText(m) + '</b></div>';
       }
-      if (pos) { prevPos = pos; pinned++; }
-      var num = (it.k === 'flight' ? '✈' : n);
+      if (pos) {
+        prevPos = pos; pinned++;
+        stops.push({ num: num, name: it.n, color: color, seg: m });
+      }
       var badge = pos
         ? '<button type="button" class="trpnum" data-pgo="' + esc(it.id) + '" style="background:' + color + '" aria-label="' + esc(it.n) + ' 지도에서 보기">' + num + '</button>'
         : '<span class="trpnum" style="background:' + color + '">' + num + '</span>';
@@ -2702,6 +2772,20 @@
     if (!items.length) html = '<p class="trpnone">이 날은 아직 일정이 없어요<br>＋ 장소 추가로 첫 장소를 넣어 보세요</p>';
     $('#tripMapList').innerHTML = html;
 
+    /* 지도 바로 아래 한 줄 동선 요약 — ① 우리집 ⋯ 약 76 km ⋯ ② 황룡사 ⋯ ③ 송아카라반 */
+    var sumBox = $('#tripMapSum');
+    if (sumBox) {
+      if (stops.length > 1) {
+        var sh = '';
+        stops.forEach(function (st, i) {
+          if (i > 0) sh += '<span class="trsum-dash"></span><span class="trsum-km">' + trKmText(st.seg) + '</span><span class="trsum-dash"></span>';
+          sh += '<span class="trsum-stop"><i style="background:' + st.color + '">' + st.num + '</i><b>' + esc(st.name) + '</b></span>';
+        });
+        sumBox.innerHTML = sh;
+        sumBox.hidden = false;
+      } else { sumBox.innerHTML = ''; sumBox.hidden = true; }
+    }
+
     /* 지도 우측 상단 총 거리 배지 */
     var tb = $('#tripMapTotal');
     if (tb) {
@@ -2721,10 +2805,13 @@
         scrollWheelZoom: false, dragging: true, touchZoom: true
       }).setView([36.4, 127.8], 7);
       trAddTiles(trMainMap);
+      trAddCities(trMainMap);
       trLayer = L.layerGroup().addTo(trMainMap);
+      trMainMap.on('zoomend moveend resize', function () { trArrangeLabels(); trPlaceCities(); });
     }
     trLayer.clearLayers();
     trPinMarks = {};
+    trPinList = [];
     var pts = [];
     var seq = 0;
     items.forEach(function (it) {
@@ -2736,27 +2823,26 @@
       var col = (it.k === 'flight') ? '#7FA3C9' : TR_COLORS[(seq - 1) % TR_COLORS.length];
       var nm = String(it.n || '');
       var lbl = nm.length > 11 ? nm.slice(0, 10) + '…' : nm;
-      var ic = L.divIcon({
-        className: 'trpin-wrap',
-        html: '<div class="trmk"><i class="trmk-num" style="background:' + col + '">' + (it.k === 'flight' ? '✈' : seq) + '</i>' +
-          '<b class="trmk-lb">' + esc(lbl) + '</b></div>',
-        iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -14]
-      });
-      trPinMarks[it.id] = L.marker([p.lat, p.lng], { icon: ic }).addTo(trLayer)
+      var pin = { id: it.id, num: it.k === 'flight' ? '✈' : seq, lbl: lbl, col: col, lat: p.lat, lng: p.lng, dir: 'top', mk: null };
+      pin.mk = L.marker([p.lat, p.lng], { icon: trPinIcon(pin, 'top'), zIndexOffset: 500 }).addTo(trLayer)
         .bindPopup('<b>' + esc(it.n) + '</b>' + (it.c ? '<br>' + esc(it.c) : '') + (it.m ? '<br>' + esc(it.m).replace(/\n/g, '<br>') : ''));
+      trPinList.push(pin);
+      trPinMarks[it.id] = pin.mk;
     });
     if (pts.length > 1) {
-      /* 흰 테두리 위에 점선 루트 — 미니멀 타일에서도 잘 보이게 */
-      L.polyline(pts, { color: '#FFFDF9', weight: 7.5, opacity: .92, lineCap: 'round', lineJoin: 'round' }).addTo(trLayer);
-      L.polyline(pts, { color: '#4F86C6', weight: 3, opacity: .92, dashArray: '7 7', lineCap: 'round', lineJoin: 'round' }).addTo(trLayer);
+      /* 흰 테두리 위에 파스텔 블루 점선 루트 — 미니멀 타일에서도 선명하게 */
+      L.polyline(pts, { color: '#FFFDF9', weight: 7.5, opacity: .94, lineCap: 'round', lineJoin: 'round' }).addTo(trLayer);
+      L.polyline(pts, { color: '#76A6D9', weight: 3.2, opacity: .95, dashArray: '7 8', lineCap: 'round', lineJoin: 'round' }).addTo(trLayer);
     }
     var fit = pts.length > 1 ? L.latLngBounds(pts) : null;
     function applyView() {
       if (!trMainMap) return;
       trMainMap.invalidateSize();
       if (pts.length === 1) trMainMap.setView(pts[0], 14);
-      else if (fit) trMainMap.fitBounds(fit, { paddingTopLeft: [34, 56], paddingBottomRight: [34, 34], maxZoom: 14 });
+      else if (fit) trMainMap.fitBounds(fit, { paddingTopLeft: [46, 78], paddingBottomRight: [46, 56], maxZoom: 12 });
       else trMainMap.setView([36.4, 127.8], 7);
+      trArrangeLabels();
+      trPlaceCities();
     }
     function goPin(id) {
       if (!trMainMap) return;
@@ -2772,6 +2858,117 @@
     setTimeout(applyView, 120);
     var emp = $('#tripMapEmpty');
     if (emp) emp.hidden = pts.length > 0;
+  }
+
+  /* 핀 이름 알약이 서로 겹치지 않게 위/아래/좌우·비스듬 위치를 골라요 */
+  function trBoxHit(a, b, m) {
+    m = m == null ? 3 : m;
+    return a.x < b.x + b.w + m && a.x + a.w + m > b.x && a.y < b.y + b.h + m && a.y + a.h + m > b.y;
+  }
+  function trArrangeLabels() {
+    if (!trMainMap || !trPinList.length) return;
+    var size = trMainMap.getSize();
+    if (!size.x || !size.y) return;
+    var cw = size.x, ch = size.y;
+    var pts = trPinList.map(function (p) { return trMainMap.latLngToContainerPoint([p.lat, p.lng]); });
+    var dims = trPinList.map(function (p) {
+      var el = p.mk && p.mk.getElement ? p.mk.getElement() : null;
+      var lb = el ? el.querySelector('.trmk-lb') : null;
+      return {
+        w: lb && lb.offsetWidth ? lb.offsetWidth : Math.max(40, p.lbl.length * 12 + 24),
+        h: lb && lb.offsetHeight ? lb.offsetHeight : 24
+      };
+    });
+    var order = ['top', 'tr', 'tl', 'right', 'left', 'bottom', 'br', 'bl'];
+    function boxFor(dir, cx, cy, w, h) {
+      var gap = 7, r = 14;
+      if (dir === 'top') return { x: cx - w / 2, y: cy - r - gap - h, w: w, h: h };
+      if (dir === 'tr') return { x: cx - w * 0.10, y: cy - r - gap - h, w: w, h: h };
+      if (dir === 'tl') return { x: cx - w * 0.90, y: cy - r - gap - h, w: w, h: h };
+      if (dir === 'bottom') return { x: cx - w / 2, y: cy + r + gap, w: w, h: h };
+      if (dir === 'br') return { x: cx - w * 0.10, y: cy + r + gap, w: w, h: h };
+      if (dir === 'bl') return { x: cx - w * 0.90, y: cy + r + gap, w: w, h: h };
+      if (dir === 'right') return { x: cx + r + gap, y: cy - h / 2, w: w, h: h };
+      return { x: cx - r - gap - w, y: cy - h / 2, w: w, h: h };
+    }
+    var ui = [
+      { x: 6, y: 6, w: 46, h: 76 },                       /* + − 확대 버튼 */
+      { x: cw - 126, y: 4, w: 122, h: 44 },              /* 총 약 N km 배지 */
+      { x: cw - 190, y: ch - 20, w: 188, h: 20 }         /* 지도 저작권 줄 */
+    ];
+    var placed = [];
+    trPinList.forEach(function (p, i) {
+      var cx = pts[i].x, cy = pts[i].y, w = dims[i].w, h = dims[i].h;
+      var bestDir = 'top', bestScore = 1e9;
+      for (var k = 0; k < order.length; k++) {
+        var b = boxFor(order[k], cx, cy, w, h), score = 0;
+        if (b.x < 2 || b.y < 2 || b.x + b.w > cw - 2 || b.y + b.h > ch - 2) score += 100;
+        for (var u = 0; u < ui.length; u++) if (trBoxHit(b, ui[u], 2)) score += 10;
+        for (var j = 0; j < trPinList.length; j++) {
+          if (j === i) continue;
+          if (trBoxHit(b, { x: pts[j].x - 15, y: pts[j].y - 15, w: 30, h: 30 }, 2)) score += 8;
+        }
+        for (var q = 0; q < placed.length; q++) if (trBoxHit(b, placed[q], 2)) score += 20;
+        if (score < bestScore) { bestScore = score; bestDir = order[k]; }
+        if (score === 0) break;
+      }
+      if (p.dir !== bestDir) { p.dir = bestDir; p.mk.setIcon(trPinIcon(p, bestDir)); }
+      placed.push(boxFor(bestDir, cx, cy, w, h));
+    });
+  }
+
+  /* 지명 없는 타일 위 주요 도시 이름 — 핀·라벨·버튼과 겹치면 살짝 밀거나 숨겨요 */
+  function trPlaceCities() {
+    if (!trMainMap || !trCityLayer || !trCityItems.length) return;
+    var size = trMainMap.getSize(), cw = size.x, ch = size.y;
+    if (!cw || !ch) return;
+    var show = trMainMap.getZoom() <= 12.01;
+    var mrect = trMainMap.getContainer().getBoundingClientRect();
+    var boxes = [];
+    if (show) {
+      trPinList.forEach(function (p) {
+        var el = p.mk && p.mk.getElement ? p.mk.getElement() : null;
+        if (!el) return;
+        var r = el.getBoundingClientRect();
+        boxes.push({ x: r.left - mrect.left - 3, y: r.top - mrect.top - 3, w: r.width + 6, h: r.height + 6 });
+        var lb = el.querySelector('.trmk-lb');
+        if (lb) {
+          var lr = lb.getBoundingClientRect();
+          boxes.push({ x: lr.left - mrect.left - 2, y: lr.top - mrect.top - 2, w: lr.width + 4, h: lr.height + 4 });
+        }
+      });
+      ['.leaflet-control-zoom', '#tripMapTotal', '.leaflet-control-attribution'].forEach(function (sel) {
+        var e = document.querySelector('#tripMap ' + sel);
+        if (!e || e.hidden) return;
+        var r = e.getBoundingClientRect();
+        if (!r.width) return;
+        boxes.push({ x: r.left - mrect.left - 2, y: r.top - mrect.top - 2, w: r.width + 4, h: r.height + 4 });
+      });
+    }
+    var shifts = [[0, 0], [0, 17], [0, -17], [-26, 0], [26, 0], [-26, 17], [26, 17], [-26, -17], [26, -17],
+      [0, 34], [0, -34], [0, 46], [0, -46], [-44, 0], [44, 0], [-44, 20], [44, 20], [-44, -20], [44, -20],
+      [-44, 38], [44, 38], [-44, -38], [44, -38], [0, 58], [0, -58]];
+    var placed = [];
+    trCityItems.forEach(function (c) {
+      var el = c.mk && c.mk.getElement ? c.mk.getElement() : null;
+      if (!el) return;
+      if (!show) { el.style.display = 'none'; return; }
+      var pt = trMainMap.latLngToContainerPoint([c.lat, c.lng]);
+      var w = c.n.length * 11 + 6, h = 17, ok = null;
+      for (var s = 0; s < shifts.length && !ok; s++) {
+        var b = { x: pt.x + shifts[s][0] - w / 2, y: pt.y + shifts[s][1] - h / 2, w: w, h: h };
+        if (b.x < 4 || b.y < 4 || b.x + b.w > cw - 4 || b.y + b.h > ch - 4) continue;
+        var bad = false;
+        for (var i = 0; i < boxes.length && !bad; i++) if (trBoxHit(b, boxes[i], 2)) bad = true;
+        for (var j = 0; j < placed.length && !bad; j++) if (trBoxHit(b, placed[j], 4)) bad = true;
+        if (!bad) ok = { b: b, sx: shifts[s][0], sy: shifts[s][1] };
+      }
+      if (!ok) { el.style.display = 'none'; return; }
+      el.style.display = '';
+      var sp = el.querySelector('.trcity');
+      if (sp) sp.style.transform = 'translate(-50%,-50%) translate(' + ok.sx + 'px,' + ok.sy + 'px)';
+      placed.push(ok.b);
+    });
   }
 
   /* ---------- 타임라인 ---------- */
@@ -3016,7 +3213,7 @@
     if (trPinMap) { trPinMap.remove(); trPinMap = null; trPinMarker = null; }
     var center = trPinPos ? [trPinPos.lat, trPinPos.lng] : [36.4, 127.8];
     trPinMap = L.map('pinMap', { zoomControl: true, attributionControl: true }).setView(center, trPinPos ? 14 : 7);
-    trAddTiles(trPinMap);
+    trAddTiles(trPinMap, true);
     if (trPinPos) {
       trPinMarker = L.marker([trPinPos.lat, trPinPos.lng], { draggable: true }).addTo(trPinMap);
       trPinMarker.on('dragend', function () {
