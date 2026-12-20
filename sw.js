@@ -1,5 +1,5 @@
 /* 은혜의 하핑 비서실 — 오프라인 껍데기 캐시 */
-var CACHE = 'haping-office-v56';
+var CACHE = 'haping-office-v57';
 var SHELL = [
   './',
   'index.html',
@@ -13,10 +13,10 @@ var SHELL = [
   'manifest.json',
   'office-map.jpg',
   'assets/ootd-yunbom.png',
-  'icon-192.png?v=cheese1',
-  'icon-512.png?v=cheese1',
-  'icon-180.png?v=cheese1',
-  'icon-maskable-512.png?v=cheese1'
+  'icon-192.png?v=cheese2',
+  'icon-512.png?v=cheese2',
+  'icon-180.png?v=cheese2',
+  'icon-maskable-512.png?v=cheese2'
 ];
 
 self.addEventListener('install', function (e) {
