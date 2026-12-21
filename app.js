@@ -1959,6 +1959,7 @@
   var trMainMap = null, trLayer = null, trPinMarks = {}, trFocusPin = null, trEditId = null, trPlaceEdit = null;
   var trPinList = [], trCityLayer = null, trCityItems = [];
   var trPinMap = null, trPinMarker = null, trPinPos = null, trPlaceDayIdx = 0;
+  var trCostEdit = null, trExtraEdit = null;   /* 금액·지출 시트에서 고치는 중인 항목 */
 
   /* 우리집(경남 양산시 동면) — 좌표가 비어 있는 옛 기록도 핀·거리가 되게 이름으로 보강해요 */
   var TR_HOME = { lat: 35.3318, lng: 129.0273 };
@@ -2084,6 +2085,31 @@
     trEnsureDays(trip);
     return trip.days[Math.min(Math.max(idx, 0), trip.days.length - 1)] || null;
   }
+
+  /* ---------- 💰 여행 예산 · 지출 (해당 여행 잎 안에만: budget · items[].cost · days[].costs) ----------
+     기존 일정·장소·메모·좌표는 그대로 두고 금액 칸만 얹습니다.
+     budget: 총 예산(원, 0/없음이면 미설정) · item.cost·item.cm: 일정 줄 금액·메모
+     day.costs: [{ id, n, cost, m, u }] — 일정에 없던 추가 지출 */
+  function trBudgetOf(trip) { var n = Math.round(Number(trip && trip.budget) || 0); return n > 0 ? n : 0; }
+  function trCostOf(it) { var n = Math.round(Number(it && it.cost) || 0); return n > 0 ? n : 0; }
+  function trDayCosts(day) {
+    if (!day || !Array.isArray(day.costs)) return [];
+    return day.costs.filter(function (x) { return x && typeof x === 'object'; });
+  }
+  function trDaySpent(day) {
+    var sum = 0;
+    ((day && day.items) || []).forEach(function (it) { sum += trCostOf(it); });
+    trDayCosts(day).forEach(function (x) { var c = Math.round(Number(x.cost) || 0); if (c > 0) sum += c; });
+    return sum;
+  }
+  function trSpentOf(trip) {
+    var sum = 0;
+    ((trip && trip.days) || []).forEach(function (d) { sum += trDaySpent(d); });
+    return sum;
+  }
+  function trWonText(v) { return trWon(Math.round(Math.abs(Number(v) || 0))) + '원'; }
+  function trDigits(s) { return String(s == null ? '' : s).replace(/[^\d]/g, '').slice(0, 10); }
+  function trNumOf(s) { return Math.round(Number(trDigits(s)) || 0); }
 
   /* ---------- 저장 ---------- */
   function trValid(t) { return !!t && typeof t.id === 'string' && typeof t.title === 'string'; }
@@ -2632,11 +2658,19 @@
     } else {
       box.innerHTML = list.map(function (t) {
         var past = trIsPast(t);
+        var bud = trBudgetOf(t), spent = trSpentOf(t);
+        var money = '';
+        if (bud > 0 || spent > 0) {
+          money = '<div class="trcard-money">💰 ' + (bud > 0
+            ? '쓴 돈 <b>' + trWon(spent) + '원</b> / 예산 ' + trWon(bud) + '원' + (spent > bud ? ' <em>초과</em>' : '')
+            : '쓴 돈 <b>' + trWon(spent) + '원</b>') + '</div>';
+        }
         return '<button type="button" class="trcard' + (past ? '' : ' now') + '" data-trip="' + esc(t.id) + '">' +
           '<div class="trcard-t"><b>' + esc(t.title) + '</b>' +
             '<span class="trcard-tag' + (past ? ' past' : '') + '">' + (past ? '지난 여행' : '다가오는 여행') + '</span></div>' +
           '<div class="trcard-m">' + esc(trRangeText(t)) + ' · <b>' + esc(trNightsText(t)) + '</b> · 장소 ' + trPlaceCount(t) + '곳</div>' +
           (t.area ? '<div class="trcard-m">📍 ' + esc(t.area) + '</div>' : '') +
+          money +
           (t.memo ? '<div class="trcard-memo">' + esc(t.memo) + '</div>' : '') +
           '<span class="trcard-go">열기 ›</span>' +
         '</button>';
@@ -3076,6 +3110,48 @@
     trRenderDetail();
     toast(hit.dn ? '방문 완료로 표시했어요 ✓' : '완료를 풀었어요');
   }
+  /* ---------- 💰 예산 요약 바 · Day 합계 · 추가 지출 ---------- */
+  function trBudgetHtml(t) {
+    var bud = trBudgetOf(t), spent = trSpentOf(t);
+    if (!bud) {
+      return '<section class="trbud nobud" id="tripBudgetBar">' +
+        '<div class="trbud-top">' +
+          '<div class="trbud-line"><span>총 쓴 돈 <b>' + trWon(spent) + '원</b></span></div>' +
+          '<button type="button" class="trbud-edit" data-tbud="1">예산 설정</button>' +
+        '</div></section>';
+    }
+    var over = spent > bud, rem = bud - spent;
+    var pct = Math.min(100, Math.max(0, Math.round(spent / bud * 100)));
+    return '<section class="trbud' + (over ? ' over' : '') + '" id="tripBudgetBar">' +
+      '<div class="trbud-line">예산 <b>' + trWon(bud) + '원</b> · 쓴 돈 <b>' + trWon(spent) + '원</b> · ' +
+        '<span class="trbud-rem">' + (over ? '초과 <b>' + trWon(-rem) + '원</b>' : '남은 돈 <b>' + trWon(rem) + '원</b>') + '</span></div>' +
+      '<div class="trbud-bot">' +
+        '<div class="trbud-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i></div>' +
+        '<button type="button" class="trbud-edit" data-tbud="1">✏️ 수정</button>' +
+      '</div>' +
+    '</section>';
+  }
+  function trExtrasHtml(day, di) {
+    var xs = trDayCosts(day);
+    var h = '';
+    if (xs.length) {
+      h += '<div class="trxlist">' + xs.map(function (x) {
+        var c = Math.round(Number(x.cost) || 0);
+        return '<div class="trxcard" data-txedit="' + esc(x.id) + '" data-tday="' + di + '">' +
+          '<div class="trxmain">' +
+            '<div class="trxleft">' +
+              '<div class="trxname"><span class="trxtag">지출</span>' + esc(x.n || '지출') + '</div>' +
+              (x.m ? '<div class="trxmemo">' + esc(x.m) + '</div>' : '') +
+            '</div>' +
+            '<button type="button" class="trcost has" data-txedit="' + esc(x.id) + '" data-tday="' + di + '">' + trWon(c) + '원</button>' +
+            '<button type="button" class="trxdel" data-txdel="' + esc(x.id) + '" data-tday="' + di + '" aria-label="지출 삭제">×</button>' +
+          '</div>' +
+        '</div>';
+      }).join('') + '</div>';
+    }
+    h += '<button type="button" class="trxadd" data-txadd="1" data-tday="' + di + '">＋ 지출만 추가</button>';
+    return h;
+  }
   function trRenderTimeline() {
     var t = trFind(TRV.id);
     if (!t) return;
@@ -3084,6 +3160,13 @@
     var day = t.days[di] || { d: '', items: [] };
     var items = day.items || [];
     var f = TRV.f || 'all';
+
+    /* 💰 예산 요약 바 (일정 맨 위) */
+    var budBox = $('#tripBudget');
+    if (budBox) budBox.innerHTML = trBudgetHtml(t);
+    /* 📅 Day 헤더 오른쪽 합계 */
+    var dh = $('#tripDayHead');
+    if (dh) dh.innerHTML = '<div class="trbday"><b>Day ' + (di + 1) + ' · ' + esc(trDateLabel(day.d)) + '</b><em>합계 ' + trWon(trDaySpent(day)) + '원</em></div>';
 
     /* 필터 칩 상태 */
     var stf = $('#tripStatF');
@@ -3139,42 +3222,52 @@
     /* 타임라인 카드 */
     var box = $('#tripTlList');
     if (!box) return;
-    if (!items.length) {
-      box.innerHTML = '<p class="trtempty">아직 일정이 없어요<br>＋ 장소 추가로 시간과 함께 적어 보세요</p>';
-      return;
-    }
     var places = items.filter(function (x) { return x.k !== 'memo'; });
     var list = items.filter(function (it) { return f === 'all' || trStOf(it, t) === f; });
-    if (!list.length) {
-      box.innerHTML = '<p class="trtempty">이 상태의 일정이 없어요</p>';
-      return;
+    var listHtml;
+    if (!items.length) {
+      listHtml = '<p class="trtempty">아직 일정이 없어요<br>＋ 장소 추가로 시간과 함께 적어 보세요</p>';
+    } else if (!list.length) {
+      listHtml = '<p class="trtempty">이 상태의 일정이 없어요</p>';
+    } else {
+      var anyTime = list.some(function (it) { return !!it.t; });
+      listHtml = '<div class="trtl' + (anyTime ? '' : ' notime') + '">' + list.map(function (it) {
+        var st = trStOf(it, t);
+        var done = !!it.dn;
+        var pi = places.indexOf(it);
+        var cost = trCostOf(it);
+        var costBtn = '<button type="button" class="trcost ' + (cost ? 'has' : 'add') + '" data-tcost="' + esc(it.id) + '" data-tday="' + di + '"' +
+          (cost && it.cm ? ' title="' + esc(it.cm) + '"' : '') + '>' + (cost ? trWon(cost) + '원' : '＋ 금액 입력') + '</button>';
+        return '<div class="trtrow' + (done ? ' done' : '') + '">' +
+          '<div class="trttime">' + (it.t ? esc(it.t) : '') + '</div>' +
+          '<div class="trtcirc ' + st + '">' + (done ? '✓' : '') + '</div>' +
+          '<div class="trtcard' + (done ? ' done' : '') + '" data-tedit="' + esc(it.id) + '" data-tday="' + di + '">' +
+            '<div class="trtmain">' +
+              '<div class="trtleft">' +
+                '<div class="trtb">' +
+                  '<span class="trtg ' + st + '">' + TR_ST[st] + '</span>' +
+                  (it.c ? '<span class="trtg-c">' + esc(it.c) + '</span>' : '') +
+                '</div>' +
+                '<div class="trtname">' + (it.k === 'flight' ? '✈ ' : '') + esc(it.n) + '</div>' +
+                (it.m ? '<div class="trtnote">' + esc(it.m) + '</div>' : '') +
+                (cost && it.cm ? '<div class="trtcostm">' + esc(it.cm) + '</div>' : '') +
+              '</div>' +
+              costBtn +
+            '</div>' +
+            '<div class="trtb-btns">' +
+              '<button type="button" class="ttdone' + (done ? ' on' : '') + '" data-tdone="' + esc(it.id) + '" data-tday="' + di + '">' + (done ? '✓ 완료됨' : '✓ 완료') + '</button>' +
+              (it.k !== 'memo'
+                ? '<button type="button" class="ttmove" data-tup="' + esc(it.id) + '" data-tday="' + di + '"' + (pi <= 0 ? ' disabled' : '') + ' aria-label="위로">↑</button>' +
+                  '<button type="button" class="ttmove" data-tdown="' + esc(it.id) + '" data-tday="' + di + '"' + (pi >= places.length - 1 ? ' disabled' : '') + ' aria-label="아래로">↓</button>'
+                : '') +
+              '<button type="button" class="ttedit" data-tedit="' + esc(it.id) + '" data-tday="' + di + '">✎ 수정</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('') + '</div>';
     }
-    var anyTime = list.some(function (it) { return !!it.t; });
-    box.innerHTML = '<div class="trtl' + (anyTime ? '' : ' notime') + '">' + list.map(function (it) {
-      var st = trStOf(it, t);
-      var done = !!it.dn;
-      var pi = places.indexOf(it);
-      return '<div class="trtrow' + (done ? ' done' : '') + '">' +
-        '<div class="trttime">' + (it.t ? esc(it.t) : '') + '</div>' +
-        '<div class="trtcirc ' + st + '">' + (done ? '✓' : '') + '</div>' +
-        '<div class="trtcard' + (done ? ' done' : '') + '" data-tedit="' + esc(it.id) + '" data-tday="' + di + '">' +
-          '<div class="trtb">' +
-            '<span class="trtg ' + st + '">' + TR_ST[st] + '</span>' +
-            (it.c ? '<span class="trtg-c">' + esc(it.c) + '</span>' : '') +
-          '</div>' +
-          '<div class="trtname">' + (it.k === 'flight' ? '✈ ' : '') + esc(it.n) + '</div>' +
-          (it.m ? '<div class="trtnote">' + esc(it.m) + '</div>' : '') +
-          '<div class="trtb-btns">' +
-            '<button type="button" class="ttdone' + (done ? ' on' : '') + '" data-tdone="' + esc(it.id) + '" data-tday="' + di + '">' + (done ? '✓ 완료됨' : '✓ 완료') + '</button>' +
-            (it.k !== 'memo'
-              ? '<button type="button" class="ttmove" data-tup="' + esc(it.id) + '" data-tday="' + di + '"' + (pi <= 0 ? ' disabled' : '') + ' aria-label="위로">↑</button>' +
-                '<button type="button" class="ttmove" data-tdown="' + esc(it.id) + '" data-tday="' + di + '"' + (pi >= places.length - 1 ? ' disabled' : '') + ' aria-label="아래로">↓</button>'
-              : '') +
-            '<button type="button" class="ttedit" data-tedit="' + esc(it.id) + '" data-tday="' + di + '">✎ 수정</button>' +
-          '</div>' +
-        '</div>' +
-      '</div>';
-    }).join('') + '</div>';
+    /* 일정에 없던 추가 지출 + ＋ 지출만 추가 버튼 (일정이 없는 날도 추가 가능) */
+    box.innerHTML = listHtml + trExtrasHtml(day, di);
   }
 
   /* ---------- 여행 시트 ---------- */
@@ -3212,7 +3305,22 @@
     document.body.style.overflow = '';
     if (trPinMap) { trPinMap.remove(); trPinMap = null; trPinMarker = null; }
   }
-  function trHideSheets() { trHideTripSheet(); trHidePlaceSheet(); }
+  function trHideBudgetSheet() {
+    var a = $('#tripBudgetSheet');
+    if (a) a.hidden = true;
+    document.body.style.overflow = '';
+  }
+  function trHideCostSheet() {
+    var a = $('#tripCostSheet');
+    if (a) a.hidden = true;
+    document.body.style.overflow = '';
+  }
+  function trHideExtraSheet() {
+    var a = $('#tripExtraSheet');
+    if (a) a.hidden = true;
+    document.body.style.overflow = '';
+  }
+  function trHideSheets() { trHideTripSheet(); trHidePlaceSheet(); trHideBudgetSheet(); trHideCostSheet(); trHideExtraSheet(); }
   /* fromPop: 뒤로가기가 이미 층을 빼 준 경우 · true 로 부르면 층은 부르는 쪽이 정리합니다 */
   function trCloseTripSheet(fromPop) {
     trHideTripSheet();
@@ -3257,6 +3365,104 @@
     if (!TR_SHEET_PUSHED) return;
     TR_SHEET_PUSHED = false;
     try { history.back(); } catch (e) {}
+  }
+
+  /* ---------- 💰 예산 · 금액 · 추가 지출 시트 ---------- */
+  function trCloseBudgetSheet(fromPop) {
+    trHideBudgetSheet();
+    if (fromPop === true) return;
+    if (!TR_SHEET_PUSHED) return;
+    TR_SHEET_PUSHED = false;
+    try { history.back(); } catch (e) {}
+  }
+  function trCloseCostSheet(fromPop) {
+    trHideCostSheet();
+    if (fromPop === true) return;
+    if (!TR_SHEET_PUSHED) return;
+    TR_SHEET_PUSHED = false;
+    try { history.back(); } catch (e) {}
+  }
+  function trCloseExtraSheet(fromPop) {
+    trHideExtraSheet();
+    if (fromPop === true) return;
+    if (!TR_SHEET_PUSHED) return;
+    TR_SHEET_PUSHED = false;
+    try { history.back(); } catch (e) {}
+  }
+  function trOpenBudgetSheet() {
+    var t = trFind(TRV.id);
+    if (!t) return;
+    var bud = trBudgetOf(t);
+    $('#tripBudgetTitle').textContent = bud ? '예산 수정' : '예산 설정';
+    $('#tripBudgetInput').value = bud ? trWon(bud) : '';
+    var hint = $('#tripBudgetHint');
+    if (hint) hint.textContent = '지금까지 쓴 돈 ' + trWon(trSpentOf(t)) + '원';
+    $('#tripBudgetDelete').hidden = !bud;
+    $('#tripBudgetSheet').hidden = false;
+    document.body.style.overflow = 'hidden';
+    trSheetPush();
+    setTimeout(function () { $('#tripBudgetInput').focus(); }, 60);
+  }
+  function trOpenCostSheet(di, id) {
+    var t = trFind(TRV.id);
+    if (!t) return;
+    var day = t.days[di];
+    if (!day) return;
+    var it = (day.items || []).filter(function (x) { return x.id === id; })[0];
+    if (!it) return;
+    trCostEdit = { day: di, id: id };
+    var cost = trCostOf(it);
+    $('#tripCostTitle').textContent = cost ? '금액 수정' : '금액 입력';
+    $('#tripCostSub').textContent = it.n || '';
+    $('#tripCostInput').value = cost ? trWon(cost) : '';
+    $('#tripCostMemo').value = it.cm || '';
+    $('#tripCostDelete').hidden = !cost;
+    $('#tripCostSheet').hidden = false;
+    document.body.style.overflow = 'hidden';
+    trSheetPush();
+    setTimeout(function () { $('#tripCostInput').focus(); }, 60);
+  }
+  function trOpenExtraSheet(di, id) {
+    var t = trFind(TRV.id);
+    if (!t) return;
+    trEnsureDays(t);
+    var dIdx = (typeof di === 'number' && t.days[di]) ? di : Math.min(Math.max(TRV.day, 0), t.days.length - 1);
+    var x = null;
+    if (id) {
+      t.days.forEach(function (d, i) {
+        trDayCosts(d).forEach(function (c) { if (c.id === id) { x = c; dIdx = i; } });
+      });
+    }
+    trExtraEdit = x ? x.id : null;
+    $('#tripExtraTitle').textContent = x ? '지출 수정' : '지출만 추가';
+    $('#tripExtraDay').innerHTML = t.days.map(function (d, i) {
+      return '<option value="' + i + '">Day ' + (i + 1) + ' · ' + trDateLabel(d.d) + '</option>';
+    }).join('');
+    $('#tripExtraDay').value = String(dIdx);
+    $('#tripExtraName').value = x ? (x.n || '') : '';
+    $('#tripExtraCost').value = x && Number(x.cost) > 0 ? trWon(Math.round(Number(x.cost))) : '';
+    $('#tripExtraMemo').value = x ? (x.m || '') : '';
+    $('#tripExtraDelete').hidden = !x;
+    $('#tripExtraSheet').hidden = false;
+    document.body.style.overflow = 'hidden';
+    trSheetPush();
+    setTimeout(function () { $('#tripExtraCost').focus(); }, 60);
+  }
+  function trDelExtra(di, id) {
+    var t = trFind(TRV.id);
+    if (!t) return;
+    var day = t.days[di];
+    if (!day) return;
+    var xs = trDayCosts(day);
+    var x = xs.filter(function (c) { return c.id === id; })[0];
+    if (!x) return;
+    if (!window.confirm('"' + (x.n || '지출') + '" 지출을 지울까요?')) return;
+    day.costs = xs.filter(function (c) { return c.id !== id; });
+    if (!day.costs.length) delete day.costs;
+    t.u = Date.now();
+    trPush(t);
+    trRenderDetail();
+    toast('지출을 지웠어요');
   }
   function trPinNote() {
     $('#pinNote').textContent = trPinPos
@@ -3507,6 +3713,16 @@
 
     var tl = $('#tripTimeline');
     if (tl) tl.addEventListener('click', function (e) {
+      var cb = e.target.closest('[data-tcost]');
+      if (cb) { trOpenCostSheet(Number(cb.getAttribute('data-tday')) || 0, cb.getAttribute('data-tcost')); return; }
+      var xd = e.target.closest('[data-txdel]');
+      if (xd) { trDelExtra(Number(xd.getAttribute('data-tday')) || 0, xd.getAttribute('data-txdel')); return; }
+      var xe = e.target.closest('[data-txedit]');
+      if (xe) { trOpenExtraSheet(Number(xe.getAttribute('data-tday')) || 0, xe.getAttribute('data-txedit')); return; }
+      var xa = e.target.closest('[data-txadd]');
+      if (xa) { trOpenExtraSheet(Number(xa.getAttribute('data-tday')) || 0, null); return; }
+      var bb = e.target.closest('[data-tbud]');
+      if (bb) { trOpenBudgetSheet(); return; }
       var dn = e.target.closest('[data-tdone]');
       if (dn) { trToggleDone(dn.getAttribute('data-tdone'), Number(dn.getAttribute('data-tday')) || 0); return; }
       var up = e.target.closest('[data-tup]');
@@ -3521,6 +3737,139 @@
       var day = t.days[di];
       var it = ((day && day.items) || []).filter(function (x) { return x.id === b.getAttribute('data-tedit'); })[0];
       if (it) trOpenPlaceSheet(it, di);
+    });
+
+    /* 💰 예산 · 금액 · 추가 지출 시트 */
+    $$('[data-tbclose]').forEach(function (el) { el.addEventListener('click', trCloseBudgetSheet); });
+    $$('[data-tcclose]').forEach(function (el) { el.addEventListener('click', trCloseCostSheet); });
+    $$('[data-teclose]').forEach(function (el) { el.addEventListener('click', trCloseExtraSheet); });
+    function trMoneyType(el) {
+      if (!el) return;
+      el.addEventListener('input', function () {
+        var d = trDigits(el.value);
+        el.value = d ? trWon(Number(d)) : '';
+      });
+    }
+    trMoneyType($('#tripBudgetInput'));
+    trMoneyType($('#tripCostInput'));
+    trMoneyType($('#tripExtraCost'));
+
+    var bform = $('#tripBudgetForm');
+    if (bform) bform.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var t = trFind(TRV.id);
+      if (!t) return;
+      var v = trNumOf($('#tripBudgetInput').value);
+      if (!v) { toast('예산 금액을 적어 주세요'); $('#tripBudgetInput').focus(); return; }
+      t.budget = v;
+      t.u = Date.now();
+      trPush(t);
+      trCloseBudgetSheet();
+      trRenderDetail();
+      toast('예산을 ' + trWon(v) + '원으로 저장했어요');
+    });
+    var bdel = $('#tripBudgetDelete');
+    if (bdel) bdel.addEventListener('click', function () {
+      var t = trFind(TRV.id);
+      if (!t) return;
+      t.budget = 0;
+      t.u = Date.now();
+      trPush(t);
+      trCloseBudgetSheet();
+      trRenderDetail();
+      toast('예산 설정을 지웠어요');
+    });
+
+    var cform = $('#tripCostForm');
+    if (cform) cform.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var t = trFind(TRV.id);
+      if (!t || !trCostEdit) return;
+      var day = t.days[trCostEdit.day];
+      var it = ((day && day.items) || []).filter(function (x) { return x.id === trCostEdit.id; })[0];
+      if (!it) return;
+      var v = trNumOf($('#tripCostInput').value);
+      if (!v) { toast('금액을 적어 주세요'); $('#tripCostInput').focus(); return; }
+      it.cost = v;
+      var cm = String($('#tripCostMemo').value || '').trim();
+      if (cm) it.cm = cm; else delete it.cm;
+      t.u = Date.now();
+      trPush(t);
+      trCloseCostSheet();
+      trRenderDetail();
+      toast((it.n || '일정') + ' · ' + trWon(v) + '원 저장했어요');
+      trCostEdit = null;
+    });
+    var cdel = $('#tripCostDelete');
+    if (cdel) cdel.addEventListener('click', function () {
+      var t = trFind(TRV.id);
+      if (!t || !trCostEdit) return;
+      var day = t.days[trCostEdit.day];
+      var it = ((day && day.items) || []).filter(function (x) { return x.id === trCostEdit.id; })[0];
+      if (!it) return;
+      delete it.cost;
+      delete it.cm;
+      t.u = Date.now();
+      trPush(t);
+      trCloseCostSheet();
+      trRenderDetail();
+      toast('금액을 지웠어요');
+      trCostEdit = null;
+    });
+
+    var eform = $('#tripExtraForm');
+    if (eform) eform.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var t = trFind(TRV.id);
+      if (!t) return;
+      trEnsureDays(t);
+      var name = String($('#tripExtraName').value || '').trim();
+      if (!name) { toast('지출 이름을 적어 주세요'); $('#tripExtraName').focus(); return; }
+      var v = trNumOf($('#tripExtraCost').value);
+      if (!v) { toast('금액을 적어 주세요'); $('#tripExtraCost').focus(); return; }
+      var di = Number($('#tripExtraDay').value) || 0;
+      if (!t.days[di]) di = 0;
+      var m = String($('#tripExtraMemo').value || '').trim();
+      var id = trExtraEdit || ('x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4));
+      if (trExtraEdit) {
+        t.days.forEach(function (d) {
+          if (Array.isArray(d.costs)) {
+            d.costs = d.costs.filter(function (c) { return c && c.id !== id; });
+            if (!d.costs.length) delete d.costs;
+          }
+        });
+      }
+      if (!Array.isArray(t.days[di].costs)) t.days[di].costs = [];
+      var obj = { id: id, n: name, cost: v, u: Date.now() };
+      if (m) obj.m = m;
+      t.days[di].costs.push(obj);
+      t.u = Date.now();
+      trPush(t);
+      trCloseExtraSheet();
+      TRV.day = di;
+      trRenderDetail();
+      toast(trExtraEdit ? '지출을 고쳤어요' : '지출 ' + trWon(v) + '원을 추가했어요');
+      trExtraEdit = null;
+    });
+    var edel = $('#tripExtraDelete');
+    if (edel) edel.addEventListener('click', function () {
+      var t = trFind(TRV.id);
+      if (!t || !trExtraEdit) return;
+      var id = trExtraEdit;
+      var nm = '';
+      t.days.forEach(function (d) {
+        trDayCosts(d).forEach(function (c) { if (c.id === id) nm = c.n || ''; });
+        if (Array.isArray(d.costs)) {
+          d.costs = d.costs.filter(function (c) { return c && c.id !== id; });
+          if (!d.costs.length) delete d.costs;
+        }
+      });
+      t.u = Date.now();
+      trPush(t);
+      trCloseExtraSheet();
+      trRenderDetail();
+      toast((nm || '지출') + '을 지웠어요');
+      trExtraEdit = null;
     });
 
     /* 상태 필터 칩 (전체 · 확정 · 예정 · 후보 · 확인 필요) */
@@ -3671,6 +4020,9 @@
         if (oldItem && oldItem.k !== 'place') item.k = oldItem.k;
         if (oldItem && oldItem.st && !item.st) item.st = oldItem.st;
         if (oldItem && oldItem.dn) item.dn = oldItem.dn;
+        /* 장소 정보를 고쳐도 붙여 둔 금액·메모는 그대로 남깁니다 */
+        if (oldItem && oldItem.cost) item.cost = oldItem.cost;
+        if (oldItem && oldItem.cm) item.cm = oldItem.cm;
       }
       if (oldDay && oldDay === t.days[di]) {
         t.days[di].items[oldIdx] = item;

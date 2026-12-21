@@ -1464,3 +1464,46 @@ html,body,body *{font-family:'KyoboHandwriting2019','Dongle',sans-serif !importa
   .wdb-badge.long{font-size:12.5px}
   .wdb-ico{flex-basis:24px;font-size:21px}
 }
+
+/* ---------- 💰 여행 일정 통합 예산 · 지출 (12-21) ---------- */
+.trcard-money{font-size:12.5px;color:#5C8C6E;line-height:1.3;margin-top:3px;padding-right:44px}
+.trcard-money b{font-weight:700;color:#3F7A5C}
+.trcard-money em{font-style:normal;font-weight:700;color:#C25757}
+.trbud{background:var(--card);border:1px solid #E3EDE1;border-radius:18px;padding:11px 13px 11px;box-shadow:var(--shadow-s);margin-bottom:10px}
+.trbud.over{border-color:#F0C9C9;background:#FFF8F7}
+.trbud-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.trbud-line{font-size:12.8px;color:#6B5847;line-height:1.4;letter-spacing:-.2px;word-break:keep-all}
+.trbud-line b{font-weight:700;color:#3F7A5C}
+.trbud-rem b{color:#3F7A5C}
+.trbud.over .trbud-rem b{color:#C25757}
+.trbud-bot{display:flex;align-items:center;gap:8px;margin-top:8px}
+.trbud-bar{flex:1;min-width:0;height:8px;border-radius:999px;background:#E6EFE4;overflow:hidden}
+.trbud-bar i{display:block;height:100%;border-radius:999px;background:#6FA887;transition:width .25s}
+.trbud.over .trbud-bar{background:#F6DEDE}
+.trbud.over .trbud-bar i{background:#D77878}
+.trbud-edit{flex:0 0 auto;border:1px solid #DCE8D8;background:#F4F9F1;border-radius:999px;padding:4px 11px 5px;font-family:"Dongle",sans-serif;font-weight:700;font-size:14px;line-height:1.15;color:#4F7D5E;white-space:nowrap}
+.trbud-edit:active{transform:scale(.96)}
+.trbday{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:11px 2px 7px}
+.trbday b{font-family:"Dongle",sans-serif;font-weight:700;font-size:18px;line-height:1.15;color:#4F3C2C;letter-spacing:-.3px}
+.trbday em{font-style:normal;font-family:"Dongle",sans-serif;font-weight:700;font-size:15.5px;line-height:1.15;color:#4F7D5E;white-space:nowrap}
+.trtmain{display:flex;align-items:flex-start;gap:7px}
+.trtleft{flex:1;min-width:0}
+.trtcostm{font-size:11.5px;color:#8AA294;line-height:1.2;margin-top:2px}
+.trcost{flex:0 0 auto;white-space:nowrap;border-radius:10px;padding:4px 8px 5px;font-family:"Dongle",sans-serif;font-size:12.5px;line-height:1.15;font-weight:700;letter-spacing:-.2px;margin-top:1px}
+.trcost.has{background:#E8F4EC;border:1px solid #CBE4D2;color:#3F7A5C}
+.trcost.add{background:#FBFDF9;border:1.2px dashed #BFD9CB;color:#6E9A82;font-weight:400}
+.trcost:active{transform:scale(.96)}
+.trxlist{display:flex;flex-direction:column;gap:6px;margin:2px 0 0}
+.trxcard{background:#F6FBF6;border:1px solid #DCEBDD;border-radius:14px;padding:8px 10px 8px;text-align:left}
+.trxmain{display:flex;align-items:center;gap:7px}
+.trxleft{flex:1;min-width:0}
+.trxname{font-family:"Dongle",sans-serif;font-weight:700;font-size:15px;line-height:1.2;color:#463426;word-break:break-word}
+.trxtag{display:inline-block;font-size:10.5px;font-weight:700;color:#4F7D5E;background:#E2F0E5;border-radius:999px;padding:1px 6px 2px;margin-right:5px;vertical-align:1px}
+.trxmemo{font-size:12px;color:#8A7361;line-height:1.25;margin-top:1px;word-break:break-word}
+.trxdel{flex:0 0 auto;border:0;background:#EEF6EE;border-radius:9px;width:26px;height:26px;font-size:14px;line-height:1;color:#7E9A88;display:grid;place-items:center;padding:0}
+.trxdel:active{transform:scale(.94)}
+.trxadd{width:100%;margin-top:8px;border:1.5px dashed #C3DCCB;background:#F4F9F3;border-radius:15px;padding:7px 0 8px;font-family:"Dongle",sans-serif;font-weight:700;font-size:15px;line-height:1.15;color:#4F7D5E}
+.trxadd:active{transform:scale(.99)}
+.trbhint{font-size:12.5px;color:#8A7361;margin:0 2px 2px;line-height:1.35}
+.trbsub{font-size:13px;color:#5E4635;font-weight:700;margin:0 2px 8px;line-height:1.3;word-break:break-word}
+.trbsub:empty{display:none}

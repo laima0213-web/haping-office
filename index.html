@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=58">
+<link rel="stylesheet" href="styles.css?v=59">
 </head>
 <body>
 
@@ -461,8 +461,10 @@
       </div>
 
       <div class="trtimeline" id="tripTimeline" hidden>
+        <div id="tripBudget"></div>
         <div id="tripNext"></div>
         <div id="tripTips"></div>
+        <div id="tripDayHead"></div>
         <div id="tripTlList"></div>
       </div>
 
@@ -830,6 +832,81 @@
   </form>
 </div>
 
+<!-- ===== 💰 여행 예산 시트 ===== -->
+<div class="trsheet" id="tripBudgetSheet" hidden>
+  <div class="trsheet-bg" data-tbclose></div>
+  <form class="trsheet-card" id="tripBudgetForm" autocomplete="off">
+    <div class="trsheet-h"><b id="tripBudgetTitle">예산 설정</b><button class="trsheet-x" type="button" data-tbclose aria-label="닫기">×</button></div>
+
+    <div class="trfield">
+      <span class="trlabel">총 예산</span>
+      <input id="tripBudgetInput" class="trinput" type="text" inputmode="numeric" maxlength="12" placeholder="예) 500,000">
+    </div>
+    <p class="trbhint" id="tripBudgetHint"></p>
+
+    <div class="trsheet-btns">
+      <button type="button" class="trdel" id="tripBudgetDelete" hidden>예산 지우기</button>
+      <button type="button" class="trcancel" data-tbclose>닫기</button>
+      <button type="submit" class="trsavebtn">저장</button>
+    </div>
+  </form>
+</div>
+
+<!-- ===== 💰 일정 항목 금액 시트 ===== -->
+<div class="trsheet" id="tripCostSheet" hidden>
+  <div class="trsheet-bg" data-tcclose></div>
+  <form class="trsheet-card" id="tripCostForm" autocomplete="off">
+    <div class="trsheet-h"><b id="tripCostTitle">금액 입력</b><button class="trsheet-x" type="button" data-tcclose aria-label="닫기">×</button></div>
+    <p class="trbsub" id="tripCostSub"></p>
+
+    <div class="trfield">
+      <span class="trlabel">금액 (원)</span>
+      <input id="tripCostInput" class="trinput" type="text" inputmode="numeric" maxlength="12" placeholder="예) 140,000">
+    </div>
+    <div class="trfield">
+      <span class="trlabel">메모·분류</span>
+      <input id="tripCostMemo" class="trinput" type="text" maxlength="30" placeholder="예) 숙소 · 식사 · 주유 (선택)">
+    </div>
+
+    <div class="trsheet-btns">
+      <button type="button" class="trdel" id="tripCostDelete" hidden>금액 지우기</button>
+      <button type="button" class="trcancel" data-tcclose>닫기</button>
+      <button type="submit" class="trsavebtn">저장</button>
+    </div>
+  </form>
+</div>
+
+<!-- ===== 💰 일정에 없던 추가 지출 시트 ===== -->
+<div class="trsheet" id="tripExtraSheet" hidden>
+  <div class="trsheet-bg" data-teclose></div>
+  <form class="trsheet-card" id="tripExtraForm" autocomplete="off">
+    <div class="trsheet-h"><b id="tripExtraTitle">지출만 추가</b><button class="trsheet-x" type="button" data-teclose aria-label="닫기">×</button></div>
+
+    <div class="trfield">
+      <span class="trlabel">며칠째</span>
+      <select id="tripExtraDay" class="trinput"></select>
+    </div>
+    <div class="trfield">
+      <span class="trlabel">지출 이름</span>
+      <input id="tripExtraName" class="trinput" type="text" maxlength="30" placeholder="예) 간식 · 주유 · 주차">
+    </div>
+    <div class="trfield">
+      <span class="trlabel">금액 (원)</span>
+      <input id="tripExtraCost" class="trinput" type="text" inputmode="numeric" maxlength="12" placeholder="예) 12,000">
+    </div>
+    <div class="trfield">
+      <span class="trlabel">메모</span>
+      <input id="tripExtraMemo" class="trinput" type="text" maxlength="40" placeholder="메모 (선택)">
+    </div>
+
+    <div class="trsheet-btns">
+      <button type="button" class="trdel" id="tripExtraDelete" hidden>지출 지우기</button>
+      <button type="button" class="trcancel" data-teclose>닫기</button>
+      <button type="submit" class="trsavebtn">저장</button>
+    </div>
+  </form>
+</div>
+
 <!-- ===== 🗺️ 색칠지도 지역 카드 ===== -->
 <div class="trsheet krsheet" id="krSheet" hidden>
   <div class="trsheet-bg" data-krclose></div>
@@ -1049,6 +1126,6 @@
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=3"></script>
 <script src="wb-covers.js?v=2"></script>
-<script src="app.js?v=58"></script>
+<script src="app.js?v=59"></script>
 </body>
 </html>
