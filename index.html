@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=59">
+<link rel="stylesheet" href="styles.css?v=60">
 </head>
 <body>
 
@@ -84,7 +84,7 @@
           <span class="obn">📚 문제집 기록장</span><span class="obt" data-bub="workbook">아직 비어 있어요</span>
         </button>
         <button class="obadge b-fridge" type="button" data-app="fridge">
-          <span class="obn">🧊 은혜네 냉장고</span><span class="obt" data-bub="fridge">냉장고 속은?</span>
+          <span class="obn">🌙 밤의 서재</span><span class="obt" data-bub="fridge">달빛 아래 서재</span>
         </button>
         <button class="obadge b-trip" type="button" data-goto="travel">
           <span class="obn">✈️ 우리집 여행</span><span class="obt" data-bub="trip">여행 지도</span>
@@ -117,8 +117,8 @@
         <span class="aopen">바로 열기 ›</span>
       </button>
       <button class="appcard" type="button" data-app="fridge">
-        <span class="aico i-lav">🧊</span>
-        <span class="amid"><b>은혜네 냉장고</b><i data-sum="fridge">냉장고 속은 앱에서</i></span>
+        <span class="aico i-lav">🌙</span>
+        <span class="amid"><b>밤의 서재</b><i>영화관·서재 분위기</i></span>
         <span class="aopen">바로 열기 ›</span>
       </button>
       <button class="appcard" type="button" data-goto="workbook">
@@ -168,11 +168,6 @@
     <section class="card" aria-labelledby="h-acad">
       <h3 class="h3" id="h-acad">🎒 오늘 학원·학교</h3>
       <div id="acadRows" class="tlrows"></div>
-    </section>
-
-    <section class="card" aria-labelledby="h-fridge">
-      <h3 class="h3" id="h-fridge">🧊 냉장고</h3>
-      <div id="fridgeRows" class="fridge"></div>
     </section>
 
     <section class="card" aria-labelledby="h-gift">
@@ -1126,6 +1121,6 @@
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=3"></script>
 <script src="wb-covers.js?v=2"></script>
-<script src="app.js?v=59"></script>
+<script src="app.js?v=60"></script>
 </body>
 </html>

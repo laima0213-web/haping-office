@@ -154,8 +154,10 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .b-trip::after{background:#E7F1FB}
 .b-budget{left:36.9%;top:79.3%;animation-delay:-2.6s}
 .b-budget .obn{color:#57876A}
-.b-fridge{left:75%;top:52.2%;animation-delay:-3.2s}
-.b-fridge .obn{color:#8D6238}
+.b-fridge{left:75%;top:52.2%;animation-delay:-3.2s;background:#ECEFFA;box-shadow:0 5px 13px rgba(100,110,170,.3),0 0 0 1.5px rgba(255,255,255,.9) inset}
+.b-fridge .obn{color:#454A78}
+.b-fridge .obt{color:#565B8A}
+.b-fridge::after{background:#ECEFFA}
 .b-academy{left:52.2%;top:52.6%;animation-delay:-.9s}
 .b-academy .obn{color:#AE5F70}
 /* 분홍 토끼 쪽으로 꼬리를 살짝 오른쪽으로 — 토끼 얼굴을 덮지 않게 아래로 내린 말풍선 */
@@ -243,14 +245,6 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .tlkid{flex:0 0 auto;font-size:10.5px;border-radius:999px;padding:2px 7px;background:var(--pink);color:#8A4C58}
 .tlkid.k2{background:var(--blue);color:#4C6C93}
 .empty,.load{font-size:12px;color:var(--ink3);padding:6px 2px}
-
-/* ---------- 냉장고 ---------- */
-.fridge{display:flex;flex-wrap:wrap;gap:7px}
-.fbox{background:#FDF7EF;border-radius:14px;padding:8px 11px;font-size:12px;color:#7C6656}
-.fbox b{font-family:"Jua",sans-serif;font-size:14px;color:#6B4A34;margin-left:3px}
-.soon{width:100%;margin-top:3px;display:flex;flex-wrap:wrap;gap:6px}
-.soon .chip{border-color:#F3D9D2;background:#FDF1EE;color:#B4685E}
-.soon .chip b{color:#C05B4E}
 
 /* ---------- 가계부 ---------- */
 .openrow{display:inline-block;border:0;background:#FBF3E8;border-radius:13px;padding:9px 14px;font-size:12.5px;color:#7A5A44}

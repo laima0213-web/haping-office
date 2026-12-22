@@ -201,7 +201,7 @@
   var ROOT = 'homes/6013b071e038aa90';
 
   var db = null, auth = null, signedIn = false, initDone = false;
-  var DATA = { state: null, academy: null, fridge: null };
+  var DATA = { state: null, academy: null };
   /* 🎁 기프티콘 부부 연동이 로그인 뒤에 실시간 수신을 붙일 수 있게 하는 연결고리 */
   var gfsBootHook = null;
 
@@ -242,12 +242,10 @@
     setConn('', '가족 앱과 맞추는 중이에요…');
     Promise.all([
       db.ref(ROOT + '/state').once('value'),
-      db.ref(ROOT + '/academy/yunbom_schedule_v1').once('value'),
-      db.ref(ROOT + '/fridge/eunhye_fridge_v1').once('value')
+      db.ref(ROOT + '/academy/yunbom_schedule_v1').once('value')
     ]).then(function (res) {
       DATA.state = res[0].val();
       DATA.academy = res[1].val();
-      DATA.fridge = res[2].val();
       var t = new Date();
       setConn('ok', '가족 앱과 맞췄어요 · ' + pad2(t.getHours()) + ':' + pad2(t.getMinutes()));
       renderAll();
@@ -374,39 +372,14 @@
     return (k && k.name) || KID_FALLBACK[id] || id;
   }
 
-  /* ---------- 냉장고 ---------- */
-  function dday(exp) {
-    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(exp || ''));
-    if (!m) return null;
-    var d = new Date(+m[1], +m[2] - 1, +m[3]);
-    d.setHours(0, 0, 0, 0);
-    return Math.round((d - midnight(new Date())) / 86400000);
-  }
-  function fridgeSummary(f) {
-    var items = (f && f.items) || {};
-    var fr = items.fridge || [], fz = items.freezer || [];
-    var soon = fr.concat(fz).map(function (it) {
-      return { name: it.name || it.text || '재료', dd: dday(it.exp) };
-    }).filter(function (it) { return it.dd !== null && it.dd <= 3; })
-      .sort(function (a, b) { return a.dd - b.dd; });
-    return { fridge: fr.length, freezer: fz.length, soon: soon };
-  }
-  function ddLabel(dd) {
-    if (dd === 0) return '오늘까지';
-    if (dd < 0) return Math.abs(dd) + '일 지남';
-    return 'D-' + dd;
-  }
-
   /* ============================================================
      4. 그리기
      ============================================================ */
   function renderUnconnected() {
     $('#kidRows').innerHTML = '<p class="empty">가족 앱에 연결되면 윤·봄이 포인트와 치카·청소 기록이 여기에 보여요 🌸</p>';
     $('#acadRows').innerHTML = '<p class="empty">오늘 학원 일정은 학원 스케줄 앱에서 볼 수 있어요 🎒</p>';
-    $('#fridgeRows').innerHTML = '<p class="empty">냉장고 속 재료는 냉장고 앱에서 볼 수 있어요 🧊</p>';
     setSum('family', '오늘 기록은 앱에서');
     setSum('academy', '오늘 일정은 앱에서');
-    setSum('fridge', '냉장고 속은 앱에서');
     paintBubbles();
   }
 
@@ -462,28 +435,6 @@
     setSum('academy', '오늘 ' + rows.length + '개 일정');
   }
 
-  function renderFridge(f) {
-    var s0 = fridgeSummary(f);
-    if (!s0.fridge && !s0.freezer) {
-      $('#fridgeRows').innerHTML = '<p class="empty">냉장고가 아직 비어 있어요 · 앱에 넣으면 임박한 재료를 챙겨 드려요 🧊</p>';
-      setSum('fridge', '아직 비어 있어요');
-      return;
-    }
-    var s = s0;
-    var html = '<div class="fbox">🧊 냉장실<b>' + s.fridge + '개</b></div>' +
-      '<div class="fbox">❄️ 냉동실<b>' + s.freezer + '개</b></div>';
-    if (s.soon.length) {
-      html += '<div class="fbox" style="width:100%">⏰ 3일 안에 먹을 재료<b>' + s.soon.length + '개</b></div>' +
-        '<div class="soon">' + s.soon.slice(0, 8).map(function (it) {
-          return '<span class="chip">' + esc(it.name) + ' <b>' + esc(ddLabel(it.dd)) + '</b></span>';
-        }).join('') + '</div>';
-    } else {
-      html += '<div class="fbox" style="width:100%">🍃 급한 재료는 없어요</div>';
-    }
-    $('#fridgeRows').innerHTML = html;
-    setSum('fridge', '냉장 ' + s.fridge + ' · 냉동 ' + s.freezer + (s.soon.length ? ' · 임박 ' + s.soon.length : ''));
-  }
-
   /* ---------- 💬 라운지 말풍선 — 앱이 읽은 실제 상태를 짧게 ---------- */
   function bubSet(key, text) {
     var el = document.querySelector('[data-bub="' + key + '"]');
@@ -504,11 +455,6 @@
     if (!ac || !(ac.academies || []).length) return '아직 일정이 없어요';
     var rows = academyToday(ac);
     return rows.length ? '오늘 일정 ' + rows.length + '개' : '오늘 일정 없어요';
-  }
-  function bubFridge(f) {
-    var s = fridgeSummary(f);
-    if (!s.fridge && !s.freezer) return '냉장고가 비었어요';
-    return s.soon.length ? '임박 재료 ' + s.soon.length + '개' : '신선해요!';
   }
   function bubBooks() {
     var doing = 0, done = 0;
@@ -560,7 +506,6 @@
     /* 가계부는 mybudget@family.local 계정 소유(ledgers/…)라 비서실 로그인으로는 읽을 수 없어요(권한 없음). 숫자 대신 안내만 둡니다. */
     bubSet('budget', '예산은 앱에서');
     bubSet('academy', bubAcademy(DATA.academy));
-    bubSet('fridge', bubFridge(DATA.fridge));
     bubSet('workbook', bubBooks());
     bubSet('trip', bubTrip());
     bubSet('ootd', bubOotd());
@@ -577,8 +522,7 @@
     BUB_BUSY = true;
     var jobs = [
       db.ref(ROOT + '/state').once('value'),
-      db.ref(ROOT + '/academy/yunbom_schedule_v1').once('value'),
-      db.ref(ROOT + '/fridge/eunhye_fridge_v1').once('value')
+      db.ref(ROOT + '/academy/yunbom_schedule_v1').once('value')
     ];
     if (deep) {
       jobs.push(db.ref(WB_PATH).once('value'));
@@ -588,18 +532,17 @@
     Promise.all(jobs).then(function (res) {
       DATA.state = res[0].val();
       DATA.academy = res[1].val();
-      DATA.fridge = res[2].val();
       if (deep) {
-        wbMergeRemote(res[3].val());
+        wbMergeRemote(res[2].val());
         wbSaveLocal();
-        var all = res[4].val() || {};
+        var all = res[3].val() || {};
         Object.keys(all).forEach(function (id) {
           var r = all[id];
           if (r && typeof r === 'object') { delete r.planB; delete r.pack; }
         });
         trMergeRemote(all);
         trSaveLocal();
-        krMergeRemote(res[5].val());
+        krMergeRemote(res[4].val());
         krSaveLocal();
       }
       paintBubbles();
@@ -609,7 +552,6 @@
   function renderAll() {
     renderKids(DATA.state);
     renderAcademy(DATA.academy);
-    renderFridge(DATA.fridge);
     if (DATA.state) {
       var ids = kidIds(DATA.state);
       setSum('family', ids.map(function (id) { return kidName(DATA.state, id) + ' ' + kidPoint(DATA.state, id) + 'P'; }).join(' · '));
@@ -6758,7 +6700,7 @@
       family:  { name: '윤봄패밀리의 하루', url: 'https://laima0213-web.github.io/family-dashboard/' },
       budget:  { name: '우리집 가계부',     url: 'https://laima0213-web.github.io/my-budget/' },
       academy: { name: '학원 스케줄',       url: 'https://laima0213-web.github.io/academy-schedule/' },
-      fridge:  { name: '은혜네 냉장고',     url: 'https://laima0213-web.github.io/my-fridge/' }
+      fridge:  { name: '밤의 서재',         url: 'https://laima0213-web.github.io/my-fridge/' }
     };
 
     var view = $('#appView'), bodyEl = $('#avBody'), titleEl = $('#avTitle'),
