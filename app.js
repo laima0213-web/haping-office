@@ -25,6 +25,12 @@
     });
   }
 
+  /* ⛺ 캠핑 노트 — 라운지 말풍선·앱 카드·뷰어 헤더에 쓰이는 이름. 바꿀 때는 여기 한 곳만 고치세요. */
+  var CAMP_APP = { emoji: '⛺', name: '캠핑 노트', url: 'camping.html' };
+  function campLabel() { return CAMP_APP.emoji + ' ' + CAMP_APP.name; }
+  $$('[data-camp-emoji]').forEach(function (el) { el.textContent = CAMP_APP.emoji; });
+  $$('[data-camp-name]').forEach(function (el) { el.textContent = CAMP_APP.name; });
+
   /* ============================================================
      1. 탭 · 안드로이드 뒤로가기
      ============================================================ */
@@ -6700,7 +6706,8 @@
       family:  { name: '윤봄패밀리의 하루', url: 'https://laima0213-web.github.io/family-dashboard/' },
       budget:  { name: '우리집 가계부',     url: 'https://laima0213-web.github.io/my-budget/' },
       academy: { name: '학원 스케줄',       url: 'https://laima0213-web.github.io/academy-schedule/' },
-      fridge:  { name: '밤의 서재',         url: 'https://laima0213-web.github.io/my-fridge/' }
+      fridge:  { name: '밤의 서재',         url: 'https://laima0213-web.github.io/my-fridge/' },
+      camping: { name: campLabel(),         url: CAMP_APP.url }
     };
 
     var view = $('#appView'), bodyEl = $('#avBody'), titleEl = $('#avTitle'),
@@ -6871,7 +6878,7 @@
     });
 
     /* 주소에 #app-family 처럼 남아 있으면 새로고침해도 그 앱으로 */
-    var m = /^#app-(family|budget|academy|fridge)$/.exec(location.hash || '');
+    var m = /^#app-(family|budget|academy|fridge|camping)$/.exec(location.hash || '');
     if (m) open(m[1], true);
   })();
 

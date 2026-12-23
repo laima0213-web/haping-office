@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>⛺ 캠핑 노트</title>
+<meta name="theme-color" content="#FAF8F5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --linen:#FAF8F5; --paper:#FFFEFC; --hair:#E5E0D8; --hair2:#EFEBE4;
+  --ink:#1E2622; --sage:#627268; --ink3:#8D968F; --terra:#B86A50;
+  --serif:'Noto Serif KR',serif; --sans:'Noto Sans KR',-apple-system,BlinkMacSystemFont,'Malgun Gothic',sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--linen); color:var(--ink);
+  font-family:var(--sans); font-size:15px; line-height:1.45; letter-spacing:-.1px;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+  min-height:100vh;
+}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+img{-webkit-user-drag:none;user-select:none}
+[hidden]{display:none !important}
+
+.wrap{max-width:520px;margin:0 auto;padding:0 22px calc(44px + env(safe-area-inset-bottom))}
+
+/* ---------- 상단 ---------- */
+.top{display:flex;align-items:center;justify-content:space-between;padding:calc(20px + env(safe-area-inset-top)) 0 14px}
+.apptitle{margin:0;font-family:var(--serif);font-weight:700;font-size:24px;letter-spacing:-.6px;color:var(--ink);line-height:1.2}
+.plusbtn{width:40px;height:40px;margin-right:-8px;font-size:26px;font-weight:300;line-height:1;color:var(--ink);display:grid;place-items:center}
+.plusbtn:active{opacity:.55}
+
+/* ---------- 캠핑장 히어로 카드 ---------- */
+.hero{display:flex;align-items:center;gap:14px;width:100%;padding:16px 16px;border:1px solid var(--hair);border-radius:14px;background:var(--paper);text-align:left;transition:border-color .15s}
+.hero:active{border-color:var(--ink)}
+.tent{flex:0 0 auto;width:40px;height:36px;color:var(--ink);display:grid;place-items:center}
+.tent svg{width:40px;height:34px;display:block}
+.hero-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.hero-mid b{font-family:var(--serif);font-weight:700;font-size:18.5px;letter-spacing:-.4px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-mid i{font-style:normal;font-size:13px;color:var(--sage);letter-spacing:-.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.chev{flex:0 0 auto;color:var(--ink);display:grid;place-items:center;margin-left:2px}
+.chev svg{width:13px;height:8px;display:block}
+
+/* ---------- 밑줄형 3탭 ---------- */
+.utabs{display:flex;margin-top:20px;border-bottom:1px solid var(--hair)}
+.utab{flex:1;position:relative;padding:10px 0 15px;font-size:15px;font-weight:400;color:var(--ink3);letter-spacing:-.2px;text-align:center;white-space:nowrap}
+.utab .cnt{font-variant-numeric:tabular-nums;font-size:14px}
+.utab .cnt small{font-size:11px;opacity:.75}
+.utab.on{color:var(--ink);font-weight:700}
+.utab.on::before{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--ink)}
+.utab.on::after{content:"";position:absolute;left:50%;bottom:5px;width:5px;height:5px;border-radius:50%;background:var(--terra);transform:translateX(-50%)}
+
+/* ---------- 날짜 가로 탭 ---------- */
+.datestrip{display:flex;overflow-x:auto;border-bottom:1px solid var(--hair2);scrollbar-width:none}
+.datestrip::-webkit-scrollbar{display:none}
+.dtab{flex:1;min-width:96px;position:relative;padding:14px 0 16px;font-size:14.5px;color:var(--ink3);white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.1px;text-align:center}
+.dtab.on{color:var(--ink);font-weight:700;font-size:15px}
+.dtab.on::after{content:"";position:absolute;left:50%;bottom:5px;width:5px;height:5px;border-radius:50%;background:var(--terra);transform:translateX(-50%)}
+
+/* ---------- 식단표 ---------- */
+#mealList{padding:2px 0 8px}
+.meal{padding:20px 0 18px;border-bottom:1px solid var(--hair2)}
+.meal:last-child{border-bottom:0}
+.meal-h{display:flex;align-items:center;gap:6px;min-height:24px}
+.meal-label{font-size:13px;color:var(--sage);letter-spacing:.02em}
+.mh-sp{flex:1}
+.faces{display:flex;align-items:center}
+.ficon{display:block;width:auto}
+.meal-plus{width:26px;height:26px;display:grid;place-items:center;font-size:18px;font-weight:300;color:var(--sage);margin-right:-4px}
+.meal-plus:active{opacity:.5}
+.meal-emptybtn{display:inline-flex;align-items:center;gap:5px;margin-top:10px;padding:6px 0;font-size:13.5px;color:var(--sage);letter-spacing:-.1px}
+.meal-emptybtn:active{opacity:.55}
+.mrow{display:flex;align-items:flex-start;gap:13px;width:100%;text-align:left;padding:9px 0 3px}
+.mrow.single{padding:9px 0 2px}
+.mrow:active .mname{opacity:.55}
+.fgap{flex:0 0 auto;display:block}
+.mrow .ficon{flex:0 0 auto;margin-top:4px}
+.mtext{display:flex;flex-direction:column;min-width:0;flex:1}
+.mname{font-family:var(--serif);font-weight:700;font-size:20px;letter-spacing:-.5px;line-height:1.34;color:var(--ink);word-break:keep-all}
+.ming{margin-top:5px;font-size:13px;line-height:1.55;color:#77827B;letter-spacing:-.05px;word-break:keep-all}
+
+/* ---------- 사야 할 것 · 집에서 챙겨 ---------- */
+.listhead{display:flex;align-items:center;justify-content:space-between;padding:16px 0 12px}
+.liststat{font-size:13px;color:var(--sage);font-variant-numeric:tabular-nums}
+.resetbtn{font-size:12.5px;color:var(--sage);padding:6px 0 6px 10px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#B8C1B9}
+.chklist{list-style:none;margin:0;padding:0;border-top:1px solid var(--hair2)}
+.chkrow{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair2)}
+.chkbtn{flex:0 0 24px;width:24px;height:24px;margin:12px 0;border:1.5px solid #C3CAC2;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:transparent;background:transparent;transition:background .15s,border-color .15s}
+.chkrow.done .chkbtn{background:var(--sage);border-color:var(--sage);color:var(--linen)}
+.chktext{flex:1;min-width:0;text-align:left;padding:15px 0;font-size:15.5px;letter-spacing:-.15px;color:var(--ink);word-break:keep-all}
+.chkrow.done .chktext{color:#A4ACA5;text-decoration:line-through;text-decoration-color:#C3CAC2}
+.chkdel{flex:0 0 auto;width:30px;height:38px;display:grid;place-items:center;font-size:13px;color:#BDB8B0}
+.chempty{list-style:none;padding:18px 0;font-size:13.5px;color:var(--ink3);border-bottom:1px solid var(--hair2)}
+.addrow{display:flex;align-items:center;gap:6px;width:100%;padding:15px 0;font-size:14.5px;color:var(--sage);text-align:left;border-bottom:1px solid var(--hair2)}
+.addrow:active{opacity:.55}
+.listfoot{padding:22px 0 0;display:flex}
+.movebtn{padding:10px 15px;border:1px solid #D9DED7;border-radius:999px;font-size:13px;color:#4F5C54;background:var(--paper)}
+.movebtn:active{border-color:var(--sage)}
+
+.syncnote{margin:26px 0 0;text-align:center;font-size:11.5px;color:#9AA29B;letter-spacing:-.1px;line-height:1.5}
+
+/* ---------- 바텀 시트 ---------- */
+.sheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.sheet-bg{position:absolute;inset:0;background:rgba(30,38,34,.32)}
+.sheet-card{position:relative;width:100%;max-width:520px;max-height:88vh;overflow-y:auto;background:var(--linen);border-radius:20px 20px 0 0;padding:20px 22px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(30,38,34,.14);animation:sheetUp .22s ease}
+@keyframes sheetUp{from{transform:translateY(18px);opacity:.4}to{transform:none;opacity:1}}
+.sheet-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.sheet-h b{font-family:var(--serif);font-weight:700;font-size:19px;letter-spacing:-.4px}
+.sheet-x{width:34px;height:34px;margin-right:-8px;display:grid;place-items:center;font-size:15px;color:var(--sage)}
+.sheet-add{display:flex;align-items:center;width:100%;padding:15px 0 4px;font-size:14.5px;color:var(--sage);letter-spacing:-.1px}
+
+.camp-list{display:flex;flex-direction:column}
+.camp-row{display:flex;align-items:center;gap:8px;border-top:1px solid var(--hair2)}
+.camp-row:last-child{border-bottom:1px solid var(--hair2)}
+.camp-pick{flex:1;min-width:0;text-align:left;padding:14px 0;display:flex;flex-direction:column;gap:3px}
+.camp-pick b{font-family:var(--serif);font-weight:700;font-size:16.5px;letter-spacing:-.3px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.camp-pick i{font-style:normal;font-size:12.5px;color:var(--sage)}
+.camp-row.on .camp-pick b::after{content:" ✓";color:var(--terra);font-size:14px}
+.camp-edit{flex:0 0 auto;width:38px;height:38px;display:grid;place-items:center;font-size:16px;color:var(--sage)}
+
+.flabel{display:block;margin:16px 0 2px;font-size:12.5px;color:var(--sage);letter-spacing:.02em}
+.flabel small{font-size:11px;color:#98A19A;font-weight:400}
+.finput{display:block;width:100%;border:0;border-bottom:1px solid #DCD6CC;background:transparent;padding:9px 0;font-family:var(--serif);font-size:17px;font-weight:600;letter-spacing:-.3px;color:var(--ink);border-radius:0}
+.finput::placeholder{color:#B4B9B2;font-weight:400}
+.finput:focus{outline:none;border-bottom-color:var(--ink)}
+.finput.fdate{font-family:var(--sans);font-size:15px;font-weight:400;letter-spacing:0;padding:10px 0;min-height:42px}
+.finput.err{border-bottom-color:var(--terra)}
+.frow{display:flex;gap:16px}
+.frow>div{flex:1;min-width:0}
+.copyrow{display:flex;align-items:flex-start;gap:10px;margin-top:20px;padding:12px 0 0;border-top:1px solid var(--hair2)}
+.copyrow input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--sage);flex:0 0 18px}
+.copyrow span{display:flex;flex-direction:column;gap:2px}
+.copyrow b{font-size:14px;font-weight:500;color:var(--ink)}
+.copyrow i{font-style:normal;font-size:12px;color:#7C867F;line-height:1.5}
+.ferr{margin:12px 0 0;font-size:12.5px;color:var(--terra)}
+.pbtn{display:block;width:100%;margin-top:20px;padding:14px 0;border-radius:12px;background:var(--ink);color:var(--linen);font-family:var(--serif);font-weight:700;font-size:16px;letter-spacing:-.2px;text-align:center}
+.pbtn:active{opacity:.85}
+.pdanger{display:block;width:100%;padding:15px 0 2px;text-align:center;font-size:13.5px;color:var(--terra);letter-spacing:-.1px}
+
+.who3{display:flex;gap:8px;margin-top:8px}
+.who-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px;padding:11px 4px 9px;border:1.5px solid var(--hair);border-radius:12px;background:transparent;color:#7C867F;font-size:12.5px;letter-spacing:-.1px}
+.who-btn img{display:block;width:auto}
+.who-btn.on{border-color:var(--ink);background:var(--paper);color:var(--ink);font-weight:700}
+.who-btn:active{opacity:.6}
+
+.quick{display:flex;gap:8px;margin-top:14px}
+.qbtn{flex:1;padding:10px 6px;border:1px solid #D9DED7;border-radius:10px;font-size:12.5px;color:#4F5C54;background:var(--paper);letter-spacing:-.15px;line-height:1.3}
+.qbtn:active{border-color:var(--sage)}
+.qbtn.ok{border-color:var(--sage);color:#4F6B59;background:#EEF3EE;font-weight:500}
+.qhint{margin:8px 0 0;font-size:11.5px;color:#98A19A}
+.qhint.warn{color:var(--terra)}
+
+.cmsg{margin:6px 0 20px;font-size:14.5px;line-height:1.6;color:#3E4A44;word-break:keep-all}
+.cbtns{display:flex;gap:10px}
+.cbtns button{flex:1;padding:13px 0;border-radius:12px;font-size:15px;font-weight:500;font-family:var(--sans)}
+.cno{border:1px solid #D9DED7;color:#3E4A44;background:var(--paper)}
+.cyes{background:var(--ink);color:var(--linen)}
+.cyes.danger{background:var(--terra)}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,8px);background:rgba(30,38,34,.92);color:var(--linen);font-size:13px;padding:10px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:90;white-space:nowrap;max-width:88vw;overflow:hidden;text-overflow:ellipsis}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:360px){
+  .wrap{padding-left:18px;padding-right:18px}
+  .mname{font-size:18.5px}
+  .apptitle{font-size:22px}
+  .utab{font-size:14px}
+  .dtab{min-width:88px}
+}
+</style>
+</head>
+<body>
+
+<main class="wrap">
+  <header class="top">
+    <h1 class="apptitle" id="appTitle">⛺ 캠핑 노트</h1>
+    <button class="plusbtn" id="campAddBtn" type="button" data-act="camp-add" aria-label="새 캠핑 추가">＋</button>
+  </header>
+
+  <button class="hero" id="heroCard" type="button" data-act="camp-open" aria-haspopup="dialog" aria-label="캠핑 전환·수정">
+    <span class="tent" aria-hidden="true">
+      <svg viewBox="0 0 44 36" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 30 L22 4 L41 30"/>
+        <path d="M14 30 L22 14 L30 30"/>
+        <path d="M19.5 4.5 L23.5 9 M24.5 4.5 L20.5 9"/>
+        <path d="M2 30.2 H42"/>
+      </svg>
+    </span>
+    <span class="hero-mid">
+      <b id="heroName">양산 캠핑라운드</b>
+      <i id="heroSub">12.25 금 — 12.27 일 · 2박 3일</i>
+    </span>
+    <span class="chev" aria-hidden="true">
+      <svg viewBox="0 0 14 8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l6 6 6-6"/></svg>
+    </span>
+  </button>
+
+  <nav class="utabs" role="tablist" aria-label="캠핑 노트 메뉴">
+    <button class="utab on" role="tab" type="button" data-act="tab" data-tab="meals" aria-selected="true">식단표</button>
+    <button class="utab" role="tab" type="button" data-act="tab" data-tab="buy" aria-selected="false">사야 할 것 <span class="cnt" id="cntBuy">0</span></button>
+    <button class="utab" role="tab" type="button" data-act="tab" data-tab="pack" aria-selected="false">집에서 챙겨 <span class="cnt" id="cntPack">0</span></button>
+  </nav>
+
+  <!-- ===== 식단표 탭 ===== -->
+  <section class="panel" id="panel-meals" role="tabpanel" aria-label="식단표">
+    <div class="datestrip" id="dateStrip" role="tablist" aria-label="날짜"></div>
+    <div id="mealList"></div>
+  </section>
+
+  <!-- ===== 사야 할 것 탭 ===== -->
+  <section class="panel" id="panel-buy" role="tabpanel" aria-label="사야 할 것" hidden>
+    <div class="listhead">
+      <span class="liststat" id="buyStat"></span>
+      <button class="resetbtn" type="button" data-act="reset" data-kind="buy">체크 초기화</button>
+    </div>
+    <ul class="chklist" id="buyList"></ul>
+    <button class="addrow" type="button" data-act="item-add" data-kind="buy">＋ 항목 추가</button>
+    <div class="listfoot"><button class="movebtn" type="button" data-act="move" data-kind="buy" id="buyMove">집에서 챙겨로 모두 옮기기 →</button></div>
+  </section>
+
+  <!-- ===== 집에서 챙겨 탭 ===== -->
+  <section class="panel" id="panel-pack" role="tabpanel" aria-label="집에서 챙겨" hidden>
+    <div class="listhead">
+      <span class="liststat" id="packStat"></span>
+      <button class="resetbtn" type="button" data-act="reset" data-kind="pack">체크 초기화</button>
+    </div>
+    <ul class="chklist" id="packList"></ul>
+    <button class="addrow" type="button" data-act="item-add" data-kind="pack">＋ 항목 추가</button>
+    <div class="listfoot"><button class="movebtn" type="button" data-act="move" data-kind="pack" id="packMove">사야 할 것으로 모두 옮기기 →</button></div>
+  </section>
+
+  <p class="syncnote" id="syncNote">이 폰에 저장돼요</p>
+</main>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-bg" data-act="sheet-close"></div>
+  <div class="sheet-card" id="sheetCard" role="dialog" aria-modal="true"></div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  /* ============================================================
+     0. 이름 · 날짜 · 기본값
+     ============================================================ */
+  var APP_NAME = '⛺ 캠핑 노트';
+  var WD = ['일', '월', '화', '수', '목', '금', '토'];
+  var MEALS = [
+    { k: 'breakfast', n: '아침' },
+    { k: 'lunch', n: '점심' },
+    { k: 'dinner', n: '저녁' },
+    { k: 'snack', n: '간식/메모' }
+  ];
+  var WHO = {
+    all:    { n: '다같이', img: 'assets/camping/all.png',    h: 21 },
+    adults: { n: '어른만', img: 'assets/camping/adults.png', h: 20.5 },
+    kids:   { n: '윤·봄만', img: 'assets/camping/kids.png',   h: 19 }
+  };
+  var WHO_KEYS = ['all', 'adults', 'kids'];
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function ymd(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function todayStr() { return ymd(new Date()); }
+  function parseYmd(s) { var p = String(s || '').split('-').map(Number); return new Date(p[0] || 1970, (p[1] || 1) - 1, p[2] || 1); }
+  function mdLabel(s) { var d = parseYmd(s); return pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + ' ' + WD[d.getDay()]; }
+  function addDays(s, n) { var d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); }
+  function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function normKey(s) { return String(s == null ? '' : s).replace(/\s+/g, '').toLowerCase(); }
+  function fmtIng(s) {
+    return String(s || '').split(/[,·]+/).map(function (x) { return x.trim(); }).filter(Boolean).join(' · ');
+  }
+  function dateRange(start, end) {
+    var s = parseYmd(start), e = parseYmd(end), out = [];
+    if (isNaN(s.getTime()) || isNaN(e.getTime())) return [todayStr()];
+    if (e < s) e = s;
+    var d = new Date(s.getTime()), guard = 0;
+    while (d <= e && guard++ < 62) { out.push(ymd(d)); d.setDate(d.getDate() + 1); }
+    return out.length ? out : [todayStr()];
+  }
+  function nightsLabel(c) {
+    var n = dateRange(c.start, c.end).length;
+    return n <= 1 ? '당일' : (n - 1) + '박 ' + n + '일';
+  }
+  function heroSubText(c) { return mdLabel(c.start) + ' — ' + mdLabel(c.end) + ' · ' + nightsLabel(c); }
+
+  /* ============================================================
+     1. 저장 — 이 폰(localStorage) 먼저, 가족 앱(Firebase)은 camping_meals_v1 잎만
+     ============================================================ */
+  var LS_KEY = 'haping_camping_meals_v1';
+  var FB_ROOT = 'homes/6013b071e038aa90/camping_meals_v1';
+  var FB_CFG = {
+    apiKey: 'AIzaSyDKviQMHHcZiBCHKH_G8YqHWSEZj_NrE2o',
+    authDomain: 'family-dashboard-782e7.firebaseapp.com',
+    databaseURL: 'https://family-dashboard-782e7-default-rtdb.asia-southeast1.firebasedatabase.app',
+    projectId: 'family-dashboard-782e7',
+    storageBucket: 'family-dashboard-782e7.firebasestorage.app',
+    messagingSenderId: '530235893435',
+    appId: '1:530235893435:web:a5f2030bc6310f1933eb9e'
+  };
+  var FAMILY_ID = 'ourhome@family.local';
+
+  var S = null;                         /* 현재 상태 */
+  var UI = { tab: 'meals', date: null };
+  var cloud = { ref: null, ready: false, sent: '', timer: null };
+
+  function normItems(arr) {
+    if (!Array.isArray(arr)) {
+      if (arr && typeof arr === 'object') arr = Object.keys(arr).map(function (k) { return arr[k]; });
+      else arr = [];
+    }
+    return arr.filter(function (it) { return it && typeof it.text === 'string'; }).map(function (it) {
+      return { id: it.id || uid(), text: it.text, done: it.done ? 1 : 0 };
+    });
+  }
+  function normDay(d) {
+    d = d && typeof d === 'object' ? d : {};
+    var out = {};
+    MEALS.forEach(function (m) {
+      var a = d[m.k];
+      if (!Array.isArray(a)) { if (a && typeof a === 'object') a = Object.keys(a).map(function (k) { return a[k]; }); else a = []; }
+      out[m.k] = a.filter(function (it) { return it && typeof it.menu === 'string'; }).map(function (it) {
+        return { id: it.id || uid(), who: it.who || '', menu: it.menu, ing: typeof it.ing === 'string' ? it.ing : '' };
+      });
+    });
+    return out;
+  }
+  function normState(p) {
+    if (!p || !Array.isArray(p.camps)) return null;
+    var camps = p.camps.filter(function (c) { return c && c.id && typeof c.name === 'string'; }).map(function (c) {
+      var days = {};
+      if (c.days && typeof c.days === 'object') {
+        Object.keys(c.days).forEach(function (k) { days[k] = normDay(c.days[k]); });
+      }
+      return {
+        id: c.id, name: c.name,
+        start: c.start || todayStr(),
+        end: c.end || c.start || todayStr(),
+        days: days,
+        buy: normItems(c.buy),
+        pack: normItems(c.pack)
+      };
+    });
+    if (!camps.length) return null;
+    var sel = camps.some(function (c) { return c.id === p.selectedId; }) ? p.selectedId : camps[0].id;
+    return { v: 1, updatedAt: Number(p.updatedAt) || 0, selectedId: sel, camps: camps };
+  }
+  function loadLocal() {
+    try { return normState(JSON.parse(localStorage.getItem(LS_KEY) || 'null')); } catch (e) { return null; }
+  }
+  function saveLocal() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {}
+  }
+  function persist() {
+    S.updatedAt = Date.now();
+    saveLocal();
+    schedulePush(700);
+  }
+
+  /* ---------- 기본 시드 (1회 안전 초기화) ---------- */
+  function seedState() {
+    function L(list) { return list.map(function (t) { return { id: uid(), text: t, done: 0 }; }); }
+    function M(who, menu, ing) { return { id: uid(), who: who, menu: menu, ing: ing || '' }; }
+    var oct = {
+      id: 'c20261009',
+      name: '10월 캠핑 (예시)',
+      start: '2026-10-09',
+      end: '2026-10-11',
+      days: {
+        '2026-10-09': normDay({
+          dinner: [
+            M('adults', '닭발', ''),
+            M('adults', '편육', ''),
+            M('adults', '어묵탕(우동사리, 떡꼬치)', '닭발, 편육, 어묵탕, 청량, 우동사리, 떡, 꼬치'),
+            M('kids', '돈까스', '돈까스')
+          ]
+        }),
+        '2026-10-10': normDay({
+          breakfast: [M('all', '청국장+계란F', '양파, 호박, 감자, 청국장, 계란 4알')],
+          lunch: [M('all', '김밥+우유', '우엉, 계란, 씻은김치, 맛살, 대패, 김밥김, 우유')],
+          dinner: [
+            M('adults', '매운막창+콘치즈', '매운막창, 옥수수캔, 마요, 설탕, 버터, 모짜렐라치즈'),
+            M('kids', '간장닭갈비+분모자', '간장닭갈비, 분모자')
+          ]
+        }),
+        '2026-10-11': normDay({
+          breakfast: [
+            M('adults', '순대해장국', '순대해장국'),
+            M('kids', '참치스크램블에그', '참치캔, 계란 2알')
+          ],
+          snack: [M('', '*감자/고구마 구워먹기', '')]
+        })
+      },
+      buy: L(['편육', '어묵탕', '떡', '감자', '맛살', '모짜렐라치즈', '호일']),
+      pack: L(['김치', '열무김치', '파김치', '닭발', '꼬치', '우동사리', '계란', '우엉반찬', '대패', '김밥김', '우유', '간장닭갈비', '분모자', '막창', '소스(니니)', '돈까스', '옥수수캔', '마요', '버터', '순대해장국', '참치캔'])
+    };
+    var dec = {
+      id: 'c20261225',
+      name: '양산 캠핑라운드',
+      start: '2026-12-25',
+      end: '2026-12-27',
+      days: {},
+      buy: [],
+      pack: []
+    };
+    return { v: 1, updatedAt: Date.now(), selectedId: dec.id, camps: [dec, oct] };
+  }
+
+  /* ---------- 가족 앱과 함께 쓰기 ---------- */
+  function setSync(kind, msg) {
+    var el = $('#syncNote'); if (!el) return;
+    var map = {
+      off: '이 폰에만 저장돼요',
+      connecting: '가족 앱과 맞추는 중이에요…',
+      syncing: '가족 앱과 맞추는 중이에요…',
+      synced: '가족 앱과 함께 저장돼요',
+      error: '연결이 잘 안 돼요 · 이 폰에 저장했어요'
+    };
+    el.textContent = msg || map[kind] || '';
+  }
+  function ensureFirebase() {
+    return new Promise(function (res, rej) {
+      if (window.firebase && window.firebase.auth && window.firebase.database) {
+        try { if (!window.firebase.apps.length) window.firebase.initializeApp(FB_CFG); } catch (e) { return rej(e); }
+        return res();
+      }
+      var base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+      var files = ['firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-database-compat.js'];
+      var i = 0;
+      function next() {
+        if (i >= files.length) {
+          if (!window.firebase || !window.firebase.auth || !window.firebase.database) return rej(new Error('firebase unavailable'));
+          try { if (!window.firebase.apps.length) window.firebase.initializeApp(FB_CFG); } catch (e) { return rej(e); }
+          return res();
+        }
+        var sc = document.createElement('script');
+        sc.src = base + files[i++];
+        sc.onload = next;
+        sc.onerror = function () { rej(new Error('load fail')); };
+        document.head.appendChild(sc);
+      }
+      next();
+    });
+  }
+  function schedulePush(delay) {
+    if (!cloud.ref) return;
+    clearTimeout(cloud.timer);
+    cloud.timer = setTimeout(function () { pushNow(); }, delay || 700);
+  }
+  function pushNow() {
+    if (!cloud.ref) return;
+    var j = JSON.stringify(S);
+    if (j === cloud.sent) return;
+    setSync('syncing');
+    cloud.ref.set(S).then(function () {
+      cloud.sent = j;
+      setSync('synced');
+    }).catch(function () { setSync('error'); });
+  }
+  function normRemote(val) {
+    if (!val) return null;
+    var camps = val.camps;
+    if (!Array.isArray(camps)) {
+      if (camps && typeof camps === 'object') camps = Object.keys(camps).map(function (k) { return camps[k]; });
+      else return null;
+    }
+    if (!camps.some(function (c) { return c && c.id && c.name; })) return null;
+    return normState({ v: 1, updatedAt: Number(val.updatedAt) || 0, selectedId: val.selectedId || '', camps: camps });
+  }
+  function onRemote(val) {
+    cloud.ready = true;
+    var remote = normRemote(val);
+    if (remote) {
+      var ru = Number(remote.updatedAt) || 0, lu = Number(S.updatedAt) || 0;
+      if (ru > lu) {
+        S = remote; saveLocal(); UI.date = null; renderAll(); setSync('synced');
+      } else if (lu > ru) {
+        schedulePush(120);
+      } else {
+        setSync('synced');
+      }
+    } else if (S && S.camps && S.camps.length) {
+      schedulePush(120);    /* 서버가 비어 있으면 이 폰 상태를 첫 안전 초기화로 올림 */
+    } else {
+      setSync('synced');
+    }
+  }
+  function startSync() {
+    setSync('connecting');
+    ensureFirebase().then(function () {
+      var auth = window.firebase.auth();
+      try { auth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL); } catch (e) {}
+      auth.onAuthStateChanged(function (user) {
+        if (!user) { setSync('off'); return; }
+        if (cloud.ref) return;
+        cloud.ref = window.firebase.database().ref(FB_ROOT);
+        cloud.ref.on('value', function (snap) { onRemote(snap.val()); }, function () { setSync('error'); });
+      });
+    }).catch(function () { setSync('off'); });
+  }
+
+  /* ============================================================
+     2. 데이터 도우미
+     ============================================================ */
+  function getCamp(id) { return (S.camps || []).filter(function (c) { return c.id === id; })[0] || null; }
+  function curCamp() { return getCamp(S.selectedId) || S.camps[0]; }
+  function ensureDay(camp, date) {
+    if (!camp.days) camp.days = {};
+    if (!camp.days[date]) camp.days[date] = {};
+    var d = camp.days[date];
+    MEALS.forEach(function (m) { if (!Array.isArray(d[m.k])) d[m.k] = []; });
+    return d;
+  }
+  function dayItems(camp, date, mk) {
+    var d = (camp.days || {})[date] || {};
+    var a = d[mk];
+    if (!Array.isArray(a)) a = [];
+    return a;
+  }
+  function findMeal(date, mk, id) {
+    return dayItems(curCamp(), date, mk).filter(function (it) { return it.id === id; })[0] || null;
+  }
+
+  /* ============================================================
+     3. 렌더
+     ============================================================ */
+  function facesImg(who) {
+    var w = WHO[who]; if (!w) return '';
+    return '<img class="ficon" src="' + w.img + '" alt="' + esc(w.n) + '" style="height:' + w.h + 'px" draggable="false">';
+  }
+
+  function renderHero() {
+    var c = curCamp();
+    $('#heroName').textContent = c.name;
+    $('#heroSub').textContent = heroSubText(c);
+  }
+  function renderCounts() {
+    var c = curCamp();
+    [['buy', '#cntBuy'], ['pack', '#cntPack']].forEach(function (pair) {
+      var arr = c[pair[0]] || [];
+      var left = arr.filter(function (it) { return !it.done; }).length;
+      var total = arr.length;
+      $(pair[1]).innerHTML = total ? (left + '<small>/' + total + '</small>') : '0';
+    });
+  }
+  function renderDateStrip() {
+    var c = curCamp();
+    var dates = dateRange(c.start, c.end);
+    if (dates.indexOf(UI.date) < 0) UI.date = dates[0];
+    $('#dateStrip').innerHTML = dates.map(function (dt) {
+      var on = dt === UI.date;
+      return '<button class="dtab' + (on ? ' on' : '') + '" type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-act="date" data-date="' + dt + '">' + esc(mdLabel(dt)) + '</button>';
+    }).join('');
+  }
+  function renderMeals() {
+    renderDateStrip();
+    var c = curCamp();
+    var html = MEALS.map(function (m) {
+      var items = dayItems(c, UI.date, m.k).slice();
+      var single = items.length === 1;
+      var out = '<section class="meal" data-meal="' + m.k + '">';
+      out += '<div class="meal-h"><span class="meal-label">' + m.n + '</span><span class="mh-sp"></span>';
+      if (single && items[0].who) out += '<span class="faces">' + facesImg(items[0].who) + '</span>';
+      if (items.length) out += '<button class="meal-plus" type="button" data-act="meal-add" data-meal="' + m.k + '" aria-label="' + m.n + ' 추가">＋</button>';
+      out += '</div>';
+      if (!items.length) {
+        out += '<button class="meal-emptybtn" type="button" data-act="meal-add" data-meal="' + m.k + '">＋ ' + (m.k === 'snack' ? '메모 추가' : '메뉴 추가') + '</button>';
+      } else {
+        var prevWho = null;
+        items.forEach(function (it) {
+          var hasWho = !!it.who && m.k !== 'snack';
+          var showFaces = !single && m.k !== 'snack' && hasWho && it.who !== prevWho;
+          var fcell = '';
+          if (!single && m.k !== 'snack') {
+            fcell = showFaces ? facesImg(it.who) : '<span class="fgap" aria-hidden="true"></span>';
+          }
+          out += '<button class="mrow' + (single ? ' single' : '') + '" type="button" data-act="meal-edit" data-meal="' + m.k + '" data-id="' + esc(it.id) + '">'
+            + fcell
+            + '<span class="mtext"><span class="mname">' + esc(it.menu) + '</span>'
+            + (it.ing ? '<span class="ming">' + esc(fmtIng(it.ing)) + '</span>' : '')
+            + '</span></button>';
+          prevWho = hasWho ? it.who : '';
+        });
+      }
+      out += '</section>';
+      return out;
+    }).join('');
+    $('#mealList').innerHTML = html;
+  }
+  function renderChecklist(kind) {
+    var c = curCamp();
+    var arr = c[kind] || [];
+    var left = arr.filter(function (it) { return !it.done; }).length;
+    var total = arr.length;
+    $('#' + kind + 'Stat').textContent = total ? (left + '개 남음 · 전체 ' + total + '개') : '아직 담긴 게 없어요';
+    var box = $('#' + kind + 'List');
+    box.innerHTML = arr.length ? arr.map(function (it) {
+      return '<li class="chkrow' + (it.done ? ' done' : '') + '">'
+        + '<button class="chkbtn" type="button" data-act="chk" data-kind="' + kind + '" data-id="' + esc(it.id) + '" aria-pressed="' + (it.done ? 'true' : 'false') + '" aria-label="' + esc(it.text) + ' 체크">✓</button>'
+        + '<button class="chktext" type="button" data-act="item-edit" data-kind="' + kind + '" data-id="' + esc(it.id) + '">' + esc(it.text) + '</button>'
+        + '<button class="chkdel" type="button" data-act="item-del" data-kind="' + kind + '" data-id="' + esc(it.id) + '" aria-label="' + esc(it.text) + ' 삭제">✕</button>'
+        + '</li>';
+    }).join('') : '<li class="chempty">' + (kind === 'buy' ? '살 것 없어요' : '챙길 것 없어요') + ' · 아래 ＋ 항목 추가로 담아 보세요</li>';
+    var mv = $('#' + kind + 'Move');
+    if (mv) mv.textContent = (kind === 'buy' ? '집에서 챙겨로' : '사야 할 것으로') + ' 모두 옮기기' + (total ? ' (' + total + ')' : '') + ' →';
+  }
+  function renderTabs() {
+    $$('.utab').forEach(function (b) {
+      var on = b.dataset.tab === UI.tab;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    $('#panel-meals').hidden = UI.tab !== 'meals';
+    $('#panel-buy').hidden = UI.tab !== 'buy';
+    $('#panel-pack').hidden = UI.tab !== 'pack';
+  }
+  function renderAll() {
+    renderHero(); renderCounts(); renderMeals();
+    renderChecklist('buy'); renderChecklist('pack'); renderTabs();
+  }
+
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('on'); }, 2000);
+  }
+
+  /* ============================================================
+     4. 바텀 시트
+     ============================================================ */
+  var SHEET = { type: null };
+  var sheetEl = $('#sheet'), sheetCard = $('#sheetCard');
+
+  function anySheet() { return !sheetEl.hidden && !!SHEET.type; }
+
+  function openSheet(type, data) {
+    SHEET = Object.assign({ type: type }, data || {});
+    paintSheet();
+    sheetEl.hidden = false;
+    document.body.style.overflow = 'hidden';
+    avTell(); histSync();
+  }
+  function closeSheet() {
+    if (!SHEET.type && sheetEl.hidden) return;
+    SHEET = { type: null };
+    sheetEl.hidden = true;
+    sheetCard.innerHTML = '';
+    document.body.style.overflow = '';
+    avTell(); histSync();
+  }
+
+  function askConfirm(title, msg, okLabel, fn, danger) {
+    openSheet('confirm', { title: title, msg: msg, ok: okLabel, fn: fn, danger: !!danger });
+  }
+
+  function paintSheet() {
+    var t = SHEET.type;
+    if (t === 'camp') return paintCampSheet();
+    if (t === 'campEdit') return paintCampEditSheet();
+    if (t === 'meal') return paintMealSheet();
+    if (t === 'item') return paintItemSheet();
+    if (t === 'confirm') return paintConfirmSheet();
+  }
+
+  function sheetHead(title) {
+    return '<div class="sheet-h"><b>' + esc(title) + '</b><button class="sheet-x" type="button" data-act="sheet-close" aria-label="닫기">✕</button></div>';
+  }
+
+  function paintCampSheet() {
+    var cur = S.selectedId;
+    var rows = S.camps.map(function (c) {
+      return '<div class="camp-row' + (c.id === cur ? ' on' : '') + '">'
+        + '<button class="camp-pick" type="button" data-act="camp-pick" data-id="' + esc(c.id) + '">'
+        + '<b>' + esc(c.name) + '</b><i>' + esc(heroSubText(c)) + '</i></button>'
+        + '<button class="camp-edit" type="button" data-act="camp-edit" data-id="' + esc(c.id) + '" aria-label="' + esc(c.name) + ' 수정">✎</button>'
+        + '</div>';
+    }).join('');
+    sheetCard.innerHTML = sheetHead('캠핑 선택')
+      + '<div class="camp-list">' + rows + '</div>'
+      + '<button class="sheet-add" type="button" data-act="camp-add">＋ 새 캠핑 추가</button>';
+  }
+
+  function paintCampEditSheet() {
+    var editing = SHEET.id ? getCamp(SHEET.id) : null;
+    var cur = SHEET.id ? editing : (getCamp(SHEET.srcId) || curCamp());
+    var start = editing ? editing.start : todayStr();
+    var end = editing ? editing.end : addDays(todayStr(), 2);
+    var html = sheetHead(editing ? '캠핑 수정' : '새 캠핑')
+      + '<form id="campForm" autocomplete="off" novalidate>'
+      + '<label class="flabel" for="fName">캠핑장 이름</label>'
+      + '<input class="finput" id="fName" type="text" maxlength="40" value="' + esc(editing ? editing.name : '') + '" placeholder="예: 양산 캠핑라운드">'
+      + '<div class="frow">'
+      + '<div><label class="flabel" for="fStart">시작일</label><input class="finput fdate" id="fStart" type="date" value="' + esc(start) + '"></div>'
+      + '<div><label class="flabel" for="fEnd">종료일</label><input class="finput fdate" id="fEnd" type="date" value="' + esc(end) + '"></div>'
+      + '</div>';
+    if (!editing && cur) {
+      html += '<label class="copyrow"><input type="checkbox" id="fCopy"><span><b>이전 캠핑 식단 그대로 복사</b><i>지금 보고 있는 ‘' + esc(cur.name) + '’의 식단표를 그대로 가져와요</i></span></label>';
+    }
+    html += '<p class="ferr" id="fErr" hidden></p>'
+      + '<button class="pbtn" type="submit">' + (editing ? '저장' : '추가') + '</button>'
+      + '</form>';
+    if (editing) html += '<button class="pdanger" type="button" data-act="camp-del" data-id="' + esc(editing.id) + '">이 캠핑 삭제</button>';
+    sheetCard.innerHTML = html;
+  }
+
+  function paintWho() {
+    $$('#whoSel .who-btn').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.who === (SHEET.who || 'all'));
+    });
+  }
+
+  function paintMealSheet() {
+    var isSnack = SHEET.mealKey === 'snack';
+    var edit = SHEET.id ? findMeal(SHEET.date, SHEET.mealKey, SHEET.id) : null;
+    if (!SHEET.who) SHEET.who = (edit && edit.who) || 'all';
+    var title = edit ? (isSnack ? '메모 수정' : '메뉴 수정') : (isSnack ? '메모 추가' : '메뉴 추가');
+    var html = sheetHead(title) + '<form id="mealForm" autocomplete="off" novalidate>';
+    if (!isSnack) {
+      html += '<div class="flabel">누가 먹나요</div><div class="who3" id="whoSel">'
+        + WHO_KEYS.map(function (k) {
+          var w = WHO[k];
+          return '<button type="button" class="who-btn' + ((SHEET.who === k) ? ' on' : '') + '" data-act="who" data-who="' + k + '" aria-pressed="' + (SHEET.who === k ? 'true' : 'false') + '">'
+            + '<img src="' + w.img + '" alt="" style="height:' + w.h + 'px" draggable="false">'
+            + '<span>' + esc(w.n) + '</span></button>';
+        }).join('')
+        + '</div>';
+    }
+    html += '<label class="flabel" for="fMenu">' + (isSnack ? '메모' : '메뉴명') + '</label>'
+      + '<input class="finput" id="fMenu" type="text" maxlength="60" value="' + esc(edit ? edit.menu : '') + '" placeholder="' + (isSnack ? '예: *감자/고구마 구워먹기' : '예: 청국장+계란F') + '">';
+    if (!isSnack) {
+      html += '<label class="flabel" for="fIng">재료 <small>선택</small></label>'
+        + '<input class="finput" id="fIng" type="text" maxlength="140" value="' + esc(edit ? edit.ing : '') + '" placeholder="예: 양파, 호박, 감자, 청국장, 계란 4알">'
+        + '<div class="quick">'
+        + '<button type="button" class="qbtn" data-act="quick-add" data-list="buy">재료 → 사야 할 것</button>'
+        + '<button type="button" class="qbtn" data-act="quick-add" data-list="pack">재료 → 집에서 챙겨</button>'
+        + '</div><p class="qhint" id="qHint">재료를 적고 누르면 바로 목록에 담겨요</p>';
+    }
+    html += '<p class="ferr" id="fErr" hidden></p><button class="pbtn" type="submit">저장</button></form>';
+    if (edit) html += '<button class="pdanger" type="button" data-act="meal-del">' + (isSnack ? '이 메모 삭제' : '이 메뉴 삭제') + '</button>';
+    sheetCard.innerHTML = html;
+  }
+
+  function paintItemSheet() {
+    var kind = SHEET.kind;
+    var label = kind === 'buy' ? '사야 할 것' : '집에서 챙겨';
+    var arr = curCamp()[kind] || [];
+    var edit = SHEET.id ? arr.filter(function (it) { return it.id === SHEET.id; })[0] : null;
+    var html = sheetHead(edit ? '항목 수정' : '항목 추가')
+      + '<form id="itemForm" autocomplete="off" novalidate>'
+      + '<label class="flabel" for="fItem">' + label + '</label>'
+      + '<input class="finput" id="fItem" type="text" maxlength="40" value="' + esc(edit ? edit.text : '') + '" placeholder="' + (kind === 'buy' ? '예: 편육' : '예: 김치') + '">'
+      + '<p class="ferr" id="fErr" hidden></p>'
+      + '<button class="pbtn" type="submit">저장</button></form>';
+    if (edit) html += '<button class="pdanger" type="button" data-act="item-del-sheet">이 항목 삭제</button>';
+    sheetCard.innerHTML = html;
+    if (!edit) setTimeout(function () { var f = $('#fItem'); if (f) f.focus(); }, 60);
+  }
+
+  function paintConfirmSheet() {
+    sheetCard.innerHTML = sheetHead(SHEET.title || '확인')
+      + '<p class="cmsg">' + esc(SHEET.msg || '') + '</p>'
+      + '<div class="cbtns"><button class="cno" type="button" data-act="sheet-close">취소</button>'
+      + '<button class="cyes' + (SHEET.danger ? ' danger' : '') + '" type="button" data-act="confirm-yes">' + esc(SHEET.ok || '확인') + '</button></div>';
+  }
+
+  /* ============================================================
+     5. 동작
+     ============================================================ */
+  function setTab(tab) {
+    if (UI.tab === tab) { window.scrollTo(0, 0); return; }
+    UI.tab = tab;
+    renderTabs();
+    window.scrollTo(0, 0);
+    avTell(); histSync();
+  }
+
+  function pickCamp(id) {
+    if (!getCamp(id)) return;
+    S.selectedId = id; UI.date = null;
+    persist(); renderAll(); closeSheet();
+    toast('‘' + getCamp(id).name + '’으로 바꿨어요');
+  }
+
+  function submitCampForm() {
+    var editing = SHEET.id ? getCamp(SHEET.id) : null;
+    var name = ($('#fName').value || '').trim();
+    var start = $('#fStart').value || todayStr();
+    var end = $('#fEnd').value || start;
+    var errEl = $('#fErr');
+    errEl.hidden = true;
+    $('#fName').classList.remove('err');
+    if (!name) {
+      errEl.textContent = '캠핑장 이름을 적어 주세요';
+      errEl.hidden = false;
+      $('#fName').classList.add('err'); $('#fName').focus();
+      return;
+    }
+    if (end < start) end = start;
+    if (editing) {
+      editing.name = name; editing.start = start; editing.end = end;
+      UI.date = null; persist(); renderAll(); closeSheet();
+      toast('캠핑을 수정했어요');
+    } else {
+      var copy = $('#fCopy') && $('#fCopy').checked;
+      var src = getCamp(SHEET.srcId) || curCamp();
+      var days = {};
+      if (copy && src && src.days) {
+        /* 날짜가 달라도 1일차→1일차, 2일차→2일차 순서대로 그대로 복사 */
+        var srcDates = dateRange(src.start, src.end), newDates = dateRange(start, end);
+        newDates.forEach(function (nd, i) {
+          var sd = srcDates[i];
+          if (sd && src.days[sd]) days[nd] = JSON.parse(JSON.stringify(src.days[sd]));
+        });
+      }
+      var nc = { id: uid(), name: name, start: start, end: end, days: days, buy: [], pack: [] };
+      S.camps.push(nc);
+      S.selectedId = nc.id; UI.date = null; UI.tab = 'meals';
+      persist(); renderAll(); closeSheet();
+      toast(copy ? '이전 식단을 그대로 복사해 새 캠핑을 추가했어요' : '새 캠핑을 추가했어요');
+    }
+  }
+
+  function askDeleteCamp(id) {
+    var c = getCamp(id); if (!c) return;
+    if (S.camps.length <= 1) { closeSheet(); toast('캠핑은 하나 이상 남겨 주세요'); return; }
+    askConfirm('캠핑 삭제', '‘' + c.name + '’의 식단과 목록이 모두 사라져요.', '삭제', function () {
+      var i = -1;
+      S.camps.forEach(function (x, k) { if (x.id === id) i = k; });
+      if (i < 0) return;
+      S.camps.splice(i, 1);
+      if (S.selectedId === id) S.selectedId = S.camps[0].id;
+      UI.date = null;
+      persist(); renderAll();
+      toast('캠핑을 삭제했어요');
+    }, true);
+  }
+
+  function submitMealForm() {
+    var isSnack = SHEET.mealKey === 'snack';
+    var menu = ($('#fMenu').value || '').trim();
+    var errEl = $('#fErr');
+    errEl.hidden = true;
+    $('#fMenu').classList.remove('err');
+    if (!menu) {
+      errEl.textContent = (isSnack ? '메모' : '메뉴 이름') + '을 적어 주세요';
+      errEl.hidden = false; $('#fMenu').classList.add('err'); $('#fMenu').focus();
+      return;
+    }
+    var ing = isSnack ? '' : (($('#fIng') && $('#fIng').value) || '').trim();
+    var who = isSnack ? '' : (SHEET.who || 'all');
+    var c = curCamp();
+    var day = ensureDay(c, SHEET.date);
+    var arr = day[SHEET.mealKey];
+    if (SHEET.id) {
+      var it = arr.filter(function (x) { return x.id === SHEET.id; })[0];
+      if (it) { it.menu = menu; it.ing = ing; if (!isSnack) it.who = who; }
+      toast('수정했어요');
+    } else {
+      arr.push({ id: uid(), who: who, menu: menu, ing: ing });
+      toast(isSnack ? '메모를 추가했어요' : '메뉴를 추가했어요');
+    }
+    persist(); renderAll(); closeSheet();
+  }
+
+  function deleteMeal() {
+    var c = curCamp();
+    var day = ensureDay(c, SHEET.date);
+    day[SHEET.mealKey] = day[SHEET.mealKey].filter(function (x) { return x.id !== SHEET.id; });
+    persist(); renderAll(); closeSheet();
+    toast('삭제했어요');
+  }
+
+  function quickAdd(btn) {
+    var ingEl = $('#fIng'), hint = $('#qHint');
+    var ing = ((ingEl && ingEl.value) || '').trim();
+    if (!ing) {
+      if (hint) { hint.textContent = '재료를 먼저 적어 주세요'; hint.classList.add('warn'); }
+      if (ingEl) ingEl.focus();
+      return;
+    }
+    var kind = btn.dataset.list;
+    var toks = ing.split(/[,·\n]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!toks.length) return;
+    var c = curCamp();
+    var arr = c[kind] || (c[kind] = []);
+    var have = {};
+    arr.forEach(function (it) { have[normKey(it.text)] = 1; });
+    var added = 0;
+    toks.forEach(function (t) {
+      var k = normKey(t);
+      if (!have[k]) { have[k] = 1; arr.push({ id: uid(), text: t, done: 0 }); added++; }
+    });
+    var label = kind === 'buy' ? '사야 할 것' : '집에서 챙겨';
+    if (added) { persist(); renderChecklist(kind); renderCounts(); }
+    btn.classList.add('ok');
+    btn.textContent = '✓ ' + label + '에 담았어요';
+    if (hint) { hint.classList.remove('warn'); hint.textContent = '재료를 고쳐서 다시 누르면 새 재료만 더 담겨요'; }
+    toast(added ? ('재료 ' + added + '개를 ' + label + '에 담았어요') : ('이미 ' + label + '에 다 담겨 있어요'));
+  }
+
+  function toggleChk(kind, id) {
+    var arr = curCamp()[kind] || [];
+    var it = arr.filter(function (x) { return x.id === id; })[0];
+    if (!it) return;
+    it.done = it.done ? 0 : 1;
+    persist(); renderChecklist(kind); renderCounts();
+  }
+
+  function submitItemForm() {
+    var kind = SHEET.kind;
+    var text = ($('#fItem').value || '').trim();
+    var errEl = $('#fErr');
+    errEl.hidden = true; $('#fItem').classList.remove('err');
+    if (!text) { errEl.textContent = '내용을 적어 주세요'; errEl.hidden = false; $('#fItem').classList.add('err'); $('#fItem').focus(); return; }
+    var c = curCamp();
+    var arr = c[kind] || (c[kind] = []);
+    if (SHEET.id) {
+      var it = arr.filter(function (x) { return x.id === SHEET.id; })[0];
+      if (it) it.text = text;
+      toast('수정했어요');
+    } else {
+      arr.push({ id: uid(), text: text, done: 0 });
+      toast((kind === 'buy' ? '사야 할 것' : '집에서 챙겨') + '에 담았어요');
+    }
+    persist(); renderChecklist(kind); renderCounts(); closeSheet();
+  }
+
+  function deleteItem(kind, id) {
+    var c = curCamp();
+    c[kind] = (c[kind] || []).filter(function (x) { return x.id !== id; });
+    persist(); renderChecklist(kind); renderCounts();
+    toast('삭제했어요');
+  }
+
+  function resetChecks(kind) {
+    var arr = curCamp()[kind] || [];
+    if (!arr.length) { toast('초기화할 항목이 없어요'); return; }
+    arr.forEach(function (it) { it.done = 0; });
+    persist(); renderChecklist(kind); renderCounts();
+    toast('체크를 모두 풀었어요');
+  }
+
+  function askMove(kind) {
+    var arr = curCamp()[kind] || [];
+    if (!arr.length) { toast('옮길 항목이 없어요'); return; }
+    var fromN = kind === 'buy' ? '사야 할 것' : '집에서 챙겨';
+    var toN = kind === 'buy' ? '집에서 챙겨' : '사야 할 것';
+    askConfirm(fromN + ' → ' + toN, fromN + ' ' + arr.length + '개를 모두 ' + toN + '로 옮길까요?', '옮기기', function () {
+      moveAll(kind); toast(toN + '로 옮겼어요');
+    });
+  }
+  function moveAll(kind) {
+    var c = curCamp();
+    var arr = c[kind] || [];
+    var other = kind === 'buy' ? 'pack' : 'buy';
+    var dst = c[other] || (c[other] = []);
+    var have = {};
+    dst.forEach(function (it) { have[normKey(it.text)] = 1; });
+    arr.forEach(function (it) {
+      var k = normKey(it.text);
+      if (!have[k]) { have[k] = 1; dst.push({ id: uid(), text: it.text, done: 0 }); }
+    });
+    c[kind] = [];
+    persist();
+    renderChecklist('buy'); renderChecklist('pack'); renderCounts();
+    setTab(other);
+  }
+
+  /* ---------- 클릭 · 제출 위임 ---------- */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]');
+    if (!b) return;
+    var act = b.dataset.act;
+    if (act === 'sheet-close') { closeSheet(); return; }
+    if (act === 'camp-open') { openSheet('camp'); return; }
+    if (act === 'camp-add') { openSheet('campEdit', { id: null, srcId: S.selectedId }); return; }
+    if (act === 'camp-edit') { openSheet('campEdit', { id: b.dataset.id, srcId: S.selectedId }); return; }
+    if (act === 'camp-pick') { pickCamp(b.dataset.id); return; }
+    if (act === 'camp-del') { askDeleteCamp(b.dataset.id); return; }
+    if (act === 'tab') { setTab(b.dataset.tab); return; }
+    if (act === 'date') { if (UI.date !== b.dataset.date) { UI.date = b.dataset.date; renderMeals(); } return; }
+    if (act === 'meal-add') { openSheet('meal', { date: UI.date, mealKey: b.dataset.meal, id: null, who: b.dataset.meal === 'snack' ? '' : 'all' }); return; }
+    if (act === 'meal-edit') { openSheet('meal', { date: UI.date, mealKey: b.dataset.meal, id: b.dataset.id, who: null }); return; }
+    if (act === 'meal-del') { deleteMeal(); return; }
+    if (act === 'who') { SHEET.who = b.dataset.who; paintWho(); return; }
+    if (act === 'quick-add') { quickAdd(b); return; }
+    if (act === 'chk') { toggleChk(b.dataset.kind, b.dataset.id); return; }
+    if (act === 'item-add') { openSheet('item', { kind: b.dataset.kind, id: null }); return; }
+    if (act === 'item-edit') { openSheet('item', { kind: b.dataset.kind, id: b.dataset.id }); return; }
+    if (act === 'item-del') { deleteItem(b.dataset.kind, b.dataset.id); return; }
+    if (act === 'item-del-sheet') { var k = SHEET.kind, i = SHEET.id; deleteItem(k, i); closeSheet(); return; }
+    if (act === 'reset') { resetChecks(b.dataset.kind); return; }
+    if (act === 'move') { askMove(b.dataset.kind); return; }
+    if (act === 'confirm-yes') { var fn = SHEET.fn; closeSheet(); if (fn) fn(); return; }
+  });
+
+  sheetCard.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (e.target.id === 'campForm') return submitCampForm();
+    if (e.target.id === 'mealForm') return submitMealForm();
+    if (e.target.id === 'itemForm') return submitItemForm();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && anySheet()) closeSheet();
+  });
+
+  /* ============================================================
+     6. 뒤로가기 — 비서실 인앱 뷰어(iframe)에서는 av_sub/av_back,
+        단독 실행에서는 history 칸 하나로 한 단계씩
+     ============================================================ */
+  var HIST_ON = (function () { try { return window.top === window.self; } catch (e) { return false; } })();
+  function canGoBack() { return anySheet() || UI.tab !== 'meals'; }
+  function avTell() {
+    if (HIST_ON) return;
+    try { window.parent.postMessage({ type: 'av_sub', active: canGoBack() }, '*'); } catch (e) {}
+  }
+  function avBack() {
+    if (anySheet()) { closeSheet(); return; }
+    if (UI.tab !== 'meals') { setTab('meals'); return; }
+    avTell();
+  }
+  var histPushed = false, histQuiet = 0, histTimer = 0;
+  function histApply() {
+    if (!HIST_ON) return;
+    var need = canGoBack();
+    if (need && !histPushed) {
+      try { history.pushState({ camp: 1 }, ''); histPushed = true; } catch (e) {}
+    } else if (!need && histPushed) {
+      histPushed = false; histQuiet++;
+      try { history.back(); } catch (e) { histQuiet--; }
+    }
+  }
+  function histSync() {
+    if (!HIST_ON || histTimer) return;
+    histTimer = setTimeout(function () { histTimer = 0; histApply(); }, 0);
+  }
+  window.addEventListener('popstate', function () {
+    if (!HIST_ON) return;
+    if (histQuiet > 0) { histQuiet--; return; }
+    if (!histPushed) return;
+    histPushed = false;
+    avBack();
+    histSync();
+  });
+  if (!HIST_ON) {
+    window.addEventListener('message', function (e) {
+      if (e.source && window.parent && e.source !== window.parent) return;
+      var d = e.data;
+      if (d && d.type === 'av_back') avBack();
+    });
+  }
+
+  /* ============================================================
+     7. 시작
+     ============================================================ */
+  try { history.replaceState({ camp: 0 }, ''); } catch (e) {}
+  S = loadLocal();
+  if (!S) {
+    S = seedState();
+    saveLocal();
+  }
+  renderAll();
+  setSync('connecting');
+  avTell();
+  startSync();
+})();
+</script>
+</body>
+</html>

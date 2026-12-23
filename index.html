@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=60">
+<link rel="stylesheet" href="styles.css?v=62">
 </head>
 <body>
 
@@ -95,6 +95,9 @@
         <button class="obadge b-gift tright" type="button" data-goto="gift">
           <span class="obn">🎁 기프티콘</span><span class="obt" data-bub="gift">보관함 열기</span>
         </button>
+        <button class="obadge b-camp" type="button" data-app="camping">
+          <span class="obn"><span data-camp-emoji>⛺</span> <span data-camp-name>캠핑 노트</span></span><span class="obt" data-bub="camp">식단·챙길 것</span>
+        </button>
       </div>
       <p class="mapnote">말풍선을 누르면 비서실 안에서 앱이 열려요 · 👗 윤봄 OOTD · 강아지 기프티콘</p>
     </div>
@@ -130,6 +133,11 @@
         <span class="aico i-sky">✈️</span>
         <span class="amid"><b>우리집 여행</b><i data-sum="trip">지난 여행 23번 · 지도와 타임라인</i></span>
         <span class="aopen">열기 ›</span>
+      </button>
+      <button class="appcard" type="button" data-app="camping">
+        <span class="aico i-camp"><span data-camp-emoji>⛺</span></span>
+        <span class="amid"><b data-camp-name>캠핑 노트</b><i>캠핑 식단·챙길 것 정리</i></span>
+        <span class="aopen">바로 열기 ›</span>
       </button>
     </div>
 
@@ -1121,6 +1129,6 @@
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=3"></script>
 <script src="wb-covers.js?v=2"></script>
-<script src="app.js?v=60"></script>
+<script src="app.js?v=62"></script>
 </body>
 </html>
