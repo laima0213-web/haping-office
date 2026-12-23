@@ -151,6 +151,15 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
 .pbtn:active{opacity:.85}
 .pdanger{display:block;width:100%;padding:15px 0 2px;text-align:center;font-size:13.5px;color:var(--terra);letter-spacing:-.1px}
 
+/* 날짜 · 끼니 선택 칩 (수정/추가 시트) — 선택 시 차콜 칩 + 테라코타 점 */
+.pickrow{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.pickrow::-webkit-scrollbar{display:none}
+.pickrow.meals .pchip{flex:1 1 0;justify-content:center;padding-left:4px;padding-right:4px}
+.pchip{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:8px 13px;border:1px solid #D9DED7;border-radius:999px;background:var(--paper);font-size:13.5px;color:#4F5C54;letter-spacing:-.1px;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.2}
+.pchip.on{background:var(--ink);border-color:var(--ink);color:var(--linen);font-weight:700}
+.pchip.on::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--terra);flex:0 0 5px}
+.pchip:active{opacity:.65}
+
 .who3{display:flex;gap:8px;margin-top:8px}
 .who-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px;padding:11px 4px 9px;border:1.5px solid var(--hair);border-radius:12px;background:transparent;color:#7C867F;font-size:12.5px;letter-spacing:-.1px}
 .who-btn img{display:block;width:auto}
@@ -741,31 +750,72 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     });
   }
 
+  function mealLabelOf(k) {
+    var m = MEALS.filter(function (x) { return x.k === k; })[0];
+    return m ? m.n : k;
+  }
+  function withRo(word) {   /* 받침 있으면 '으로', 없으면 '로' */
+    var ch = word.charCodeAt(word.length - 1);
+    return word + (((ch - 0xAC00) % 28 !== 0) ? '으로' : '로');
+  }
+  function mealSheetTitle() {
+    var isSnack = SHEET.tMeal === 'snack';
+    var edit = !!SHEET.id;
+    return edit ? (isSnack ? '메모 수정' : '메뉴 수정') : (isSnack ? '메모 추가' : '메뉴 추가');
+  }
+  function syncMealKindUI() {
+    var isSnack = SHEET.tMeal === 'snack';
+    var wb = $('#whoBlock'), ib = $('#ingBlock'), lbl = $('#fMenuLbl'), fm = $('#fMenu'), tb = $('#sheetCard .sheet-h b'), del = $('#sheetCard .pdanger');
+    if (wb) wb.hidden = isSnack;
+    if (ib) ib.hidden = isSnack;
+    if (lbl) lbl.textContent = isSnack ? '메모' : '메뉴명';
+    if (fm) fm.placeholder = isSnack ? '예: *감자/고구마 구워먹기' : '예: 청국장+계란F';
+    if (tb) tb.textContent = mealSheetTitle();
+    if (del) del.textContent = isSnack ? '이 메모 삭제' : '이 메뉴 삭제';
+  }
+
   function paintMealSheet() {
-    var isSnack = SHEET.mealKey === 'snack';
     var edit = SHEET.id ? findMeal(SHEET.date, SHEET.mealKey, SHEET.id) : null;
+    if (!SHEET.tDate) SHEET.tDate = SHEET.date;
+    if (!SHEET.tMeal) SHEET.tMeal = SHEET.mealKey;
+    var isSnack = SHEET.tMeal === 'snack';
     if (!SHEET.who) SHEET.who = (edit && edit.who) || 'all';
-    var title = edit ? (isSnack ? '메모 수정' : '메뉴 수정') : (isSnack ? '메모 추가' : '메뉴 추가');
-    var html = sheetHead(title) + '<form id="mealForm" autocomplete="off" novalidate>';
+    var dates = dateRange(curCamp().start, curCamp().end);
+    if (dates.indexOf(SHEET.tDate) < 0) dates.push(SHEET.tDate);
+    var html = sheetHead(mealSheetTitle()) + '<form id="mealForm" autocomplete="off" novalidate>'
+      + '<div class="flabel">날짜</div>'
+      + '<div class="pickrow" id="pickDate" role="radiogroup" aria-label="날짜">'
+      + dates.map(function (dt) {
+        var on = dt === SHEET.tDate;
+        return '<button type="button" class="pchip' + (on ? ' on' : '') + '" data-act="pick-date" data-date="' + dt + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(mdLabel(dt)) + '</button>';
+      }).join('')
+      + '</div>'
+      + '<div class="flabel">끼니</div>'
+      + '<div class="pickrow meals" id="pickMeal" role="radiogroup" aria-label="끼니">'
+      + MEALS.map(function (m) {
+        var on = m.k === SHEET.tMeal;
+        return '<button type="button" class="pchip' + (on ? ' on' : '') + '" data-act="pick-meal" data-meal="' + m.k + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(m.n) + '</button>';
+      }).join('')
+      + '</div>';
     if (!isSnack) {
-      html += '<div class="flabel">누가 먹나요</div><div class="who3" id="whoSel">'
+      html += '<div id="whoBlock"><div class="flabel">누가 먹나요</div><div class="who3" id="whoSel">'
         + WHO_KEYS.map(function (k) {
           var w = WHO[k];
           return '<button type="button" class="who-btn' + ((SHEET.who === k) ? ' on' : '') + '" data-act="who" data-who="' + k + '" aria-pressed="' + (SHEET.who === k ? 'true' : 'false') + '">'
             + '<img src="' + w.img + '" alt="" style="height:' + w.h + 'px" draggable="false">'
             + '<span>' + esc(w.n) + '</span></button>';
         }).join('')
-        + '</div>';
+        + '</div></div>';
     }
-    html += '<label class="flabel" for="fMenu">' + (isSnack ? '메모' : '메뉴명') + '</label>'
+    html += '<label class="flabel" for="fMenu" id="fMenuLbl">' + (isSnack ? '메모' : '메뉴명') + '</label>'
       + '<input class="finput" id="fMenu" type="text" maxlength="60" value="' + esc(edit ? edit.menu : '') + '" placeholder="' + (isSnack ? '예: *감자/고구마 구워먹기' : '예: 청국장+계란F') + '">';
     if (!isSnack) {
-      html += '<label class="flabel" for="fIng">재료 <small>선택</small></label>'
+      html += '<div id="ingBlock"><label class="flabel" for="fIng">재료 <small>선택</small></label>'
         + '<input class="finput" id="fIng" type="text" maxlength="140" value="' + esc(edit ? edit.ing : '') + '" placeholder="예: 양파, 호박, 감자, 청국장, 계란 4알">'
         + '<div class="quick">'
         + '<button type="button" class="qbtn" data-act="quick-add" data-list="buy">재료 → 사야 할 것</button>'
         + '<button type="button" class="qbtn" data-act="quick-add" data-list="pack">재료 → 집에서 챙겨</button>'
-        + '</div><p class="qhint" id="qHint">재료를 적고 누르면 바로 목록에 담겨요</p>';
+        + '</div><p class="qhint" id="qHint">재료를 적고 누르면 바로 목록에 담겨요</p></div>';
     }
     html += '<p class="ferr" id="fErr" hidden></p><button class="pbtn" type="submit">저장</button></form>';
     if (edit) html += '<button class="pdanger" type="button" data-act="meal-del">' + (isSnack ? '이 메모 삭제' : '이 메뉴 삭제') + '</button>';
@@ -868,7 +918,9 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
   }
 
   function submitMealForm() {
-    var isSnack = SHEET.mealKey === 'snack';
+    var tDate = SHEET.tDate || SHEET.date;
+    var tMeal = SHEET.tMeal || SHEET.mealKey;
+    var isSnack = tMeal === 'snack';
     var menu = ($('#fMenu').value || '').trim();
     var errEl = $('#fErr');
     errEl.hidden = true;
@@ -878,17 +930,33 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
       errEl.hidden = false; $('#fMenu').classList.add('err'); $('#fMenu').focus();
       return;
     }
-    var ing = isSnack ? '' : (($('#fIng') && $('#fIng').value) || '').trim();
+    var ing = (($('#fIng') && $('#fIng').value) || '').trim();
     var who = isSnack ? '' : (SHEET.who || 'all');
     var c = curCamp();
-    var day = ensureDay(c, SHEET.date);
-    var arr = day[SHEET.mealKey];
     if (SHEET.id) {
-      var it = arr.filter(function (x) { return x.id === SHEET.id; })[0];
-      if (it) { it.menu = menu; it.ing = ing; if (!isSnack) it.who = who; }
-      toast('수정했어요');
+      var srcDay = ensureDay(c, SHEET.date);
+      var srcArr = srcDay[SHEET.mealKey];
+      var idx = -1;
+      srcArr.forEach(function (x, i) { if (x.id === SHEET.id) idx = i; });
+      var it = idx >= 0 ? srcArr[idx] : null;
+      if (!it) { persist(); renderAll(); closeSheet(); return; }
+      var moved = (tDate !== SHEET.date) || (tMeal !== SHEET.mealKey);
+      it.menu = menu;
+      if (!isSnack) { it.who = who; it.ing = ing; }
+      if (moved) {
+        /* 다른 날짜·끼니로 옮기기: 원래 자리에서 빼서 새 배열 끝에 그대로 (id·who·ing 모든 필드 보존) */
+        srcArr.splice(idx, 1);
+        if (isSnack && SHEET.mealKey !== 'snack') it.ing = ing;   /* 메모로 옮겨도 적어 둔 재료는 지우지 않음 */
+        ensureDay(c, tDate)[tMeal].push(it);
+        UI.date = tDate; UI.tab = 'meals';
+        toast(mdLabel(tDate) + ' ' + withRo(mealLabelOf(tMeal)) + ' 옮겼어요');
+      } else {
+        if (isSnack) it.ing = '';
+        toast('수정했어요');
+      }
     } else {
-      arr.push({ id: uid(), who: who, menu: menu, ing: ing });
+      ensureDay(c, tDate)[tMeal].push({ id: uid(), who: who, menu: menu, ing: isSnack ? '' : ing });
+      UI.date = tDate; UI.tab = 'meals';
       toast(isSnack ? '메모를 추가했어요' : '메뉴를 추가했어요');
     }
     persist(); renderAll(); closeSheet();
@@ -1131,10 +1199,22 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     if (act === 'camp-del') { askDeleteCamp(b.dataset.id); return; }
     if (act === 'tab') { setTab(b.dataset.tab); return; }
     if (act === 'date') { if (UI.date !== b.dataset.date) { UI.date = b.dataset.date; renderMeals(); } return; }
-    if (act === 'meal-add') { openSheet('meal', { date: UI.date, mealKey: b.dataset.meal, id: null, who: b.dataset.meal === 'snack' ? '' : 'all' }); return; }
+    if (act === 'meal-add') { openSheet('meal', { date: UI.date, tDate: UI.date, mealKey: b.dataset.meal, tMeal: b.dataset.meal, id: null, who: b.dataset.meal === 'snack' ? '' : 'all' }); return; }
     if (act === 'meal-edit') {
       if (DRAG.suppressClick && Date.now() - DRAG.suppressClick < 500) return;   /* 방금 꾹 눌러 드래그했으면 시트를 열지 않아요 */
-      openSheet('meal', { date: UI.date, mealKey: b.dataset.meal, id: b.dataset.id, who: null }); return;
+      openSheet('meal', { date: UI.date, tDate: UI.date, mealKey: b.dataset.meal, tMeal: b.dataset.meal, id: b.dataset.id, who: null }); return;
+    }
+    if (act === 'pick-date') {
+      SHEET.tDate = b.dataset.date;
+      $$('#pickDate .pchip').forEach(function (c) { var on = c.dataset.date === SHEET.tDate; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      return;
+    }
+    if (act === 'pick-meal') {
+      if (SHEET.tMeal === b.dataset.meal) return;
+      SHEET.tMeal = b.dataset.meal;
+      $$('#pickMeal .pchip').forEach(function (c) { var on = c.dataset.meal === SHEET.tMeal; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      syncMealKindUI();
+      return;
     }
     if (act === 'meal-del') { deleteMeal(); return; }
     if (act === 'who') { SHEET.who = b.dataset.who; paintWho(); return; }
