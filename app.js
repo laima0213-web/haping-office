@@ -26,7 +26,7 @@
   }
 
   /* ⛺ 캠핑 노트 — 라운지 말풍선·앱 카드·뷰어 헤더에 쓰이는 이름. 바꿀 때는 여기 한 곳만 고치세요. */
-  var CAMP_APP = { emoji: '⛺', name: '캠핑 노트', url: 'camping.html?v=67' };
+  var CAMP_APP = { emoji: '⛺', name: '캠핑 노트', url: 'camping.html?v=68' };
   function campLabel() { return CAMP_APP.emoji + ' ' + CAMP_APP.name; }
   $$('[data-camp-emoji]').forEach(function (el) { el.textContent = CAMP_APP.emoji; });
   $$('[data-camp-name]').forEach(function (el) { el.textContent = CAMP_APP.name; });
@@ -260,6 +260,8 @@
       trRemoteLoad();
       krRemoteLoad();
       if (gfsBootHook) gfsBootHook();
+      nnCampSync(true);
+      nnBudgetSync(true);
     }).catch(function () {
       setConn('err', '가족 앱 기록을 읽지 못했어요 · 잠시 뒤 다시');
       renderUnconnected();
@@ -550,8 +552,11 @@
         trSaveLocal();
         krMergeRemote(res[4].val());
         krSaveLocal();
+        nnTripSync();
       }
       paintBubbles();
+      nnCampSync();
+      nnBudgetSync();
     }).catch(function () {}).then(function () { BUB_BUSY = false; });
   }
 
@@ -2161,6 +2166,7 @@
       trNote();
       paintBubbles();
       trSeedPushOnce(all);
+      nnTripSync();
     }).catch(function () { trNote(); });
   }
   function trSeedPushOnce(remote) {
@@ -3871,6 +3877,7 @@
         if (tips) trip.tips = tips;
         trEnsureDays(trip);
         TRIPS.push(trip);
+        nnMarkOwn('trip', [trip.id]);   /* 이 폰에서 만든 여행은 알림 없이 본 것으로 */
       }
       trPush(trip);
       trCloseTripSheet(true);   /* 시트 층은 trOpenTrip 이 상세 층으로 바꾸거나 걷어냅니다 */
@@ -5625,6 +5632,305 @@
   })();
 
   /* ============================================================
+     🔔 새로 추가된 내역 — 여행 · 캠핑 노트 · 가계부 · 기프티콘 (v68)
+     ------------------------------------------------------------
+     · 무료·기기별 localStorage 기준 (my-budget v51 과 같은 방식)
+     · 이 기기에서 이미 본 항목 id 를 localStorage 에 남기고, 처음 불러온 날의
+       모든 항목은 바로 '본 것'으로 기준을 잡아 예전 내역이 알림처럼 뜨지 않아요.
+     · 이 기기에서 직접 추가한 항목은 즉시 본 것으로 표시해 알림이 뜨지 않아요.
+     · 원본 저장소는 읽기만 합니다 — office_trips · camping_meals_v1 ·
+       ledgers/<가계부 계정>(권한 있을 때만) · 기프티콘 이 폰 목록.
+     ============================================================ */
+  var NN_SEEN_LS = 'haping_office_newnote_seen_v1';
+  var NN_CAMP_OWN_LS = 'haping_camping_own_added_ids_v1';
+  var NN_BUDGET_OWN_LS = 'mybudget_seen_tx_ids_v1';
+  var NN_LEDGER_TX = 'ledgers/41CtUwOvUPZyYcflaxJq0PiCFUx2/tx';
+  var NN_SRC = {
+    trip:   { short: '여행',      emoji: '✈️' },
+    camp:   { short: '캠핑 노트', emoji: '⛺' },
+    budget: { short: '가계부',    emoji: '💰' },
+    gift:   { short: '기프티콘',  emoji: '🎁' }
+  };
+  var NN_ORDER = ['trip', 'camp', 'budget', 'gift'];
+  var NN = { seenLoaded: false, seen: null, ids: {}, meta: {}, campAt: 0, budgetAt: 0, html: '' };
+
+  function nnSeenLoad() {
+    if (NN.seenLoaded) return;
+    NN.seenLoaded = true;
+    var raw = null;
+    try { raw = localStorage.getItem(NN_SEEN_LS); } catch (e) {}
+    if (raw === null) { NN.seen = null; return; }
+    try {
+      var p = JSON.parse(raw);
+      if (p && typeof p === 'object' && !Array.isArray(p)) {
+        NN.seen = {};
+        NN_ORDER.forEach(function (k) { if (Array.isArray(p[k])) NN.seen[k] = p[k].map(String); });
+        return;
+      }
+    } catch (e) {}
+    NN.seen = null;
+  }
+  function nnSeenSave() {
+    if (!NN.seen) return;
+    var out = {};
+    NN_ORDER.forEach(function (k) { if (Array.isArray(NN.seen[k])) out[k] = NN.seen[k]; });
+    try { localStorage.setItem(NN_SEEN_LS, JSON.stringify(out)); } catch (e) {}
+  }
+  function nnHasSeen(src) {
+    nnSeenLoad();
+    return !!(NN.seen && Array.isArray(NN.seen[src]));
+  }
+  /* 넘긴 id 를 이 기기의 '본 것' 목록에 더합니다 */
+  function nnSeenMark(src, ids) {
+    if (!nnHasSeen(src)) return false;
+    var have = {}, changed = false;
+    NN.seen[src].forEach(function (id) { have[id] = 1; });
+    (ids || []).forEach(function (id) {
+      id = String(id);
+      if (id && !have[id]) { have[id] = 1; NN.seen[src].push(id); changed = true; }
+    });
+    if (changed) nnSeenSave();
+    return changed;
+  }
+  function nnUnseen(src) {
+    var ids = NN.ids[src] || [];
+    if (!nnHasSeen(src)) return [];
+    var have = {}, out = [];
+    NN.seen[src].forEach(function (id) { have[id] = 1; });
+    ids.forEach(function (id) { if (!have[id]) out.push(id); });
+    return out;
+  }
+  /* 한 앱의 지금 항목 id 목록을 받아 첫 기준을 잡거나 새 항목을 셉니다 */
+  function nnSync(src, ids, labels, definitive) {
+    var uniq = [], have = {};
+    (ids || []).forEach(function (x) {
+      var id = String(x == null ? '' : x);
+      if (id && !have[id]) { have[id] = 1; uniq.push(id); }
+    });
+    NN.ids[src] = uniq;
+    if (labels) NN.meta[src] = labels;
+    nnSeenLoad();
+    if (!NN.seen) NN.seen = {};
+    if (!Array.isArray(NN.seen[src]) && (uniq.length || definitive)) {
+      /* 이 기기 첫 로드 — 지금 있는 항목 전부를 '본 것'으로 기준 잡기 */
+      NN.seen[src] = uniq.slice();
+      nnSeenSave();
+    }
+    nnRender();
+  }
+  /* 이 기기에서 직접 추가한 항목 — 알림 없이 바로 '본 것'으로 */
+  function nnMarkOwn(src, ids) {
+    if (!nnHasSeen(src)) return;
+    if (nnSeenMark(src, ids)) nnRender();
+  }
+  function nnAck(src) {
+    var list = nnUnseen(src);
+    if (!list.length) return;
+    nnSeenMark(src, list);
+    nnRender();
+  }
+  function nnAckAll() {
+    var any = 0;
+    NN_ORDER.forEach(function (src) {
+      var list = nnUnseen(src);
+      if (list.length) { nnSeenMark(src, list); any++; }
+    });
+    if (any) { nnRender(); toast('새 내역을 모두 확인했어요'); }
+  }
+  function nnCap(n) { return n > 99 ? '99+' : String(n); }
+  function nnBannerHtml(counts) {
+    var chips = NN_ORDER.filter(function (src) { return counts[src] > 0; }).map(function (src) {
+      var S = NN_SRC[src];
+      return '<button type="button" class="nn-chip" data-nn-go="' + src + '" aria-label="' + esc(S.short) + ' 새 항목 ' + counts[src] + '건 보기">' +
+        '<span class="nn-emo" aria-hidden="true">' + S.emoji + '</span>' +
+        '<span class="nn-name">' + esc(S.short) + '</span>' +
+        '<b class="nn-num">' + nnCap(counts[src]) + '</b></button>';
+    }).join('');
+    return '<div class="nn-card">' +
+      '<div class="nn-head"><span class="nn-bell" aria-hidden="true">🔔</span>' +
+      '<b class="nn-title">새로 추가된 내역</b>' +
+      '<button type="button" class="nn-all" data-nn-all="1">모두 확인</button></div>' +
+      '<div class="nn-chips">' + chips + '</div></div>';
+  }
+  function nnRender() {
+    var counts = {}, total = 0;
+    NN_ORDER.forEach(function (src) { var n = nnUnseen(src).length; counts[src] = n; total += n; });
+    $$('[data-nb]').forEach(function (el) {
+      var src = el.getAttribute('data-nb');
+      var n = counts[src] || 0;
+      if (!n) {
+        if (!el.hidden) el.hidden = true;
+        if (el.textContent) el.textContent = '';
+      } else {
+        var txt = nnCap(n);
+        if (el.textContent !== txt) el.textContent = txt;
+        el.hidden = false;
+      }
+    });
+    var bar = $('#newnote');
+    if (bar) {
+      if (!total) {
+        if (!bar.hidden) bar.hidden = true;
+        if (NN.html) { bar.innerHTML = ''; NN.html = ''; }
+      } else {
+        var html = nnBannerHtml(counts);
+        if (html !== NN.html) { bar.innerHTML = html; NN.html = html; }
+        bar.hidden = false;
+      }
+    }
+  }
+  function nnGo(src) {
+    if (src === 'trip') { var t = $('.tab[data-tab="travel"]'); if (t) t.click(); }
+    else if (src === 'gift') { var g = $('.tab[data-tab="gift"]'); if (g) g.click(); }
+    else if (src === 'camp') { var c = $('.obadge.b-camp'); if (c) c.click(); }
+    else if (src === 'budget') { var b = $('.obadge.b-budget'); if (b) b.click(); }
+  }
+
+  /* ---------- ① 우리집 여행 (office_trips — 여행 id) ---------- */
+  function nnTripSync() {
+    var ids = [], labels = {};
+    (TRIPS || []).forEach(function (t) {
+      if (!t || t.del || !t.id) return;
+      ids.push(t.id);
+      labels[t.id] = t.title || '여행';
+    });
+    nnSync('trip', ids, labels, true);
+  }
+
+  /* ---------- ② 캠핑 노트 (camping_meals_v1 — 캠핑id:항목id) ---------- */
+  function nnCampCollect(val) {
+    var ids = [], labels = {};
+    if (!val || typeof val !== 'object') return { ids: ids, labels: labels };
+    var camps = val.camps;
+    if (!Array.isArray(camps)) camps = camps && typeof camps === 'object' ? Object.keys(camps).map(function (k) { return camps[k]; }) : [];
+    camps.forEach(function (c) {
+      if (!c || typeof c !== 'object') return;
+      var cid = String(c.id || '');
+      function add(it, tag) {
+        if (!it || typeof it !== 'object' || it.id == null) return;
+        var key = cid + ':' + String(it.id);
+        ids.push(key);
+        var nm = (tag === 'buy' || tag === 'pack') ? String(it.text || '') : String(it.menu || '');
+        labels[key] = nm || '캠핑 항목';
+      }
+      if (c.days && typeof c.days === 'object') {
+        Object.keys(c.days).sort().forEach(function (dk) {
+          var d = c.days[dk] || {};
+          ['breakfast', 'lunch', 'dinner', 'snack'].forEach(function (mk) {
+            var arr = d[mk]; if (!arr) return;
+            if (!Array.isArray(arr)) arr = Object.keys(arr).map(function (k) { return arr[k]; });
+            arr.forEach(function (it) { add(it, 'meal'); });
+          });
+        });
+      }
+      ['snacks', 'buy', 'pack'].forEach(function (fk) {
+        var arr = c[fk]; if (!arr) return;
+        if (!Array.isArray(arr)) arr = Object.keys(arr).map(function (k) { return arr[k]; });
+        arr.forEach(function (it) { add(it, fk); });
+      });
+    });
+    return { ids: ids, labels: labels };
+  }
+  /* camping.html 이 이 폰에서 직접 새로 넣은 항목 표시를 받아 '본 것'으로 */
+  function nnCampOwnFlush() {
+    var own = [];
+    try {
+      var raw = JSON.parse(localStorage.getItem(NN_CAMP_OWN_LS) || '[]');
+      if (Array.isArray(raw)) raw.forEach(function (x) { if (x && x.id) own.push(String(x.id)); });
+      if (own.length) localStorage.removeItem(NN_CAMP_OWN_LS);
+    } catch (e) {}
+    if (own.length && nnHasSeen('camp')) nnSeenMark('camp', own);
+  }
+  function nnCampSync(force) {
+    if (!db || !signedIn) return;
+    var now = Date.now();
+    if (!force && now - NN.campAt < 8000) return;
+    NN.campAt = now;
+    nnCampOwnFlush();
+    db.ref(ROOT + '/camping_meals_v1').once('value').then(function (snap) {
+      var v = snap.val();
+      if (!v) { nnSync('camp', [], null, false); return; }
+      var res = nnCampCollect(v);
+      nnSync('camp', res.ids, res.labels, true);
+    }).catch(function () { nnRender(); });
+  }
+
+  /* ---------- ③ 우리집 가계부 (ledgers/<계정>/tx — 읽기 전용) ----------
+     비서실 계정으로 읽을 수 있으면 새 거래만 세고, 권한이 없으면 조용히 생략합니다. */
+  function nnBudgetSync(force) {
+    if (!db || !signedIn) return;
+    var now = Date.now();
+    if (!force && now - NN.budgetAt < 8000) return;
+    NN.budgetAt = now;
+    db.ref(NN_LEDGER_TX).once('value').then(function (snap) {
+      var tx = snap.val();
+      if (!tx) { NN.budgetAt = Date.now() + 52000; return; }   /* 읽기 권한이 없거나 비어 있으면 60초쯤 뒤에 다시 — 조용히 넘어가요 */
+      if (!Array.isArray(tx) && typeof tx === 'object') tx = Object.keys(tx).map(function (k) { return tx[k]; });
+      if (!Array.isArray(tx)) return;
+      var own = {};
+      try {
+        var raw = JSON.parse(localStorage.getItem(NN_BUDGET_OWN_LS) || '[]');
+        if (Array.isArray(raw)) raw.forEach(function (id) { own[String(id)] = 1; });
+      } catch (e) {}
+      var ids = [], labels = {};
+      tx.forEach(function (t) {
+        if (!t || t.id == null) return;
+        if (t.fixedId === '__batch__') return;   /* 말일 고정비 묶음은 건너뜀 (가계부 v51 과 같음) */
+        var id = String(t.id);
+        if (own[id]) return;                     /* 이 폰 가계부 앱에서 이미 본/넣은 거래 */
+        ids.push(id);
+        labels[id] = [t.cat || t.kind || '', t.item || t.memo || ''].filter(function (x) { return x; }).join(' · ') || '거래';
+      });
+      nnSync('budget', ids, labels, true);
+    }).catch(function () { NN.budgetAt = Date.now() + 52000; /* 비서실 계정 권한이 없으면 조용히 생략 */ });
+  }
+
+  /* ---------- ④ 기프티콘 (이 폰 목록 — 부부 연동으로 합쳐진 것 포함) ---------- */
+  function nnGiftSync(list, definitive) {
+    var ids = [], labels = {};
+    (Array.isArray(list) ? list : []).forEach(function (x) {
+      if (!x || x.id == null) return;
+      var id = String(x.id);
+      ids.push(id);
+      labels[id] = [x.brand, x.name].filter(function (v) { return v; }).join(' ') || '기프티콘';
+    });
+    nnSync('gift', ids, labels, !!definitive);
+  }
+
+  /* ---------- 4개 앱을 열면 그 앱의 새 항목은 확인한 것으로 ---------- */
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-app], [data-goto], .tab') : null;
+    if (!el) return;
+    var src = '';
+    var app = el.getAttribute('data-app'), go = el.getAttribute('data-goto'), tab = el.getAttribute('data-tab');
+    if (app === 'camping') src = 'camp';
+    else if (app === 'budget') src = 'budget';
+    else if (go === 'travel' || tab === 'travel') src = 'trip';
+    else if (go === 'gift' || tab === 'gift') src = 'gift';
+    if (src) nnAck(src);
+  });
+
+  /* ---------- 배너 클릭: 항목 → 그 앱 열고 확인 · 모두 확인 ---------- */
+  (function () {
+    var bar = $('#newnote');
+    if (!bar) return;
+    bar.addEventListener('click', function (e) {
+      if (e.target.closest('[data-nn-all]')) { nnAckAll(); return; }
+      var go = e.target.closest('[data-nn-go]');
+      if (!go) return;
+      var src = go.getAttribute('data-nn-go');
+      nnAck(src);
+      nnGo(src);
+    });
+  })();
+
+  /* 인앱 뷰어(캠핑 노트·가계부)를 닫고 돌아오면 새로 읽기 */
+  function nnAfterAppClose(key) {
+    if (key === 'camping') nnCampSync(true);
+    else if (key === 'budget') nnBudgetSync(true);
+  }
+
+  /* ============================================================
      🎁 기프티콘 보관함 — 사진·쿠폰번호는 이 폰(localStorage)에 저장
      · 부부 자동 연동을 켜면 '가족 암호로 암호화한 덩어리'만 서버에 올립니다.
      · 평문은 절대 올리지 않습니다(비밀번호도 코드에 두지 않아요).
@@ -5742,6 +6048,7 @@
       try { localStorage.setItem(GF_LS, JSON.stringify(GF)); }
       catch (e) { toast('폰 저장 공간이 부족해요 · 사진을 줄이거나 백업 후 지워 주세요'); return false; }
       gfsPush();
+      nnGiftSync(GF, false);   /* 🔔 기프티콘 새 항목 알림 — 이 폰 목록 기준 */
       return true;
     }
 
@@ -6572,6 +6879,7 @@
         GF = base
           ? GF.map(function (x) { return x.id === base.id ? item : x; })
           : [item].concat(GF);
+        if (!base) nnMarkOwn('gift', [item.id]);   /* 이 폰에서 담은 기프티콘은 알림 없이 */
         if (!gfPersist()) return;
         gfCloseModals();
         gfRender();
@@ -6666,6 +6974,7 @@
             GF.forEach(function (x, k) { if (x.id === n.id) at = k; });
             if (at >= 0) GF[at] = n; else GF.unshift(n);
           });
+          nnMarkOwn('gift', items.map(function (x) { return x.id; }));
           if (!gfPersist()) return;
           gfRender();
           toast(items.length + '장을 불러왔어요');
@@ -6693,6 +7002,7 @@
 
     gfmLoad();
     gfLoad();
+    nnGiftSync(GF, false);   /* 🔔 첫 로드 — 지금 있는 기프티콘을 '본 것'으로 기준 */
     gfBind();
     gfRender();
     gfsInit();
@@ -6749,6 +7059,7 @@
     /* 뷰어를 통째로 걷어 메모리·소리가 남지 않게 */
     function hide() {
       if (!OPEN) return;
+      var closedKey = OPEN;
       OPEN = null;
       PUSHED = false;
       AV_SUB = false;
@@ -6766,6 +7077,7 @@
       document.body.classList.remove('avon');
       loadEl.classList.remove('off');
       window.scrollTo(0, SCROLL);
+      try { nnAfterAppClose(closedKey); } catch (e) {}
     }
 
     function open(key, noPush) {

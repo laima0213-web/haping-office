@@ -1507,3 +1507,35 @@ html,body,body *{font-family:'KyoboHandwriting2019','Dongle',sans-serif !importa
 .trbhint{font-size:12.5px;color:#8A7361;margin:0 2px 2px;line-height:1.35}
 .trbsub{font-size:13px;color:#5E4635;font-weight:700;margin:0 2px 8px;line-height:1.3;word-break:break-word}
 .trbsub:empty{display:none}
+
+/* ---------- 🔔 새로 추가된 내역 알림 (v68) · 코랄 숫자 뱃지 ---------- */
+.newnote{margin:0 0 9px}
+.newnote[hidden]{display:none}
+.nn-card{background:#FFF7F2;border:1px solid #F6D8CC;border-radius:16px;padding:9px 11px 10px;
+  box-shadow:0 6px 16px rgba(180,110,90,.12)}
+.nn-head{display:flex;align-items:center;gap:6px}
+.nn-bell{font-size:14px;line-height:1;flex:0 0 auto}
+.nn-title{flex:1 1 auto;min-width:0;font-family:"Jua",sans-serif;font-weight:400;font-size:15.5px;color:#8E4638;
+  letter-spacing:-.2px;line-height:1.2}
+.nn-all{flex:0 0 auto;border:1px solid #EFC7BA;background:#fff;color:#A65B4A;border-radius:999px;
+  padding:4px 10px 5px;font-size:11.5px;font-weight:700;line-height:1;white-space:nowrap}
+.nn-all:active{transform:scale(.96)}
+.nn-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.nn-chip{display:inline-flex;align-items:center;gap:4px;border:0;background:#fff;border-radius:999px;
+  padding:4px 5px 4px 8px;box-shadow:0 0 0 1px #F3D9CF inset;font-size:12px;font-weight:700;color:#6B4A3C;line-height:1}
+.nn-chip:active{transform:scale(.96)}
+.nn-chip .nn-emo{font-size:12px;line-height:1}
+.nn-chip .nn-name{font-size:12px;letter-spacing:-.2px}
+.nn-chip .nn-num{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:999px;
+  background:#F26A5A;color:#fff;font-size:10.5px;font-weight:800;line-height:1;letter-spacing:-.2px}
+
+.nbadge{position:absolute;display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;
+  border-radius:999px;background:#F26A5A;color:#fff;font-family:"Noto Sans KR",sans-serif;font-size:10.5px;
+  font-weight:800;line-height:1;letter-spacing:-.2px;pointer-events:none;z-index:3;
+  box-shadow:0 2px 5px rgba(190,70,50,.35),0 0 0 1.5px #FFFDF9}
+.nbadge[hidden]{display:none}
+.obadge>.nbadge{top:-7px;right:-7px}
+.tab{position:relative}
+.tab>.nbadge{top:1px;right:2px;min-width:16px;height:16px;padding:0 4px;font-size:10px}
+.nameline{display:flex;align-items:center;gap:6px;min-width:0}
+.nameline .nbadge{position:static;box-shadow:0 0 0 1.5px #FFFDF9}

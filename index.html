@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=67">
+<link rel="stylesheet" href="styles.css?v=68">
 </head>
 <body>
 
@@ -36,6 +36,7 @@
   </button>
   <button class="tab" role="tab" data-tab="gift" aria-selected="false">
     <span class="tico t-gift">🎁</span><span class="tlabel">기프티콘</span>
+    <span class="nbadge" data-nb="gift" hidden></span>
   </button>
   <button class="tab" role="tab" data-tab="routine" aria-selected="false">
     <span class="tico t-green">🗓️</span><span class="tlabel">루틴</span>
@@ -51,6 +52,7 @@
   </button>
   <button class="tab" role="tab" data-tab="travel" aria-selected="false">
     <span class="tico t-sky">✈️</span><span class="tlabel">여행</span>
+    <span class="nbadge" data-nb="trip" hidden></span>
   </button>
 </nav>
 
@@ -60,6 +62,8 @@
   <section class="pane on" id="pane-map" role="tabpanel">
     <!-- 🎄 겨울방학 디데이 배너 (12-21) — 오늘 날짜 기준 자동, 2/12 지나면 숨김 · 화면 표시만 -->
     <section class="card wdb" id="winterDday" aria-label="겨울방학 디데이" hidden></section>
+    <!-- 🔔 새로 추가된 내역 (v68) — 다른 기기에서 추가된 여행·캠핑·가계부·기프티콘 -->
+    <section class="newnote" id="newnote" aria-live="polite" hidden></section>
     <div class="mapcard">
       <div class="maptop">
         <span class="maplabel">🌿 우리집 라운지</span>
@@ -76,6 +80,7 @@
         </button>
         <button class="obadge b-budget tup" type="button" data-app="budget">
           <span class="obn">💰 우리집 가계부</span><span class="obt" data-bub="budget">예산은 앱에서</span>
+          <span class="nbadge" data-nb="budget" hidden></span>
         </button>
         <button class="obadge b-academy tup" type="button" data-app="academy">
           <span class="obn">🎒 학원 스케줄</span><span class="obt" data-bub="academy">오늘 일정은?</span>
@@ -88,15 +93,18 @@
         </button>
         <button class="obadge b-trip" type="button" data-goto="travel">
           <span class="obn">✈️ 우리집 여행</span><span class="obt" data-bub="trip">여행 지도</span>
+          <span class="nbadge" data-nb="trip" hidden></span>
         </button>
         <button class="obadge b-ootd tleft" type="button" data-goto="ootd">
           <span class="obn">👗 윤봄 OOTD</span><span class="obt" data-bub="ootd">오늘 옷 기록</span>
         </button>
         <button class="obadge b-gift tright" type="button" data-goto="gift">
           <span class="obn">🎁 기프티콘</span><span class="obt" data-bub="gift">보관함 열기</span>
+          <span class="nbadge" data-nb="gift" hidden></span>
         </button>
         <button class="obadge b-camp" type="button" data-app="camping">
           <span class="obn"><span data-camp-emoji>⛺</span> <span data-camp-name>캠핑 노트</span></span><span class="obt" data-bub="camp">식단·챙길 것</span>
+          <span class="nbadge" data-nb="camp" hidden></span>
         </button>
       </div>
       <p class="mapnote">말풍선을 누르면 비서실 안에서 앱이 열려요 · 👗 윤봄 OOTD · 강아지 기프티콘</p>
@@ -111,7 +119,7 @@
       </button>
       <button class="appcard" type="button" data-app="budget">
         <span class="aico i-green">💰</span>
-        <span class="amid"><b>우리집 가계부</b><i>암호로 열리는 부부 가계부</i></span>
+        <span class="amid"><span class="nameline"><b>우리집 가계부</b><span class="nbadge" data-nb="budget" hidden></span></span><i>암호로 열리는 부부 가계부</i></span>
         <span class="aopen">바로 열기 ›</span>
       </button>
       <button class="appcard" type="button" data-app="academy">
@@ -131,12 +139,12 @@
       </button>
       <button class="appcard" type="button" data-goto="travel">
         <span class="aico i-sky">✈️</span>
-        <span class="amid"><b>우리집 여행</b><i data-sum="trip">지난 여행 23번 · 지도와 타임라인</i></span>
+        <span class="amid"><span class="nameline"><b>우리집 여행</b><span class="nbadge" data-nb="trip" hidden></span></span><i data-sum="trip">지난 여행 23번 · 지도와 타임라인</i></span>
         <span class="aopen">열기 ›</span>
       </button>
       <button class="appcard" type="button" data-app="camping">
         <span class="aico i-camp"><span data-camp-emoji>⛺</span></span>
-        <span class="amid"><b data-camp-name>캠핑 노트</b><i>캠핑 식단·챙길 것 정리</i></span>
+        <span class="amid"><span class="nameline"><b data-camp-name>캠핑 노트</b><span class="nbadge" data-nb="camp" hidden></span></span><i>캠핑 식단·챙길 것 정리</i></span>
         <span class="aopen">바로 열기 ›</span>
       </button>
     </div>
@@ -1129,6 +1137,6 @@
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=3"></script>
 <script src="wb-covers.js?v=2"></script>
-<script src="app.js?v=67"></script>
+<script src="app.js?v=68"></script>
 </body>
 </html>

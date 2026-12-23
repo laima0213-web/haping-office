@@ -409,8 +409,53 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
   function saveLocal() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {}
   }
+  /* 🔔 비서실 '새로 추가된 내역' 알림 — 이 폰(캠핑 노트)에서 직접 새로 넣은 항목 key 를
+     같은 기기 localStorage 에 표시해 둬요. 비서실은 이것을 읽어 자기 기기 추가는
+     알림 없이 '본 것'으로 처리합니다(원래 데이터·서버에는 아무것도 안 씁니다). */
+  var OWN_ADD_LS = 'haping_camping_own_added_ids_v1';
+  var OWN_IDS = null;
+  function ownKeySet(st) {
+    var out = {};
+    ((st && st.camps) || []).forEach(function (c) {
+      if (!c || typeof c !== 'object') return;
+      var cid = String(c.id || '');
+      function put(it) { if (it && it.id != null) out[cid + ':' + String(it.id)] = 1; }
+      var days = (c.days && typeof c.days === 'object') ? c.days : {};
+      Object.keys(days).forEach(function (dk) {
+        var d = days[dk] || {};
+        ['breakfast', 'lunch', 'dinner', 'snack'].forEach(function (mk) {
+          var arr = d[mk]; if (!arr) return;
+          if (!Array.isArray(arr)) arr = Object.keys(arr).map(function (k) { return arr[k]; });
+          arr.forEach(put);
+        });
+      });
+      ['snacks', 'buy', 'pack'].forEach(function (fk) {
+        var arr = c[fk]; if (!arr) return;
+        if (!Array.isArray(arr)) arr = Object.keys(arr).map(function (k) { return arr[k]; });
+        arr.forEach(put);
+      });
+    });
+    return out;
+  }
+  function ownSnap() { OWN_IDS = ownKeySet(S); }
+  function ownRecord() {
+    if (!OWN_IDS) { ownSnap(); return; }
+    var now = ownKeySet(S), added = [];
+    Object.keys(now).forEach(function (k) { if (!OWN_IDS[k]) added.push(k); });
+    if (added.length) {
+      try {
+        var cur = JSON.parse(localStorage.getItem(OWN_ADD_LS) || '[]');
+        if (!Array.isArray(cur)) cur = [];
+        var t = Date.now();
+        added.forEach(function (k) { cur.push({ id: k, t: t }); });
+        localStorage.setItem(OWN_ADD_LS, JSON.stringify(cur.slice(-300)));
+      } catch (e) {}
+    }
+    OWN_IDS = now;
+  }
   function persist() {
     S.updatedAt = Date.now();
+    ownRecord();   /* 이 폰에서 새로 넣은 항목 표시 */
     saveLocal();
     schedulePush(700);
   }
@@ -549,7 +594,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     if (remote) {
       var ru = Number(remote.updatedAt) || 0, lu = Number(S.updatedAt) || 0;
       if (ru > lu) {
-        S = remote; saveLocal(); UI.date = null; renderAll(); setSync('synced');
+        S = remote; saveLocal(); UI.date = null; ownSnap(); renderAll(); setSync('synced');
         if (legacy) schedulePush(200);   /* 옛 구조로 남아 있는 클라우드도 공통 snacks 구조로 정리 */
       } else if (lu > ru) {
         schedulePush(120);
@@ -1358,6 +1403,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
   S = loadLocal();
   if (!S) S = seedState();
   saveLocal();   /* 로드 시 normalize(옛 days[d].snack → 공통 snacks 자동 이동) 결과를 이 폰에도 바로 반영 */
+  ownSnap();     /* 🔔 이 폰에서 새로 넣는 항목을 가려내기 위한 기준 */
   renderAll();
   setSync('connecting');
   avTell();
