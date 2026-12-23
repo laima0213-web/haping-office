@@ -254,7 +254,11 @@ img{-webkit-user-drag:none;user-select:none}
   /* ============================================================
      0. 이름 · 날짜 · 기본값
      ============================================================ */
+  /* ⛺ 캠핑 노트 — 화면 이름·문서 제목. 이름을 바꿀 때는 여기(과 app.js의 CAMP_APP)만 고치세요. */
   var APP_NAME = '⛺ 캠핑 노트';
+  document.title = APP_NAME;
+  var appTitleEl = $('#appTitle');
+  if (appTitleEl) appTitleEl.textContent = APP_NAME;
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
   var MEALS = [
     { k: 'breakfast', n: '아침' },
