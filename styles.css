@@ -174,11 +174,11 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .b-gift .obn{color:#A9622F}
 .b-gift .obt{color:#A5623C}
 .b-gift::after{background:#FFEDE0}
-/* ⛺ 캠핑 노트 — 판다(우리집 여행) 발 아래 ~ 공룡(우리집 가계부) 왼쪽 빈 바닥 */
+/* ⛺ 캠핑 노트 — 판다(우리집 여행) 발 아래 ~ 공룡(우리집 가계부) 왼쪽 빈 바닥 · 꼬리만 위쪽(판다 쪽) */
 .b-camp{left:19%;top:73.6%;background:#EDF3EC;box-shadow:0 5px 13px rgba(96,130,110,.28),0 0 0 1.5px rgba(255,255,255,.9) inset;animation-delay:-2.4s}
 .b-camp .obn{color:#4E6E58}
 .b-camp .obt{color:#52725C}
-.b-camp::after{background:#EDF3EC}
+.b-camp::after{bottom:auto;top:-4px;background:#EDF3EC}
 .mapnote{text-align:center;font-size:13.5px;color:var(--ink3);margin:7px 0 6px;word-break:keep-all;line-height:1.45}
 /* 좁은 폰(≤360px)에서는 지도가 작아져 말풍선끼리 붙지 않게 글씨를 한 단계 줄입니다 */
 @media (max-width:360px){
