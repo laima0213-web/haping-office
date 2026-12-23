@@ -9,12 +9,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{
   --linen:#FAF8F5; --paper:#FFFEFC; --hair:#E5E0D8; --hair2:#EFEBE4;
   --ink:#1E2622; --sage:#627268; --ink3:#8D968F; --terra:#B86A50;
-  --serif:'Noto Serif KR',serif; --sans:'Noto Sans KR',-apple-system,BlinkMacSystemFont,'Malgun Gothic',sans-serif;
+  /* 글씨체는 비서실 '글씨' 설정(font-pref.js → 'HPFont' = 기본 교보손글씨 2019)을 그대로 따라갑니다 */
+  --serif:'HPFont','Noto Sans KR',-apple-system,BlinkMacSystemFont,'Malgun Gothic',sans-serif;
+  --sans:'HPFont','Noto Sans KR',-apple-system,BlinkMacSystemFont,'Malgun Gothic',sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -174,6 +176,8 @@ img{-webkit-user-drag:none;user-select:none}
   .dtab{min-width:88px}
 }
 </style>
+<!-- 🔠 비서실 '글씨' 설정(4종 × 4단계, localStorage['haping_font_pref'])을 그대로 따라갑니다 — 비서실에서 바꾸면 iframe·storage·postMessage로 새로고침 없이 반영 -->
+<script src="font-pref.js?v=1"></script>
 </head>
 <body>
 

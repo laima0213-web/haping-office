@@ -1,5 +1,5 @@
 /* 은혜의 하핑 비서실 — 오프라인 껍데기 캐시 */
-var CACHE = 'haping-office-v63';
+var CACHE = 'haping-office-v64';
 var SHELL = [
   './',
   'index.html',
@@ -12,7 +12,7 @@ var SHELL = [
   'kr-map-data.js',
   'manifest.json',
   'office-map.jpg',
-  'camping.html',
+  'camping.html?v=64',
   'assets/ootd-yunbom.png',
   'assets/camping/all.png',
   'assets/camping/adults.png',

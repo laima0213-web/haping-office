@@ -26,7 +26,7 @@
   }
 
   /* ⛺ 캠핑 노트 — 라운지 말풍선·앱 카드·뷰어 헤더에 쓰이는 이름. 바꿀 때는 여기 한 곳만 고치세요. */
-  var CAMP_APP = { emoji: '⛺', name: '캠핑 노트', url: 'camping.html' };
+  var CAMP_APP = { emoji: '⛺', name: '캠핑 노트', url: 'camping.html?v=64' };
   function campLabel() { return CAMP_APP.emoji + ' ' + CAMP_APP.name; }
   $$('[data-camp-emoji]').forEach(function (el) { el.textContent = CAMP_APP.emoji; });
   $$('[data-camp-name]').forEach(function (el) { el.textContent = CAMP_APP.name; });
