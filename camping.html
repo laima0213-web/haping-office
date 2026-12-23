@@ -69,8 +69,11 @@ img{-webkit-user-drag:none;user-select:none}
 #mealList{padding:2px 0 8px}
 .meal{padding:20px 0 18px;border-bottom:1px solid var(--hair2)}
 .meal:last-child{border-bottom:0}
+.meal-daylast{border-bottom:0}
+.meal-sep{height:1px;background:var(--hair)}
 .meal-h{display:flex;align-items:center;gap:6px;min-height:24px}
 .meal-label{font-size:13px;color:var(--sage);letter-spacing:.02em}
+.meal-sub{font-size:11.5px;color:var(--ink3);letter-spacing:-.05px}
 .mh-sp{flex:1}
 .faces{display:flex;align-items:center}
 .ficon{display:block;width:auto}
@@ -155,6 +158,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
 .pickrow{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .pickrow::-webkit-scrollbar{display:none}
 .pickrow.meals .pchip{flex:1 1 0;justify-content:center;padding-left:4px;padding-right:4px}
+.picknote{margin:6px 0 0;padding:9px 12px;border:1px dashed #D9DED7;border-radius:10px;background:var(--paper);font-size:12.5px;color:var(--sage);letter-spacing:-.1px}
 .pchip{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:8px 13px;border:1px solid #D9DED7;border-radius:999px;background:var(--paper);font-size:13.5px;color:#4F5C54;letter-spacing:-.1px;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.2}
 .pchip.on{background:var(--ink);border-color:var(--ink);color:var(--linen);font-weight:700}
 .pchip.on::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--terra);flex:0 0 5px}
@@ -279,12 +283,13 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
   var appTitleEl = $('#appTitle');
   if (appTitleEl) appTitleEl.textContent = APP_NAME;
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
-  var MEALS = [
+  var DAY_MEALS = [
     { k: 'breakfast', n: '아침' },
     { k: 'lunch', n: '점심' },
-    { k: 'dinner', n: '저녁' },
-    { k: 'snack', n: '간식/메모' }
+    { k: 'dinner', n: '저녁' }
   ];
+  /* 간식/메모는 날짜와 무관한 캠핑 공통(trip.snacks) — 시트 끼니 칩에서만 날짜 칩과 함께 고를 수 있어요 */
+  var MEALS = DAY_MEALS.concat([{ k: 'snack', n: '간식/메모' }]);
   var WHO = {
     all:    { n: '다같이', img: 'assets/camping/all.png',    h: 21 },
     adults: { n: '어른만', img: 'assets/camping/adults.png', h: 20.5 },
@@ -351,30 +356,45 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
       return { id: it.id || uid(), text: it.text, done: it.done ? 1 : 0 };
     });
   }
+  function normMenuList(a) {
+    if (!Array.isArray(a)) { if (a && typeof a === 'object') a = Object.keys(a).map(function (k) { return a[k]; }); else a = []; }
+    return a.filter(function (it) { return it && typeof it.menu === 'string'; }).map(function (it) {
+      return { id: it.id || uid(), who: it.who || '', menu: it.menu, ing: typeof it.ing === 'string' ? it.ing : '' };
+    });
+  }
   function normDay(d) {
     d = d && typeof d === 'object' ? d : {};
     var out = {};
-    MEALS.forEach(function (m) {
-      var a = d[m.k];
-      if (!Array.isArray(a)) { if (a && typeof a === 'object') a = Object.keys(a).map(function (k) { return a[k]; }); else a = []; }
-      out[m.k] = a.filter(function (it) { return it && typeof it.menu === 'string'; }).map(function (it) {
-        return { id: it.id || uid(), who: it.who || '', menu: it.menu, ing: typeof it.ing === 'string' ? it.ing : '' };
-      });
-    });
+    DAY_MEALS.forEach(function (m) { out[m.k] = normMenuList(d[m.k]); });
+    out.snack = [];   /* 간식/메모는 캠핑 공통(trip.snacks)으로 옮겨요 */
     return out;
   }
   function normState(p) {
     if (!p || !Array.isArray(p.camps)) return null;
     var camps = p.camps.filter(function (c) { return c && c.id && typeof c.name === 'string'; }).map(function (c) {
+      /* 간식/메모 — 캠핑 공통 snacks. 옛 구조(days[d].snack)에 남아 있는 항목도
+         id 중복 없이 여기로 무손실 이동(로드·클라우드 동기화 모두 이 normalize를 거침) */
+      var snacks = normMenuList(c.snacks);
+      var seen = {};
+      snacks.forEach(function (it) { if (it.id) seen[it.id] = 1; });
       var days = {};
       if (c.days && typeof c.days === 'object') {
-        Object.keys(c.days).forEach(function (k) { days[k] = normDay(c.days[k]); });
+        Object.keys(c.days).sort().forEach(function (k) {
+          var raw = c.days[k];
+          days[k] = normDay(raw);
+          normMenuList(raw && raw.snack).forEach(function (it) {
+            if (it.id && seen[it.id]) return;
+            if (it.id) seen[it.id] = 1;
+            snacks.push(it);
+          });
+        });
       }
       return {
         id: c.id, name: c.name,
         start: c.start || todayStr(),
         end: c.end || c.start || todayStr(),
         days: days,
+        snacks: snacks,
         buy: normItems(c.buy),
         pack: normItems(c.pack)
       };
@@ -425,10 +445,10 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
           breakfast: [
             M('adults', '순대해장국', '순대해장국'),
             M('kids', '참치스크램블에그', '참치캔, 계란 2알')
-          ],
-          snack: [M('', '*감자/고구마 구워먹기', '')]
+          ]
         })
       },
+      snacks: [M('', '*감자/고구마 구워먹기', '')],
       buy: L(['편육', '어묵탕', '떡', '감자', '맛살', '모짜렐라치즈', '호일']),
       pack: L(['김치', '열무김치', '파김치', '닭발', '꼬치', '우동사리', '계란', '우엉반찬', '대패', '김밥김', '우유', '간장닭갈비', '분모자', '막창', '소스(니니)', '돈까스', '옥수수캔', '마요', '버터', '순대해장국', '참치캔'])
     };
@@ -438,6 +458,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
       start: '2026-12-25',
       end: '2026-12-27',
       days: {},
+      snacks: [],
       buy: [],
       pack: []
     };
@@ -505,17 +526,36 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     if (!camps.some(function (c) { return c && c.id && c.name; })) return null;
     return normState({ v: 1, updatedAt: Number(val.updatedAt) || 0, selectedId: val.selectedId || '', camps: camps });
   }
+  function rawHasLegacySnack(val) {
+    if (!val) return false;
+    var cs = val.camps;
+    if (!cs) return false;
+    if (!Array.isArray(cs)) cs = Object.keys(cs).map(function (k) { return cs[k]; });
+    for (var i = 0; i < cs.length; i++) {
+      var c = cs[i];
+      if (!c || !c.days || typeof c.days !== 'object') continue;
+      var ks = Object.keys(c.days);
+      for (var j = 0; j < ks.length; j++) {
+        var sn = c.days[ks[j]] && c.days[ks[j]].snack;
+        if (Array.isArray(sn) ? sn.length > 0 : (sn && typeof sn === 'object' && Object.keys(sn).length > 0)) return true;
+      }
+    }
+    return false;
+  }
   function onRemote(val) {
     cloud.ready = true;
     var remote = normRemote(val);
+    var legacy = rawHasLegacySnack(val);
     if (remote) {
       var ru = Number(remote.updatedAt) || 0, lu = Number(S.updatedAt) || 0;
       if (ru > lu) {
         S = remote; saveLocal(); UI.date = null; renderAll(); setSync('synced');
+        if (legacy) schedulePush(200);   /* 옛 구조로 남아 있는 클라우드도 공통 snacks 구조로 정리 */
       } else if (lu > ru) {
         schedulePush(120);
       } else {
         setSync('synced');
+        if (legacy) schedulePush(200);
       }
     } else if (S && S.camps && S.camps.length) {
       schedulePush(120);    /* 서버가 비어 있으면 이 폰 상태를 첫 안전 초기화로 올림 */
@@ -546,7 +586,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     if (!camp.days) camp.days = {};
     if (!camp.days[date]) camp.days[date] = {};
     var d = camp.days[date];
-    MEALS.forEach(function (m) { if (!Array.isArray(d[m.k])) d[m.k] = []; });
+    DAY_MEALS.forEach(function (m) { if (!Array.isArray(d[m.k])) d[m.k] = []; });
     return d;
   }
   function dayItems(camp, date, mk) {
@@ -555,8 +595,14 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     if (!Array.isArray(a)) a = [];
     return a;
   }
+  /* 간식/메모 — 날짜와 무관한 캠핑 공통 목록 */
+  function snackItems(camp) {
+    if (!Array.isArray(camp.snacks)) camp.snacks = [];
+    return camp.snacks;
+  }
   function findMeal(date, mk, id) {
-    return dayItems(curCamp(), date, mk).filter(function (it) { return it.id === id; })[0] || null;
+    var arr = mk === 'snack' ? snackItems(curCamp()) : dayItems(curCamp(), date, mk);
+    return arr.filter(function (it) { return it.id === id; })[0] || null;
   }
 
   /* ============================================================
@@ -590,39 +636,47 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
       return '<button class="dtab' + (on ? ' on' : '') + '" type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-act="date" data-date="' + dt + '">' + esc(mdLabel(dt)) + '</button>';
     }).join('');
   }
+  function mealSectionHtml(m, items, extraCls) {
+    var single = items.length === 1;
+    var isSnack = m.k === 'snack';
+    var out = '<section class="meal' + (extraCls ? ' ' + extraCls : '') + '" data-meal="' + m.k + '">';
+    out += '<div class="meal-h"><span class="meal-label">' + m.n + '</span>';
+    if (isSnack) out += '<span class="meal-sub">전체 공통</span>';
+    out += '<span class="mh-sp"></span>';
+    if (single && items[0].who) out += '<span class="faces">' + facesImg(items[0].who) + '</span>';
+    if (items.length) out += '<button class="meal-plus" type="button" data-act="meal-add" data-meal="' + m.k + '" aria-label="' + m.n + ' 추가">＋</button>';
+    out += '</div>';
+    if (!items.length) {
+      out += '<button class="meal-emptybtn" type="button" data-act="meal-add" data-meal="' + m.k + '">＋ ' + (isSnack ? '메모 추가' : '메뉴 추가') + '</button>';
+    } else {
+      var prevWho = null;
+      items.forEach(function (it) {
+        var hasWho = !!it.who && !isSnack;
+        var showFaces = !single && !isSnack && hasWho && it.who !== prevWho;
+        var fcell = '';
+        if (!single && !isSnack) {
+          fcell = showFaces ? facesImg(it.who) : '<span class="fgap" aria-hidden="true"></span>';
+        }
+        out += '<button class="mrow' + (single ? ' single' : '') + '" type="button" data-act="meal-edit" data-meal="' + m.k + '" data-id="' + esc(it.id) + '">'
+          + fcell
+          + '<span class="mtext"><span class="mname">' + esc(it.menu) + '</span>'
+          + (it.ing ? '<span class="ming">' + esc(fmtIng(it.ing)) + '</span>' : '')
+          + '</span></button>';
+        prevWho = hasWho ? it.who : '';
+      });
+    }
+    out += '</section>';
+    return out;
+  }
   function renderMeals() {
     renderDateStrip();
     var c = curCamp();
-    var html = MEALS.map(function (m) {
-      var items = dayItems(c, UI.date, m.k).slice();
-      var single = items.length === 1;
-      var out = '<section class="meal" data-meal="' + m.k + '">';
-      out += '<div class="meal-h"><span class="meal-label">' + m.n + '</span><span class="mh-sp"></span>';
-      if (single && items[0].who) out += '<span class="faces">' + facesImg(items[0].who) + '</span>';
-      if (items.length) out += '<button class="meal-plus" type="button" data-act="meal-add" data-meal="' + m.k + '" aria-label="' + m.n + ' 추가">＋</button>';
-      out += '</div>';
-      if (!items.length) {
-        out += '<button class="meal-emptybtn" type="button" data-act="meal-add" data-meal="' + m.k + '">＋ ' + (m.k === 'snack' ? '메모 추가' : '메뉴 추가') + '</button>';
-      } else {
-        var prevWho = null;
-        items.forEach(function (it) {
-          var hasWho = !!it.who && m.k !== 'snack';
-          var showFaces = !single && m.k !== 'snack' && hasWho && it.who !== prevWho;
-          var fcell = '';
-          if (!single && m.k !== 'snack') {
-            fcell = showFaces ? facesImg(it.who) : '<span class="fgap" aria-hidden="true"></span>';
-          }
-          out += '<button class="mrow' + (single ? ' single' : '') + '" type="button" data-act="meal-edit" data-meal="' + m.k + '" data-id="' + esc(it.id) + '">'
-            + fcell
-            + '<span class="mtext"><span class="mname">' + esc(it.menu) + '</span>'
-            + (it.ing ? '<span class="ming">' + esc(fmtIng(it.ing)) + '</span>' : '')
-            + '</span></button>';
-          prevWho = hasWho ? it.who : '';
-        });
-      }
-      out += '</section>';
-      return out;
+    /* 선택한 날짜의 아침·점심·저녁만 — 그 아래 헤어라인 다음에는 날짜와 무관한 캠핑 공통 ‘간식/메모’ */
+    var html = DAY_MEALS.map(function (m, i) {
+      return mealSectionHtml(m, dayItems(c, UI.date, m.k).slice(), i === DAY_MEALS.length - 1 ? 'meal-daylast' : '');
     }).join('');
+    html += '<div class="meal-sep" aria-hidden="true"></div>';
+    html += mealSectionHtml(MEALS[MEALS.length - 1], snackItems(c).slice(), 'meal-snack');
     $('#mealList').innerHTML = html;
   }
   function renderChecklist(kind) {
@@ -766,8 +820,11 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
   function syncMealKindUI() {
     var isSnack = SHEET.tMeal === 'snack';
     var wb = $('#whoBlock'), ib = $('#ingBlock'), lbl = $('#fMenuLbl'), fm = $('#fMenu'), tb = $('#sheetCard .sheet-h b'), del = $('#sheetCard .pdanger');
+    var db = $('#dateBlock'), dn = $('#dateNote');
     if (wb) wb.hidden = isSnack;
     if (ib) ib.hidden = isSnack;
+    if (db) db.hidden = isSnack;
+    if (dn) dn.hidden = !isSnack;
     if (lbl) lbl.textContent = isSnack ? '메모' : '메뉴명';
     if (fm) fm.placeholder = isSnack ? '예: *감자/고구마 구워먹기' : '예: 청국장+계란F';
     if (tb) tb.textContent = mealSheetTitle();
@@ -783,6 +840,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     var dates = dateRange(curCamp().start, curCamp().end);
     if (dates.indexOf(SHEET.tDate) < 0) dates.push(SHEET.tDate);
     var html = sheetHead(mealSheetTitle()) + '<form id="mealForm" autocomplete="off" novalidate>'
+      + '<div id="dateBlock"' + (isSnack ? ' hidden' : '') + '>'
       + '<div class="flabel">날짜</div>'
       + '<div class="pickrow" id="pickDate" role="radiogroup" aria-label="날짜">'
       + dates.map(function (dt) {
@@ -790,6 +848,8 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
         return '<button type="button" class="pchip' + (on ? ' on' : '') + '" data-act="pick-date" data-date="' + dt + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(mdLabel(dt)) + '</button>';
       }).join('')
       + '</div>'
+      + '</div>'
+      + '<div class="picknote" id="dateNote"' + (isSnack ? '' : ' hidden') + '>전체 공통으로 저장돼요</div>'
       + '<div class="flabel">끼니</div>'
       + '<div class="pickrow meals" id="pickMeal" role="radiogroup" aria-label="끼니">'
       + MEALS.map(function (m) {
@@ -797,26 +857,22 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
         return '<button type="button" class="pchip' + (on ? ' on' : '') + '" data-act="pick-meal" data-meal="' + m.k + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(m.n) + '</button>';
       }).join('')
       + '</div>';
-    if (!isSnack) {
-      html += '<div id="whoBlock"><div class="flabel">누가 먹나요</div><div class="who3" id="whoSel">'
-        + WHO_KEYS.map(function (k) {
-          var w = WHO[k];
-          return '<button type="button" class="who-btn' + ((SHEET.who === k) ? ' on' : '') + '" data-act="who" data-who="' + k + '" aria-pressed="' + (SHEET.who === k ? 'true' : 'false') + '">'
-            + '<img src="' + w.img + '" alt="" style="height:' + w.h + 'px" draggable="false">'
-            + '<span>' + esc(w.n) + '</span></button>';
-        }).join('')
-        + '</div></div>';
-    }
+    html += '<div id="whoBlock"' + (isSnack ? ' hidden' : '') + '><div class="flabel">누가 먹나요</div><div class="who3" id="whoSel">'
+      + WHO_KEYS.map(function (k) {
+        var w = WHO[k];
+        return '<button type="button" class="who-btn' + ((SHEET.who === k) ? ' on' : '') + '" data-act="who" data-who="' + k + '" aria-pressed="' + (SHEET.who === k ? 'true' : 'false') + '">'
+          + '<img src="' + w.img + '" alt="" style="height:' + w.h + 'px" draggable="false">'
+          + '<span>' + esc(w.n) + '</span></button>';
+      }).join('')
+      + '</div></div>';
     html += '<label class="flabel" for="fMenu" id="fMenuLbl">' + (isSnack ? '메모' : '메뉴명') + '</label>'
       + '<input class="finput" id="fMenu" type="text" maxlength="60" value="' + esc(edit ? edit.menu : '') + '" placeholder="' + (isSnack ? '예: *감자/고구마 구워먹기' : '예: 청국장+계란F') + '">';
-    if (!isSnack) {
-      html += '<div id="ingBlock"><label class="flabel" for="fIng">재료 <small>선택</small></label>'
-        + '<input class="finput" id="fIng" type="text" maxlength="140" value="' + esc(edit ? edit.ing : '') + '" placeholder="예: 양파, 호박, 감자, 청국장, 계란 4알">'
-        + '<div class="quick">'
-        + '<button type="button" class="qbtn" data-act="quick-add" data-list="buy">재료 → 사야 할 것</button>'
-        + '<button type="button" class="qbtn" data-act="quick-add" data-list="pack">재료 → 집에서 챙겨</button>'
-        + '</div><p class="qhint" id="qHint">재료를 적고 누르면 바로 목록에 담겨요</p></div>';
-    }
+    html += '<div id="ingBlock"' + (isSnack ? ' hidden' : '') + '><label class="flabel" for="fIng">재료 <small>선택</small></label>'
+      + '<input class="finput" id="fIng" type="text" maxlength="140" value="' + esc(edit ? edit.ing : '') + '" placeholder="예: 양파, 호박, 감자, 청국장, 계란 4알">'
+      + '<div class="quick">'
+      + '<button type="button" class="qbtn" data-act="quick-add" data-list="buy">재료 → 사야 할 것</button>'
+      + '<button type="button" class="qbtn" data-act="quick-add" data-list="pack">재료 → 집에서 챙겨</button>'
+      + '</div><p class="qhint" id="qHint">재료를 적고 누르면 바로 목록에 담겨요</p></div>';
     html += '<p class="ferr" id="fErr" hidden></p><button class="pbtn" type="submit">저장</button></form>';
     if (edit) html += '<button class="pdanger" type="button" data-act="meal-del">' + (isSnack ? '이 메모 삭제' : '이 메뉴 삭제') + '</button>';
     sheetCard.innerHTML = html;
@@ -894,7 +950,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
           if (sd && src.days[sd]) days[nd] = JSON.parse(JSON.stringify(src.days[sd]));
         });
       }
-      var nc = { id: uid(), name: name, start: start, end: end, days: days, buy: [], pack: [] };
+      var nc = { id: uid(), name: name, start: start, end: end, days: days, snacks: (copy && src) ? JSON.parse(JSON.stringify(snackItems(src))) : [], buy: [], pack: [] };
       S.camps.push(nc);
       S.selectedId = nc.id; UI.date = null; UI.tab = 'meals';
       persist(); renderAll(); closeSheet();
@@ -921,6 +977,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     var tDate = SHEET.tDate || SHEET.date;
     var tMeal = SHEET.tMeal || SHEET.mealKey;
     var isSnack = tMeal === 'snack';
+    var wasSnack = SHEET.mealKey === 'snack';
     var menu = ($('#fMenu').value || '').trim();
     var errEl = $('#fErr');
     errEl.hidden = true;
@@ -934,29 +991,33 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     var who = isSnack ? '' : (SHEET.who || 'all');
     var c = curCamp();
     if (SHEET.id) {
-      var srcDay = ensureDay(c, SHEET.date);
-      var srcArr = srcDay[SHEET.mealKey];
+      /* 원래 자리: 간식/메모는 캠핑 공통 snacks, 끼니는 날짜별 days[date][meal] */
+      var srcArr = wasSnack ? snackItems(c) : ensureDay(c, SHEET.date)[SHEET.mealKey];
       var idx = -1;
       srcArr.forEach(function (x, i) { if (x.id === SHEET.id) idx = i; });
       var it = idx >= 0 ? srcArr[idx] : null;
       if (!it) { persist(); renderAll(); closeSheet(); return; }
-      var moved = (tDate !== SHEET.date) || (tMeal !== SHEET.mealKey);
+      var moved = wasSnack ? !isSnack : (isSnack || tDate !== SHEET.date || tMeal !== SHEET.mealKey);
       it.menu = menu;
       if (!isSnack) { it.who = who; it.ing = ing; }
       if (moved) {
-        /* 다른 날짜·끼니로 옮기기: 원래 자리에서 빼서 새 배열 끝에 그대로 (id·who·ing 모든 필드 보존) */
+        /* 다른 날짜·끼니·간식/메모로 옮기기: 원래 자리에서 빼서 새 배열 끝에 그대로 (id·who·ing 모든 필드 보존) */
         srcArr.splice(idx, 1);
-        if (isSnack && SHEET.mealKey !== 'snack') it.ing = ing;   /* 메모로 옮겨도 적어 둔 재료는 지우지 않음 */
-        ensureDay(c, tDate)[tMeal].push(it);
-        UI.date = tDate; UI.tab = 'meals';
-        toast(mdLabel(tDate) + ' ' + withRo(mealLabelOf(tMeal)) + ' 옮겼어요');
+        if (isSnack && !wasSnack) it.ing = ing;   /* 메모로 옮겨도 적어 둔 재료는 지우지 않음 */
+        var dstArr = isSnack ? snackItems(c) : ensureDay(c, tDate)[tMeal];
+        dstArr.push(it);
+        if (!isSnack) UI.date = tDate;
+        UI.tab = 'meals';
+        toast(isSnack ? '간식/메모(공통)로 옮겼어요' : (mdLabel(tDate) + ' ' + withRo(mealLabelOf(tMeal)) + ' 옮겼어요'));
       } else {
         if (isSnack) it.ing = '';
         toast('수정했어요');
       }
     } else {
-      ensureDay(c, tDate)[tMeal].push({ id: uid(), who: who, menu: menu, ing: isSnack ? '' : ing });
-      UI.date = tDate; UI.tab = 'meals';
+      var addArr = isSnack ? snackItems(c) : ensureDay(c, tDate)[tMeal];
+      addArr.push({ id: uid(), who: who, menu: menu, ing: isSnack ? '' : ing });
+      if (!isSnack) UI.date = tDate;
+      UI.tab = 'meals';
       toast(isSnack ? '메모를 추가했어요' : '메뉴를 추가했어요');
     }
     persist(); renderAll(); closeSheet();
@@ -964,8 +1025,12 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
 
   function deleteMeal() {
     var c = curCamp();
-    var day = ensureDay(c, SHEET.date);
-    day[SHEET.mealKey] = day[SHEET.mealKey].filter(function (x) { return x.id !== SHEET.id; });
+    if (SHEET.mealKey === 'snack') {
+      c.snacks = snackItems(c).filter(function (x) { return x.id !== SHEET.id; });
+    } else {
+      var day = ensureDay(c, SHEET.date);
+      day[SHEET.mealKey] = day[SHEET.mealKey].filter(function (x) { return x.id !== SHEET.id; });
+    }
     persist(); renderAll(); closeSheet();
     toast('삭제했어요');
   }
@@ -1121,7 +1186,8 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     DRAG.suppressClick = Date.now();
     if (commit && row && sec) {
       var order = $$('.mrow', sec).map(function (r) { return r.dataset.id; });
-      var arr = dayItems(curCamp(), UI.date, sec.dataset.meal);
+      var mk = sec.dataset.meal, c = curCamp();
+      var arr = mk === 'snack' ? snackItems(c) : dayItems(c, UI.date, mk);
       var byId = {};
       arr.forEach(function (it) { byId[it.id] = it; });
       var next = [];
@@ -1129,7 +1195,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
       arr.forEach(function (it) { if (next.indexOf(it) < 0) next.push(it); });
       var changed = next.length === arr.length && next.some(function (it, i) { return it !== arr[i]; });
       if (changed) {
-        ensureDay(curCamp(), UI.date)[sec.dataset.meal] = next;
+        if (mk === 'snack') c.snacks = next; else ensureDay(c, UI.date)[mk] = next;
         persist();
         renderMeals();
         toast('순서를 바꿨어요');
@@ -1290,10 +1356,8 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
      ============================================================ */
   try { history.replaceState({ camp: 0 }, ''); } catch (e) {}
   S = loadLocal();
-  if (!S) {
-    S = seedState();
-    saveLocal();
-  }
+  if (!S) S = seedState();
+  saveLocal();   /* 로드 시 normalize(옛 days[d].snack → 공통 snacks 자동 이동) 결과를 이 폰에도 바로 반영 */
   renderAll();
   setSync('connecting');
   avTell();
