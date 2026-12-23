@@ -78,9 +78,15 @@ img{-webkit-user-drag:none;user-select:none}
 .meal-plus:active{opacity:.5}
 .meal-emptybtn{display:inline-flex;align-items:center;gap:5px;margin-top:10px;padding:6px 0;font-size:13.5px;color:var(--sage);letter-spacing:-.1px}
 .meal-emptybtn:active{opacity:.55}
-.mrow{display:flex;align-items:flex-start;gap:13px;width:100%;text-align:left;padding:9px 0 3px}
+.mrow{display:flex;align-items:flex-start;gap:13px;width:100%;text-align:left;padding:9px 0 3px;position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
 .mrow.single{padding:9px 0 2px}
 .mrow:active .mname{opacity:.55}
+/* 꾹 눌러 순서 바꾸기 — 300ms 롱프레스로 드래그 모드(살짝 확대·테두리·그림자·위치선) */
+.mrow.dragging{background:var(--paper);border-radius:12px;box-shadow:0 0 0 1.5px var(--sage),0 10px 22px rgba(30,38,34,.15);transform:scale(1.02);z-index:5}
+.mrow.dragging::before{content:"";position:absolute;left:0;right:0;top:-2px;height:2px;border-radius:2px;background:var(--terra)}
+.mrow.dragging .mname,.mrow.dragging:active .mname{opacity:1}
+body.meal-dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
+body.meal-dragging .mrow:not(.dragging){opacity:.72}
 .fgap{flex:0 0 auto;display:block}
 .mrow .ficon{flex:0 0 auto;margin-top:4px}
 .mtext{display:flex;flex-direction:column;min-width:0;flex:1}
@@ -992,6 +998,126 @@ img{-webkit-user-drag:none;user-select:none}
     setTab(other);
   }
 
+  /* ---------- 꾹 눌러 순서 바꾸기 (300ms 롱프레스 → 같은 끼니 안에서 위·아래 드래그) ---------- */
+  var DRAG = { timer: 0, row: null, meal: null, pointerId: null, startX: 0, startY: 0, active: false, lastY: 0, raf: 0, suppressClick: 0 };
+  var mealListEl = $('#mealList');
+
+  function dragCancelPending() {
+    clearTimeout(DRAG.timer); DRAG.timer = 0;
+    DRAG.row = null; DRAG.meal = null; DRAG.pointerId = null; DRAG.active = false;
+  }
+  function dragMoveTo(y) {
+    var row = DRAG.row, sec = DRAG.meal;
+    if (!row || !sec) return;
+    var others = $$('.mrow', sec).filter(function (r) { return r !== row; });
+    var ref = null;
+    for (var i = 0; i < others.length; i++) {
+      var b = others[i].getBoundingClientRect();
+      if (y < b.top + b.height / 2) { ref = others[i]; break; }
+    }
+    if (ref) {
+      if (row.nextElementSibling !== ref) sec.insertBefore(row, ref);
+    } else if (sec.lastElementChild !== row) {
+      sec.appendChild(row);
+    }
+  }
+  function dragAutoScroll() {
+    if (!DRAG.active) { DRAG.raf = 0; return; }
+    var y = DRAG.lastY, vh = window.innerHeight, edge = 72;
+    if (y < edge) { window.scrollBy(0, -Math.max(3, (edge - y) / 4)); dragMoveTo(y); }
+    else if (y > vh - edge) { window.scrollBy(0, Math.max(3, (y - (vh - edge)) / 4)); dragMoveTo(y); }
+    DRAG.raf = requestAnimationFrame(dragAutoScroll);
+  }
+  function dragBegin() {
+    if (!DRAG.row) return;
+    DRAG.timer = 0;
+    DRAG.active = true;
+    DRAG.lastY = DRAG.startY;
+    try { DRAG.row.setPointerCapture(DRAG.pointerId); } catch (e) {}
+    DRAG.row.classList.add('dragging');
+    document.body.classList.add('meal-dragging');
+    try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
+    if (!DRAG.raf) DRAG.raf = requestAnimationFrame(dragAutoScroll);
+  }
+  function dragFinish(commit) {
+    clearTimeout(DRAG.timer); DRAG.timer = 0;
+    var row = DRAG.row, sec = DRAG.meal, wasActive = DRAG.active, pid = DRAG.pointerId;
+    DRAG.active = false; DRAG.row = null; DRAG.meal = null; DRAG.pointerId = null;
+    if (DRAG.raf) { cancelAnimationFrame(DRAG.raf); DRAG.raf = 0; }
+    document.body.classList.remove('meal-dragging');
+    if (row) {
+      row.classList.remove('dragging');
+      try { if (row.hasPointerCapture && row.hasPointerCapture(pid)) row.releasePointerCapture(pid); } catch (e) {}
+    }
+    if (!wasActive) return;
+    DRAG.suppressClick = Date.now();
+    if (commit && row && sec) {
+      var order = $$('.mrow', sec).map(function (r) { return r.dataset.id; });
+      var arr = dayItems(curCamp(), UI.date, sec.dataset.meal);
+      var byId = {};
+      arr.forEach(function (it) { byId[it.id] = it; });
+      var next = [];
+      order.forEach(function (id) { if (byId[id] && next.indexOf(byId[id]) < 0) next.push(byId[id]); });
+      arr.forEach(function (it) { if (next.indexOf(it) < 0) next.push(it); });
+      var changed = next.length === arr.length && next.some(function (it, i) { return it !== arr[i]; });
+      if (changed) {
+        ensureDay(curCamp(), UI.date)[sec.dataset.meal] = next;
+        persist();
+        renderMeals();
+        toast('순서를 바꿨어요');
+        return;
+      }
+    }
+    renderMeals();
+  }
+
+  mealListEl.addEventListener('pointerdown', function (e) {
+    if (DRAG.row || DRAG.active) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    var row = e.target && e.target.closest ? e.target.closest('.mrow') : null;
+    if (!row || !mealListEl.contains(row)) return;
+    var sec = row.closest('.meal');
+    if (!sec || $$('.mrow', sec).length < 2) return;   /* 한 줄뿐이면 바꿀 순서가 없어요 */
+    if (anySheet()) return;
+    DRAG.row = row; DRAG.meal = sec; DRAG.pointerId = e.pointerId;
+    DRAG.startX = e.clientX; DRAG.startY = e.clientY; DRAG.lastY = e.clientY;
+    DRAG.active = false;
+    clearTimeout(DRAG.timer);
+    DRAG.timer = setTimeout(dragBegin, 300);
+  });
+
+  document.addEventListener('pointermove', function (e) {
+    if (!DRAG.row || e.pointerId !== DRAG.pointerId) return;
+    if (!DRAG.active) {
+      var dx = e.clientX - DRAG.startX, dy = e.clientY - DRAG.startY;
+      if (Math.sqrt(dx * dx + dy * dy) > 8) {
+        /* 롱프레스 전에 8px 넘게 움직이면 세로 스크롤로 보고 취소 */
+        dragCancelPending();
+        DRAG.suppressClick = Date.now();
+      }
+      return;
+    }
+    e.preventDefault();
+    DRAG.lastY = e.clientY;
+    dragMoveTo(e.clientY);
+  });
+
+  document.addEventListener('touchmove', function (e) {
+    if (DRAG.active) { try { e.preventDefault(); } catch (err) {} }
+  }, { passive: false });
+
+  document.addEventListener('pointerup', function (e) {
+    if (!DRAG.row || e.pointerId !== DRAG.pointerId) return;
+    if (DRAG.active) dragFinish(true); else dragCancelPending();
+  });
+  document.addEventListener('pointercancel', function (e) {
+    if (!DRAG.row || e.pointerId !== DRAG.pointerId) return;
+    if (DRAG.active) dragFinish(false); else dragCancelPending();
+  });
+  document.addEventListener('contextmenu', function (e) {
+    if (e.target && e.target.closest && e.target.closest('#mealList .mrow')) e.preventDefault();
+  });
+
   /* ---------- 클릭 · 제출 위임 ---------- */
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-act]');
@@ -1006,7 +1132,10 @@ img{-webkit-user-drag:none;user-select:none}
     if (act === 'tab') { setTab(b.dataset.tab); return; }
     if (act === 'date') { if (UI.date !== b.dataset.date) { UI.date = b.dataset.date; renderMeals(); } return; }
     if (act === 'meal-add') { openSheet('meal', { date: UI.date, mealKey: b.dataset.meal, id: null, who: b.dataset.meal === 'snack' ? '' : 'all' }); return; }
-    if (act === 'meal-edit') { openSheet('meal', { date: UI.date, mealKey: b.dataset.meal, id: b.dataset.id, who: null }); return; }
+    if (act === 'meal-edit') {
+      if (DRAG.suppressClick && Date.now() - DRAG.suppressClick < 500) return;   /* 방금 꾹 눌러 드래그했으면 시트를 열지 않아요 */
+      openSheet('meal', { date: UI.date, mealKey: b.dataset.meal, id: b.dataset.id, who: null }); return;
+    }
     if (act === 'meal-del') { deleteMeal(); return; }
     if (act === 'who') { SHEET.who = b.dataset.who; paintWho(); return; }
     if (act === 'quick-add') { quickAdd(b); return; }
