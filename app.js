@@ -26,7 +26,7 @@
   }
 
   /* ⛺ 캠핑 노트 — 라운지 말풍선·앱 카드·뷰어 헤더에 쓰이는 이름. 바꿀 때는 여기 한 곳만 고치세요. */
-  var CAMP_APP = { emoji: '⛺', name: '캠핑 노트', url: 'camping.html?v=68' };
+  var CAMP_APP = { emoji: '⛺', name: '캠핑 노트', url: 'camping.html?v=69' };
   function campLabel() { return CAMP_APP.emoji + ' ' + CAMP_APP.name; }
   $$('[data-camp-emoji]').forEach(function (el) { el.textContent = CAMP_APP.emoji; });
   $$('[data-camp-name]').forEach(function (el) { el.textContent = CAMP_APP.name; });
@@ -5810,7 +5810,7 @@
         if (!it || typeof it !== 'object' || it.id == null) return;
         var key = cid + ':' + String(it.id);
         ids.push(key);
-        var nm = (tag === 'buy' || tag === 'pack') ? String(it.text || '') : String(it.menu || '');
+        var nm = (tag === 'buy' || tag === 'pack' || tag === 'gear') ? String(it.text || '') : String(it.menu || '');
         labels[key] = nm || '캠핑 항목';
       }
       if (c.days && typeof c.days === 'object') {
@@ -5823,7 +5823,7 @@
           });
         });
       }
-      ['snacks', 'buy', 'pack'].forEach(function (fk) {
+      ['snacks', 'buy', 'pack', 'gear'].forEach(function (fk) {
         var arr = c[fk]; if (!arr) return;
         if (!Array.isArray(arr)) arr = Object.keys(arr).map(function (k) { return arr[k]; });
         arr.forEach(function (it) { add(it, fk); });

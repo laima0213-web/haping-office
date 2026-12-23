@@ -49,12 +49,13 @@ img{-webkit-user-drag:none;user-select:none}
 .chev{flex:0 0 auto;color:var(--ink);display:grid;place-items:center;margin-left:2px}
 .chev svg{width:13px;height:8px;display:block}
 
-/* ---------- 밑줄형 3탭 ---------- */
+/* ---------- 밑줄형 4탭 (식단표 · 사야 할 것 · 집에서 챙겨 · 준비물) ---------- */
 .utabs{display:flex;margin-top:20px;border-bottom:1px solid var(--hair)}
-.utab{flex:1;position:relative;padding:10px 0 15px;font-size:15px;font-weight:400;color:var(--ink3);letter-spacing:-.2px;text-align:center;white-space:nowrap}
-.utab .cnt{font-variant-numeric:tabular-nums;font-size:14px}
-.utab .cnt small{font-size:11px;opacity:.75}
+.utab{flex:1 1 0;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:8px 0 14px;font-size:14.5px;font-weight:400;line-height:1.25;color:var(--ink3);letter-spacing:-.3px;text-align:center;white-space:nowrap}
+.utab .cnt{display:block;font-variant-numeric:tabular-nums;font-size:11.5px;line-height:1.15;color:var(--ink3);letter-spacing:-.1px}
+.utab .cnt small{font-size:10.5px;opacity:.7}
 .utab.on{color:var(--ink);font-weight:700}
+.utab.on .cnt{color:var(--ink)}
 .utab.on::before{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--ink)}
 .utab.on::after{content:"";position:absolute;left:50%;bottom:5px;width:5px;height:5px;border-radius:50%;background:var(--terra);transform:translateX(-50%)}
 
@@ -96,21 +97,23 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
 .mname{font-family:var(--serif);font-weight:700;font-size:20px;letter-spacing:-.5px;line-height:1.34;color:var(--ink);word-break:keep-all}
 .ming{margin-top:5px;font-size:13px;line-height:1.55;color:#77827B;letter-spacing:-.05px;word-break:keep-all}
 
-/* ---------- 사야 할 것 · 집에서 챙겨 ---------- */
-.listhead{display:flex;align-items:center;justify-content:space-between;padding:16px 0 12px}
+/* ---------- 사야 할 것 · 집에서 챙겨 · 준비물 ---------- */
+.listhead{display:flex;align-items:center;justify-content:space-between;padding:11px 0 8px}
 .liststat{font-size:13px;color:var(--sage);font-variant-numeric:tabular-nums}
 .resetbtn{font-size:12.5px;color:var(--sage);padding:6px 0 6px 10px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#B8C1B9}
+/* 줄 간격 촘촘하게 — 한 화면에 10~13개가 들어오도록 행 높이 약 38px · 체크 원 21px */
 .chklist{list-style:none;margin:0;padding:0;border-top:1px solid var(--hair2)}
-.chkrow{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair2)}
-.chkbtn{flex:0 0 24px;width:24px;height:24px;margin:12px 0;border:1.5px solid #C3CAC2;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:transparent;background:transparent;transition:background .15s,border-color .15s}
+.chkrow{display:flex;align-items:center;gap:11px;border-bottom:1px solid var(--hair2)}
+.chkbtn{position:relative;flex:0 0 21px;width:21px;height:21px;border:1.5px solid #C3CAC2;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:transparent;background:transparent;transition:background .15s,border-color .15s}
+.chkbtn::after{content:"";position:absolute;inset:-10px}
 .chkrow.done .chkbtn{background:var(--sage);border-color:var(--sage);color:var(--linen)}
-.chktext{flex:1;min-width:0;text-align:left;padding:15px 0;font-size:15.5px;letter-spacing:-.15px;color:var(--ink);word-break:keep-all}
+.chktext{flex:1;min-width:0;text-align:left;padding:8px 0;font-size:15.5px;line-height:1.35;letter-spacing:-.15px;color:var(--ink);word-break:keep-all}
 .chkrow.done .chktext{color:#A4ACA5;text-decoration:line-through;text-decoration-color:#C3CAC2}
-.chkdel{flex:0 0 auto;width:30px;height:38px;display:grid;place-items:center;font-size:13px;color:#BDB8B0}
-.chempty{list-style:none;padding:18px 0;font-size:13.5px;color:var(--ink3);border-bottom:1px solid var(--hair2)}
-.addrow{display:flex;align-items:center;gap:6px;width:100%;padding:15px 0;font-size:14.5px;color:var(--sage);text-align:left;border-bottom:1px solid var(--hair2)}
+.chkdel{flex:0 0 auto;width:30px;height:36px;display:grid;place-items:center;font-size:13px;color:#BDB8B0}
+.chempty{list-style:none;padding:14px 0;font-size:13.5px;color:var(--ink3);border-bottom:1px solid var(--hair2)}
+.addrow{display:flex;align-items:center;gap:6px;width:100%;padding:11px 0;font-size:14px;color:var(--sage);text-align:left;border-bottom:1px solid var(--hair2)}
 .addrow:active{opacity:.55}
-.listfoot{padding:22px 0 0;display:flex}
+.listfoot{padding:16px 0 0;display:flex}
 .movebtn{padding:10px 15px;border:1px solid #D9DED7;border-radius:999px;font-size:13px;color:#4F5C54;background:var(--paper)}
 .movebtn:active{border-color:var(--sage)}
 
@@ -228,6 +231,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     <button class="utab on" role="tab" type="button" data-act="tab" data-tab="meals" aria-selected="true">식단표</button>
     <button class="utab" role="tab" type="button" data-act="tab" data-tab="buy" aria-selected="false">사야 할 것 <span class="cnt" id="cntBuy">0</span></button>
     <button class="utab" role="tab" type="button" data-act="tab" data-tab="pack" aria-selected="false">집에서 챙겨 <span class="cnt" id="cntPack">0</span></button>
+    <button class="utab" role="tab" type="button" data-act="tab" data-tab="gear" aria-selected="false">준비물 <span class="cnt" id="cntGear">0</span></button>
   </nav>
 
   <!-- ===== 식단표 탭 ===== -->
@@ -256,6 +260,16 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     <ul class="chklist" id="packList"></ul>
     <button class="addrow" type="button" data-act="item-add" data-kind="pack">＋ 항목 추가</button>
     <div class="listfoot"><button class="movebtn" type="button" data-act="move" data-kind="pack" id="packMove">사야 할 것으로 모두 옮기기 →</button></div>
+  </section>
+
+  <!-- ===== 준비물 탭 (옷·샤워용품 등 기본 챙길 것) ===== -->
+  <section class="panel" id="panel-gear" role="tabpanel" aria-label="준비물" hidden>
+    <div class="listhead">
+      <span class="liststat" id="gearStat"></span>
+      <button class="resetbtn" type="button" data-act="reset" data-kind="gear">체크 초기화</button>
+    </div>
+    <ul class="chklist" id="gearList"></ul>
+    <button class="addrow" type="button" data-act="item-add" data-kind="gear">＋ 항목 추가</button>
   </section>
 
   <p class="syncnote" id="syncNote">이 폰에 저장돼요</p>
@@ -396,7 +410,8 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
         days: days,
         snacks: snacks,
         buy: normItems(c.buy),
-        pack: normItems(c.pack)
+        pack: normItems(c.pack),
+        gear: normItems(c.gear)
       };
     });
     if (!camps.length) return null;
@@ -429,7 +444,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
           arr.forEach(put);
         });
       });
-      ['snacks', 'buy', 'pack'].forEach(function (fk) {
+      ['snacks', 'buy', 'pack', 'gear'].forEach(function (fk) {
         var arr = c[fk]; if (!arr) return;
         if (!Array.isArray(arr)) arr = Object.keys(arr).map(function (k) { return arr[k]; });
         arr.forEach(put);
@@ -495,7 +510,8 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
       },
       snacks: [M('', '*감자/고구마 구워먹기', '')],
       buy: L(['편육', '어묵탕', '떡', '감자', '맛살', '모짜렐라치즈', '호일']),
-      pack: L(['김치', '열무김치', '파김치', '닭발', '꼬치', '우동사리', '계란', '우엉반찬', '대패', '김밥김', '우유', '간장닭갈비', '분모자', '막창', '소스(니니)', '돈까스', '옥수수캔', '마요', '버터', '순대해장국', '참치캔'])
+      pack: L(['김치', '열무김치', '파김치', '닭발', '꼬치', '우동사리', '계란', '우엉반찬', '대패', '김밥김', '우유', '간장닭갈비', '분모자', '막창', '소스(니니)', '돈까스', '옥수수캔', '마요', '버터', '순대해장국', '참치캔']),
+      gear: []
     };
     var dec = {
       id: 'c20261225',
@@ -505,7 +521,8 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
       days: {},
       snacks: [],
       buy: [],
-      pack: []
+      pack: [],
+      gear: []
     };
     return { v: 1, updatedAt: Date.now(), selectedId: dec.id, camps: [dec, oct] };
   }
@@ -665,7 +682,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
   }
   function renderCounts() {
     var c = curCamp();
-    [['buy', '#cntBuy'], ['pack', '#cntPack']].forEach(function (pair) {
+    [['buy', '#cntBuy'], ['pack', '#cntPack'], ['gear', '#cntGear']].forEach(function (pair) {
       var arr = c[pair[0]] || [];
       var left = arr.filter(function (it) { return !it.done; }).length;
       var total = arr.length;
@@ -737,7 +754,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
         + '<button class="chktext" type="button" data-act="item-edit" data-kind="' + kind + '" data-id="' + esc(it.id) + '">' + esc(it.text) + '</button>'
         + '<button class="chkdel" type="button" data-act="item-del" data-kind="' + kind + '" data-id="' + esc(it.id) + '" aria-label="' + esc(it.text) + ' 삭제">✕</button>'
         + '</li>';
-    }).join('') : '<li class="chempty">' + (kind === 'buy' ? '살 것 없어요' : '챙길 것 없어요') + ' · 아래 ＋ 항목 추가로 담아 보세요</li>';
+    }).join('') : '<li class="chempty">' + (kind === 'buy' ? '살 것 없어요' : (kind === 'pack' ? '챙길 것 없어요' : '준비물이 없어요')) + ' · 아래 ＋ 항목 추가로 담아 보세요</li>';
     var mv = $('#' + kind + 'Move');
     if (mv) mv.textContent = (kind === 'buy' ? '집에서 챙겨로' : '사야 할 것으로') + ' 모두 옮기기' + (total ? ' (' + total + ')' : '') + ' →';
   }
@@ -750,10 +767,11 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     $('#panel-meals').hidden = UI.tab !== 'meals';
     $('#panel-buy').hidden = UI.tab !== 'buy';
     $('#panel-pack').hidden = UI.tab !== 'pack';
+    $('#panel-gear').hidden = UI.tab !== 'gear';
   }
   function renderAll() {
     renderHero(); renderCounts(); renderMeals();
-    renderChecklist('buy'); renderChecklist('pack'); renderTabs();
+    renderChecklist('buy'); renderChecklist('pack'); renderChecklist('gear'); renderTabs();
   }
 
   var toastTimer = null;
@@ -923,15 +941,17 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     sheetCard.innerHTML = html;
   }
 
+  function kindLabel(kind) { return kind === 'buy' ? '사야 할 것' : (kind === 'pack' ? '집에서 챙겨' : '준비물'); }
+  function kindPlaceholder(kind) { return kind === 'buy' ? '예: 편육' : (kind === 'pack' ? '예: 김치' : '예: 여벌 옷, 샤워용품, 수건'); }
   function paintItemSheet() {
     var kind = SHEET.kind;
-    var label = kind === 'buy' ? '사야 할 것' : '집에서 챙겨';
+    var label = kindLabel(kind);
     var arr = curCamp()[kind] || [];
     var edit = SHEET.id ? arr.filter(function (it) { return it.id === SHEET.id; })[0] : null;
     var html = sheetHead(edit ? '항목 수정' : '항목 추가')
       + '<form id="itemForm" autocomplete="off" novalidate>'
       + '<label class="flabel" for="fItem">' + label + '</label>'
-      + '<input class="finput" id="fItem" type="text" maxlength="40" value="' + esc(edit ? edit.text : '') + '" placeholder="' + (kind === 'buy' ? '예: 편육' : '예: 김치') + '">'
+      + '<input class="finput" id="fItem" type="text" maxlength="40" value="' + esc(edit ? edit.text : '') + '" placeholder="' + kindPlaceholder(kind) + '">'
       + '<p class="ferr" id="fErr" hidden></p>'
       + '<button class="pbtn" type="submit">저장</button></form>';
     if (edit) html += '<button class="pdanger" type="button" data-act="item-del-sheet">이 항목 삭제</button>';
@@ -995,7 +1015,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
           if (sd && src.days[sd]) days[nd] = JSON.parse(JSON.stringify(src.days[sd]));
         });
       }
-      var nc = { id: uid(), name: name, start: start, end: end, days: days, snacks: (copy && src) ? JSON.parse(JSON.stringify(snackItems(src))) : [], buy: [], pack: [] };
+      var nc = { id: uid(), name: name, start: start, end: end, days: days, snacks: (copy && src) ? JSON.parse(JSON.stringify(snackItems(src))) : [], buy: [], pack: [], gear: [] };
       S.camps.push(nc);
       S.selectedId = nc.id; UI.date = null; UI.tab = 'meals';
       persist(); renderAll(); closeSheet();
@@ -1130,7 +1150,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
       toast('수정했어요');
     } else {
       arr.push({ id: uid(), text: text, done: 0 });
-      toast((kind === 'buy' ? '사야 할 것' : '집에서 챙겨') + '에 담았어요');
+      toast(kindLabel(kind) + '에 담았어요');
     }
     persist(); renderChecklist(kind); renderCounts(); closeSheet();
   }
