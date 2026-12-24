@@ -359,7 +359,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
 
   var S = null;                         /* 현재 상태 */
   var UI = { tab: 'meals', date: null };
-  var cloud = { ref: null, ready: false, sent: '', timer: null };
+  var cloud = { ref: null, ready: false, sent: '', timer: null, remoteReal: false };
 
   function normItems(arr) {
     if (!Array.isArray(arr)) {
@@ -416,7 +416,8 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     });
     if (!camps.length) return null;
     var sel = camps.some(function (c) { return c.id === p.selectedId; }) ? p.selectedId : camps[0].id;
-    return { v: 1, updatedAt: Number(p.updatedAt) || 0, selectedId: sel, camps: camps };
+    /* _seed: 1=빈 시드, 0=이 폰에서 손댄 상태, -1=표시 없는 옛 저장값 */
+    return { v: 1, updatedAt: Number(p.updatedAt) || 0, selectedId: sel, camps: camps, _seed: p._seed === 1 || p._seed === true ? 1 : (p._seed === 0 ? 0 : -1) };
   }
   function loadLocal() {
     try { return normState(JSON.parse(localStorage.getItem(LS_KEY) || 'null')); } catch (e) { return null; }
@@ -470,6 +471,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
   }
   function persist() {
     S.updatedAt = Date.now();
+    S._seed = 0;   /* 이 폰에서 실제로 손댄 상태 — 더 이상 빈 시드가 아님 */
     ownRecord();   /* 이 폰에서 새로 넣은 항목 표시 */
     saveLocal();
     schedulePush(700);
@@ -524,7 +526,8 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
       pack: [],
       gear: []
     };
-    return { v: 1, updatedAt: Date.now(), selectedId: dec.id, camps: [dec, oct] };
+    /* 빈 시드는 updatedAt 0 + _seed 표시 — 새 기기 첫 로드가 서버 데이터를 덮어쓰지 않게 */
+    return { v: 1, updatedAt: 0, selectedId: dec.id, camps: [dec, oct], _seed: 1 };
   }
 
   /* ---------- 가족 앱과 함께 쓰기 ---------- */
@@ -570,10 +573,13 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
   }
   function pushNow() {
     if (!cloud.ref) return;
-    var j = JSON.stringify(S);
+    /* 빈 시드가 서버 데이터를 덮어쓰는 사고(2026-12-24) 방지 — 서버에 내용이 있으면 시드는 절대 올리지 않음 */
+    if (isEmptySeed(S) && cloud.remoteReal) return;
+    var out = { v: S.v, updatedAt: S.updatedAt, selectedId: S.selectedId, camps: S.camps };
+    var j = JSON.stringify(out);
     if (j === cloud.sent) return;
     setSync('syncing');
-    cloud.ref.set(S).then(function () {
+    cloud.ref.set(out).then(function () {
       cloud.sent = j;
       setSync('synced');
     }).catch(function () { setSync('error'); });
@@ -604,12 +610,46 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     }
     return false;
   }
+  /* 빈 시드 판별 — 새 기기에서 처음 연 빈 기본값(양산 캠핑라운드 0개 + 10월 캠핑 예시 2개)은
+     서버에 데이터가 있으면 절대 서버를 덮어쓰지 않고 서버 값을 받아옵니다. */
+  function campItemCount(c) {
+    if (!c || typeof c !== 'object') return 0;
+    var n = normItems(c.buy).length + normItems(c.pack).length + normItems(c.gear).length + normMenuList(c.snacks).length;
+    var days = (c.days && typeof c.days === 'object') ? c.days : {};
+    Object.keys(days).forEach(function (k) {
+      var day = days[k] || {};
+      DAY_MEALS.forEach(function (m) { n += normMenuList(day[m.k]).length; });
+      n += normMenuList(day.snack).length;
+    });
+    return n;
+  }
+  function isEmptySeed(st) {
+    if (!st || !Array.isArray(st.camps) || st.camps.length !== 2) return false;
+    var dec = st.camps[0], oct = st.camps[1];
+    if (!dec || dec.id !== 'c20261225' || !oct || oct.id !== 'c20261009') return false;
+    if (st._seed === 1) return true;
+    if (st._seed === 0) return false;   /* 이 폰에서 손댄 상태는 시드가 아님 */
+    /* _seed 표시가 없는 옛 저장값/서버값: 양산 캠핑라운드 항목 0개 + 10월 캠핑 예시 그대로면 시드로 취급 */
+    return campItemCount(dec) === 0 && normItems(oct.buy).length === 7 && normItems(oct.pack).length === 21;
+  }
   function onRemote(val) {
     cloud.ready = true;
     var remote = normRemote(val);
     var legacy = rawHasLegacySnack(val);
+    cloud.remoteReal = !!(remote && !isEmptySeed(remote));
     if (remote) {
       var ru = Number(remote.updatedAt) || 0, lu = Number(S.updatedAt) || 0;
+      if (isEmptySeed(S)) {
+        /* 이 폰이 방금 만든 빈 시드 — 서버 데이터가 있으면 그대로 받아오기만 함 (덮어쓰기 금지) */
+        if (cloud.remoteReal) {
+          S = remote; saveLocal(); UI.date = null; ownSnap(); renderAll(); setSync('synced');
+          if (legacy) schedulePush(200);
+        } else {
+          setSync('synced');
+          if (legacy) schedulePush(200);
+        }
+        return;
+      }
       if (ru > lu) {
         S = remote; saveLocal(); UI.date = null; ownSnap(); renderAll(); setSync('synced');
         if (legacy) schedulePush(200);   /* 옛 구조로 남아 있는 클라우드도 공통 snacks 구조로 정리 */
