@@ -95,7 +95,13 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
 .mrow .ficon{flex:0 0 auto;margin-top:4px}
 .mtext{display:flex;flex-direction:column;min-width:0;flex:1}
 .mname{font-family:var(--serif);font-weight:700;font-size:20px;letter-spacing:-.5px;line-height:1.34;color:var(--ink);word-break:keep-all}
-.ming{margin-top:5px;font-size:13px;line-height:1.55;color:#77827B;letter-spacing:-.05px;word-break:keep-all}
+.ming{display:flex;flex-wrap:wrap;align-items:center;row-gap:1px;max-width:100%;margin-top:4px;font-size:13px;line-height:1.4;color:#77827B;letter-spacing:-.05px;word-break:keep-all;overflow-wrap:anywhere}
+/* 식단표 재료 칩 — 톡 누르면 그 자리에서 동그라미(체크)가 쳐지고 풀려요 */
+.ing-tok{display:inline-block;padding:2px 7px;margin:0 1px;border:1.5px solid transparent;border-radius:999px;line-height:1.35;color:#77827B;letter-spacing:-.05px;background:transparent;cursor:pointer;transition:color .15s,border-color .15s,background .15s;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+.ing-tok:active{opacity:.6}
+.ing-tok.ing-ok{border-color:#C4735B;color:#8A4A36;background:#FFF9F6}
+.ing-u{display:inline-flex;align-items:center;white-space:nowrap}
+.ing-sep{padding:0 2px 0 0;font-size:12px;line-height:1;color:#A9B1AA}
 
 /* ---------- 사야 할 것 · 집에서 챙겨 · 준비물 ---------- */
 .listhead{display:flex;align-items:center;justify-content:space-between;padding:11px 0 8px}
@@ -327,6 +333,61 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
   function fmtIng(s) {
     return String(s || '').split(/[,·]+/).map(function (x) { return x.trim(); }).filter(Boolean).join(' · ');
   }
+  /* ---------- 식단표 재료 동그라미 (v71) ----------
+     재료 토큰을 톡 누르면 메뉴의 ingDone 맵에 1/0 이 저장되고,
+     저장값이 없으면 ‘집에서 챙겨’(camp.pack)에서 체크된 항목과 이름을 견줘 자동으로 동그라미를 쳐요. */
+  function ingTokens(ing) {
+    return String(ing || '').split(/[,·/\n]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+  function ingKey(tok) {
+    /* Firebase 키에 못 들어가는 문자(. # $ / [ ])는 %xx 로 바꿔요 — 보통 재료 이름은 그대로예요 */
+    return normKey(tok).replace(/[.#$/\[\]]/g, function (c) {
+      return '%' + c.charCodeAt(0).toString(16);
+    });
+  }
+  function ingDoneOf(it) {
+    return (it && it.ingDone && typeof it.ingDone === 'object') ? it.ingDone : null;
+  }
+  function packCheckedKeys(camp) {
+    var out = [];
+    ((camp && camp.pack) || []).forEach(function (p) {
+      if (p && p.done) { var k = normKey(p.text); if (k) out.push(k); }
+    });
+    return out;
+  }
+  function ingMatchesPack(tok, pk) {
+    var a = normKey(tok);
+    if (!a || !pk) return false;
+    if (a === pk) return true;
+    if (pk.length >= 2 && a.indexOf(pk) >= 0) return true;   /* 계란2알 → 계란, 사골육수1봉 → 사골육수 */
+    if (a.length >= 2 && pk.indexOf(a) >= 0) return true;    /* 청국장다진양파.백숙양파1알 → 청국장·양파 */
+    if (a.length === 1) {                                     /* 닭·떡·귤·물: 맨 앞이거나 구분자 뒤 단어일 때만 */
+      if (pk.charAt(0) === a) return true;
+      try { return new RegExp('(^|[^가-힣a-z0-9])' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(pk); } catch (e) { return false; }
+    }
+    return false;
+  }
+  function ingPackHit(tok, camp) {
+    var keys = packCheckedKeys(camp);
+    for (var i = 0; i < keys.length; i++) if (ingMatchesPack(tok, keys[i])) return true;
+    return false;
+  }
+  function ingCircled(it, tok, camp) {
+    var k = ingKey(tok), d = ingDoneOf(it);
+    if (d && Object.prototype.hasOwnProperty.call(d, k)) return !!d[k];
+    return ingPackHit(tok, camp);
+  }
+  function ingChipHtml(it, mk, camp) {
+    var toks = ingTokens(it.ing);
+    if (!toks.length) return '';
+    return '<span class="ming">' + toks.map(function (t, i) {
+      var on = ingCircled(it, t, camp);
+      /* 구분자 ‘·’를 앞 토큰과 같은 조각(ing-u)에 넣어 줄이 바뀔 때 끝에 ‘·’만 남지 않게 해요 */
+      return '<span class="ing-u">'
+        + (i ? '<span class="ing-sep" aria-hidden="true">·</span>' : '')
+        + '<span class="ing-tok' + (on ? ' ing-ok' : '') + '" role="button" tabindex="0" aria-pressed="' + (on ? 'true' : 'false') + '" data-act="ing-toggle" data-meal="' + esc(mk) + '" data-id="' + esc(it.id) + '" data-tok="' + esc(t) + '">' + esc(t) + '</span></span>';
+    }).join('') + '</span>';
+  }
   function dateRange(start, end) {
     var s = parseYmd(start), e = parseYmd(end), out = [];
     if (isNaN(s.getTime()) || isNaN(e.getTime())) return [todayStr()];
@@ -373,7 +434,17 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
   function normMenuList(a) {
     if (!Array.isArray(a)) { if (a && typeof a === 'object') a = Object.keys(a).map(function (k) { return a[k]; }); else a = []; }
     return a.filter(function (it) { return it && typeof it.menu === 'string'; }).map(function (it) {
-      return { id: it.id || uid(), who: it.who || '', menu: it.menu, ing: typeof it.ing === 'string' ? it.ing : '' };
+      var out = { id: it.id || uid(), who: it.who || '', menu: it.menu, ing: typeof it.ing === 'string' ? it.ing : '' };
+      /* 재료 동그라미(ingDone) 맵은 있으면 그대로 보존하고, 없으면 만들지 않아요(Firebase 기존 자료 무변경) */
+      if (it.ingDone && typeof it.ingDone === 'object') {
+        var d = {}, any = false;
+        Object.keys(it.ingDone).forEach(function (k) {
+          var v = it.ingDone[k];
+          if (v === 1 || v === true || v === 0 || v === false) { d[k] = (v === 1 || v === true) ? 1 : 0; any = true; }
+        });
+        if (any) out.ingDone = d;
+      }
+      return out;
     });
   }
   function normDay(d) {
@@ -762,7 +833,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
         out += '<button class="mrow' + (single ? ' single' : '') + '" type="button" data-act="meal-edit" data-meal="' + m.k + '" data-id="' + esc(it.id) + '">'
           + fcell
           + '<span class="mtext"><span class="mname">' + esc(it.menu) + '</span>'
-          + (it.ing ? '<span class="ming">' + esc(fmtIng(it.ing)) + '</span>' : '')
+          + (it.ing ? ingChipHtml(it, m.k, curCamp()) : '')
           + '</span></button>';
         prevWho = hasWho ? it.who : '';
       });
@@ -1012,6 +1083,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
   function setTab(tab) {
     if (UI.tab === tab) { window.scrollTo(0, 0); return; }
     UI.tab = tab;
+    if (tab === 'meals') renderMeals();   /* ‘집에서 챙겨’ 체크 변화를 식단표 동그라미에 바로 반영 */
     renderTabs();
     window.scrollTo(0, 0);
     avTell(); histSync();
@@ -1105,6 +1177,14 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
       var moved = wasSnack ? !isSnack : (isSnack || tDate !== SHEET.date || tMeal !== SHEET.mealKey);
       it.menu = menu;
       if (!isSnack) { it.who = who; it.ing = ing; }
+      if (!isSnack && it.ingDone && typeof it.ingDone === 'object') {
+        /* 재료 글자에서 빠진 토큰의 동그라미 표시는 정리 */
+        var keepTok = {};
+        ingTokens(ing).forEach(function (t) { keepTok[ingKey(t)] = 1; });
+        var nd = {}, ndAny = false;
+        Object.keys(it.ingDone).forEach(function (k) { if (keepTok[k]) { nd[k] = it.ingDone[k]; ndAny = true; } });
+        if (ndAny) it.ingDone = nd; else delete it.ingDone;
+      }
       if (moved) {
         /* 다른 날짜·끼니·간식/메모로 옮기기: 원래 자리에서 빼서 새 배열 끝에 그대로 (id·who·ing 모든 필드 보존) */
         srcArr.splice(idx, 1);
@@ -1161,7 +1241,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
       if (!have[k]) { have[k] = 1; arr.push({ id: uid(), text: t, done: 0 }); added++; }
     });
     var label = kind === 'buy' ? '사야 할 것' : '집에서 챙겨';
-    if (added) { persist(); renderChecklist(kind); renderCounts(); }
+    if (added) { persist(); renderChecklist(kind); renderCounts(); renderMeals(); }
     btn.classList.add('ok');
     btn.textContent = '✓ ' + label + '에 담았어요';
     if (hint) { hint.classList.remove('warn'); hint.textContent = '재료를 고쳐서 다시 누르면 새 재료만 더 담겨요'; }
@@ -1173,7 +1253,23 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     var it = arr.filter(function (x) { return x.id === id; })[0];
     if (!it) return;
     it.done = it.done ? 0 : 1;
-    persist(); renderChecklist(kind); renderCounts();
+    persist(); renderChecklist(kind); renderCounts(); renderMeals();
+  }
+
+  /* 식단표 재료 톡 → 그 요리(it)의 ingDone[재료] 1/0 토글 */
+  function toggleIng(mk, id, tok) {
+    var c = curCamp();
+    var arr = mk === 'snack' ? snackItems(c) : dayItems(c, UI.date, mk);
+    var it = arr.filter(function (x) { return x.id === id; })[0];
+    if (!it) return;
+    var k = ingKey(tok);
+    if (!k) return;
+    var d = ingDoneOf(it);
+    var cur = (d && Object.prototype.hasOwnProperty.call(d, k)) ? !!d[k] : ingPackHit(tok, c);
+    if (!it.ingDone || typeof it.ingDone !== 'object') it.ingDone = {};
+    it.ingDone[k] = cur ? 0 : 1;
+    persist();
+    renderMeals();
   }
 
   function submitItemForm() {
@@ -1192,13 +1288,13 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
       arr.push({ id: uid(), text: text, done: 0 });
       toast(kindLabel(kind) + '에 담았어요');
     }
-    persist(); renderChecklist(kind); renderCounts(); closeSheet();
+    persist(); renderChecklist(kind); renderCounts(); renderMeals(); closeSheet();
   }
 
   function deleteItem(kind, id) {
     var c = curCamp();
     c[kind] = (c[kind] || []).filter(function (x) { return x.id !== id; });
-    persist(); renderChecklist(kind); renderCounts();
+    persist(); renderChecklist(kind); renderCounts(); renderMeals();
     toast('삭제했어요');
   }
 
@@ -1206,7 +1302,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     var arr = curCamp()[kind] || [];
     if (!arr.length) { toast('초기화할 항목이 없어요'); return; }
     arr.forEach(function (it) { it.done = 0; });
-    persist(); renderChecklist(kind); renderCounts();
+    persist(); renderChecklist(kind); renderCounts(); renderMeals();
     toast('체크를 모두 풀었어요');
   }
 
@@ -1232,7 +1328,7 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     });
     c[kind] = [];
     persist();
-    renderChecklist('buy'); renderChecklist('pack'); renderCounts();
+    renderChecklist('buy'); renderChecklist('pack'); renderCounts(); renderMeals();
     setTab(other);
   }
 
@@ -1371,6 +1467,13 @@ body.meal-dragging .mrow:not(.dragging){opacity:.72}
     if (act === 'tab') { setTab(b.dataset.tab); return; }
     if (act === 'date') { if (UI.date !== b.dataset.date) { UI.date = b.dataset.date; renderMeals(); } return; }
     if (act === 'meal-add') { openSheet('meal', { date: UI.date, tDate: UI.date, mealKey: b.dataset.meal, tMeal: b.dataset.meal, id: null, who: b.dataset.meal === 'snack' ? '' : 'all' }); return; }
+    if (act === 'ing-toggle') {
+      /* 재료 칩 톡 → 메뉴 수정 시트·롱프레스와 충돌 없이 그 자리에서 동그라미만 토글 */
+      if (DRAG.suppressClick && Date.now() - DRAG.suppressClick < 500) return;
+      e.stopPropagation();
+      toggleIng(b.dataset.meal, b.dataset.id, b.dataset.tok);
+      return;
+    }
     if (act === 'meal-edit') {
       if (DRAG.suppressClick && Date.now() - DRAG.suppressClick < 500) return;   /* 방금 꾹 눌러 드래그했으면 시트를 열지 않아요 */
       openSheet('meal', { date: UI.date, tDate: UI.date, mealKey: b.dataset.meal, tMeal: b.dataset.meal, id: b.dataset.id, who: null }); return;
