@@ -191,6 +191,125 @@
     });
   })();
 
+  /* 1-d. 🏡 3층 유리 빌라 홈 (2026-12-27 v73) — 층 필터 · 이름 숨김 · 지시선
+     · 배경 이미지(원본 1092×1213) 위에 투명 캡슐 태그와 얇은 초록 지시선을 겹칩니다.
+     · 글씨(4종·4단계)나 화면 폭이 바뀌어도 캡슐 가장자리에 선이 딱 붙도록 실제 위치를 재서 다시 그립니다.
+     · 아무 데이터도 저장·전송하지 않습니다 (이름 숨김 설정만 이 폰 localStorage). */
+  (function () {
+    var wrap = $('#villaWrap'), lines = $('#villaLines'), nameBtn = $('#villaNames');
+    if (!wrap || !lines) return;
+    var tags = $$('.vtag', wrap);
+    var NAMES_LS = 'haping_office_villa_names_v1';
+    var FLOORS = ['all', 'terrace', 'floor2', 'floor1'];
+    var IW = 1082, IH = 1193;   /* img/studio-villa-bg.webp 원본 픽셀 좌표계 */
+    var SVGNS = 'http://www.w3.org/2000/svg';
+
+    /* --- 층 선택 (전체 · 테라스 · 2층 · 1층) --- */
+    function setFloor(f) {
+      if (FLOORS.indexOf(f) < 0) f = 'all';
+      wrap.setAttribute('data-floor', f);
+      $$('.fchip').forEach(function (b) {
+        var on = b.getAttribute('data-floor') === f;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    $$('.fchip').forEach(function (b) {
+      b.addEventListener('click', function () { setFloor(b.getAttribute('data-floor')); });
+    });
+    setFloor('all');
+
+    /* --- 이름 숨김 / 보기 (이 폰에 기억) --- */
+    function paintNames(off) {
+      wrap.classList.toggle('names-off', off);
+      if (nameBtn) {
+        nameBtn.textContent = off ? '이름 보기' : '이름 숨김';
+        nameBtn.setAttribute('aria-pressed', off ? 'true' : 'false');
+      }
+    }
+    var namesOff = false;
+    try { namesOff = localStorage.getItem(NAMES_LS) === 'off'; } catch (e) {}
+    paintNames(namesOff);
+    if (nameBtn) nameBtn.addEventListener('click', function () {
+      namesOff = !namesOff;
+      paintNames(namesOff);
+      try { localStorage.setItem(NAMES_LS, namesOff ? 'off' : 'on'); } catch (e) {}
+    });
+
+    /* --- 지시선: 캡슐 테두리 → 방 위 점 --- */
+    var basePos = tags.map(function (t) {
+      return { lp: parseFloat(t.style.left) || 50, tp: parseFloat(t.style.top) || 50 };
+    });
+    function layout() {
+      var box = wrap.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      var sx = box.width / IW, sy = box.height / IH;
+      /* 1) 캡슐이 빌라 밖으로 잘리지 않게 가장자리 여백 안으로 살짝 당김 (글씨 크게·좁은 폰 대비) */
+      tags.forEach(function (t, i) {
+        var b = basePos[i];
+        var r0 = t.getBoundingClientRect();
+        var hw0 = r0.width / 2, hh0 = r0.height / 2;
+        var cx0 = box.width * b.lp / 100, cy0 = box.height * b.tp / 100;
+        var mx = Math.min(Math.max(cx0, hw0 + 4), Math.max(hw0 + 4, box.width - hw0 - 4));
+        var my = Math.min(Math.max(cy0, hh0 + 4), Math.max(hh0 + 4, box.height - hh0 - 4));
+        t.style.left = (mx / box.width * 100).toFixed(2) + '%';
+        t.style.top = (my / box.height * 100).toFixed(2) + '%';
+      });
+      lines.setAttribute('viewBox', '0 0 ' + box.width.toFixed(1) + ' ' + box.height.toFixed(1));
+      lines.setAttribute('width', box.width.toFixed(1));
+      lines.setAttribute('height', box.height.toFixed(1));
+      while (lines.firstChild) lines.removeChild(lines.firstChild);
+      var frag = document.createDocumentFragment();
+      tags.forEach(function (t) {
+        var dot = String(t.getAttribute('data-dot') || '').split(',');
+        var dx = (Number(dot[0]) || 0) * sx, dy = (Number(dot[1]) || 0) * sy;
+        var tr = t.getBoundingClientRect();
+        var cx = tr.left - box.left + tr.width / 2, cy = tr.top - box.top + tr.height / 2;
+        var hw = tr.width / 2 + 1, hh = tr.height / 2 + 1;
+        var vx = dx - cx, vy = dy - cy, tt = 1;
+        if (Math.abs(vx) > 1e-6) tt = Math.min(tt, hw / Math.abs(vx));
+        if (Math.abs(vy) > 1e-6) tt = Math.min(tt, hh / Math.abs(vy));
+        var ex = cx + vx * tt, ey = cy + vy * tt;
+        var room = t.getAttribute('data-room') || 'all';
+        var ln = document.createElementNS(SVGNS, 'line');
+        ln.setAttribute('x1', ex.toFixed(1)); ln.setAttribute('y1', ey.toFixed(1));
+        ln.setAttribute('x2', dx.toFixed(1)); ln.setAttribute('y2', dy.toFixed(1));
+        ln.setAttribute('class', 'vline'); ln.setAttribute('data-room', room);
+        frag.appendChild(ln);
+        var c = document.createElementNS(SVGNS, 'circle');
+        c.setAttribute('cx', dx.toFixed(1)); c.setAttribute('cy', dy.toFixed(1));
+        c.setAttribute('r', '3.6');
+        c.setAttribute('class', 'vdot'); c.setAttribute('data-room', room);
+        frag.appendChild(c);
+      });
+      lines.appendChild(frag);
+    }
+    var layTimer = null;
+    function relayout(delay) {
+      if (layTimer) clearTimeout(layTimer);
+      layTimer = setTimeout(function () { layTimer = null; layout(); }, delay || 0);
+    }
+    relayout(0);
+    window.addEventListener('load', function () { relayout(60); });
+    window.addEventListener('resize', function () { relayout(80); });
+    window.addEventListener('orientationchange', function () { relayout(220); });
+    if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+      document.fonts.ready.then(function () { relayout(30); });
+    }
+    if (window.HapingFont && window.HapingFont.onChange) {
+      window.HapingFont.onChange(function () { relayout(60); });
+    }
+    if (window.ResizeObserver) {
+      try { new ResizeObserver(function () { relayout(40); }).observe(wrap); } catch (e) {}
+    }
+    /* 탭을 오갈 때 숨겨 있던 동안 폭이 0이라 못 그렸을 수 있어 다시 그립니다 */
+    var hvShow = showTab;
+    showTab = function (name) {
+      hvShow(name);
+      if (name === 'map') relayout(40);
+    };
+  })();
+
   /* ============================================================
      2. 가족 앱 연결 (읽기 전용)
      ============================================================ */
@@ -5782,8 +5901,8 @@
   function nnGo(src) {
     if (src === 'trip') { var t = $('.tab[data-tab="travel"]'); if (t) t.click(); }
     else if (src === 'gift') { var g = $('.tab[data-tab="gift"]'); if (g) g.click(); }
-    else if (src === 'camp') { var c = $('.obadge.b-camp'); if (c) c.click(); }
-    else if (src === 'budget') { var b = $('.obadge.b-budget'); if (b) b.click(); }
+    else if (src === 'camp') { var c = $('#pane-map .vtag[data-app="camping"]'); if (c) c.click(); }
+    else if (src === 'budget') { var b = $('#pane-map .vtag[data-app="budget"]'); if (b) b.click(); }
   }
 
   /* ---------- ① 우리집 여행 (office_trips — 여행 id) ---------- */

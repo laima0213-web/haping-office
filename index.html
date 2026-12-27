@@ -17,14 +17,16 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=72">
+<link rel="stylesheet" href="styles.css?v=20261227villa">
 </head>
 <body>
 
 <header class="top">
+  <div class="hd-left">
+    <div class="hd-title"><span class="hd-name">하핑 비서실</span><span class="hd-dot" aria-hidden="true"></span></div>
+    <div class="sub" id="todayLine">하핑이가 오늘도 챙길게요</div>
+  </div>
   <button class="fontbtn" id="fontBtn" type="button" aria-haspopup="dialog" aria-label="글씨체와 크기 바꾸기">글씨</button>
-  <div class="brand">은혜의 하핑 비서실 <span class="spark">🤍</span></div>
-  <div class="sub" id="todayLine">하핑이가 오늘도 챙길게요</div>
 </header>
 
 <nav class="tabs" role="tablist" aria-label="비서실 메뉴">
@@ -58,100 +60,99 @@
 
 <main>
 
-  <!-- ================= 📍 오피스 맵 ================= -->
+  <!-- ================= 🏡 오피스 맵 — 3층 유리 빌라 · 치즈방 (2026-12-27 v73) ================= -->
   <section class="pane on" id="pane-map" role="tabpanel">
     <!-- 🎄 겨울방학 디데이 배너 (12-21) — 오늘 날짜 기준 자동, 2/12 지나면 숨김 · 화면 표시만 -->
     <section class="card wdb" id="winterDday" aria-label="겨울방학 디데이" hidden></section>
     <!-- 🔔 새로 추가된 내역 (v68) — 다른 기기에서 추가된 여행·캠핑·가계부·기프티콘 -->
     <section class="newnote" id="newnote" aria-live="polite" hidden></section>
-    <div class="mapcard">
-      <div class="maptop">
-        <span class="maplabel">🌿 우리집 라운지</span>
-        <span class="maptools">
-          <button class="motionbtn on" id="mapBubble" type="button" aria-pressed="true">💬 말풍선 <b>ON</b></button>
-          <button class="motionbtn on" id="mapMotion" type="button" aria-pressed="true">✨ 움직임 <b>ON</b></button>
-        </span>
+
+    <div class="home" id="homeVilla">
+      <!-- 요약 3칸 -->
+      <div class="home-kpi" aria-label="비서실 요약">
+        <div class="hk"><b>3층</b><span>구역</span></div>
+        <div class="hk"><b>9개</b><span>연결 앱</span></div>
+        <div class="hk"><b>ON</b><span>가족 연동</span></div>
       </div>
-      <div class="mapwrap" id="mapWrap">
-        <img class="mapimg" src="office-map.jpg" alt="하핑 비서실 8개 앱 라운지" draggable="false">
 
-        <button class="obadge b-family" type="button" data-app="family">
-          <span class="obn">🏠 윤봄패밀리</span><span class="obt" data-bub="family">오늘도 화이팅!</span>
-        </button>
-        <button class="obadge b-budget tup" type="button" data-app="budget">
-          <span class="obn">💰 우리집 가계부</span><span class="obt" data-bub="budget">예산은 앱에서</span>
-          <span class="nbadge" data-nb="budget" hidden></span>
-        </button>
-        <button class="obadge b-academy tup" type="button" data-app="academy">
-          <span class="obn">🎒 학원 스케줄</span><span class="obt" data-bub="academy">오늘 일정은?</span>
-        </button>
-        <button class="obadge b-workbook" type="button" data-goto="workbook">
-          <span class="obn">📚 문제집 기록장</span><span class="obt" data-bub="workbook">아직 비어 있어요</span>
-        </button>
-        <button class="obadge b-fridge" type="button" data-app="fridge">
-          <span class="obn">🌙 밤의 서재</span><span class="obt" data-bub="fridge">달빛 아래 서재</span>
-        </button>
-        <button class="obadge b-trip" type="button" data-goto="travel">
-          <span class="obn">✈️ 우리집 여행</span><span class="obt" data-bub="trip">여행 지도</span>
-          <span class="nbadge" data-nb="trip" hidden></span>
-        </button>
-        <button class="obadge b-ootd tleft" type="button" data-goto="ootd">
-          <span class="obn">👗 윤봄 OOTD</span><span class="obt" data-bub="ootd">오늘 옷 기록</span>
-        </button>
-        <button class="obadge b-gift tright" type="button" data-goto="gift">
-          <span class="obn">🎁 기프티콘</span><span class="obt" data-bub="gift">보관함 열기</span>
-          <span class="nbadge" data-nb="gift" hidden></span>
-        </button>
-        <button class="obadge b-camp" type="button" data-app="camping">
-          <span class="obn"><span data-camp-emoji>⛺</span> <span data-camp-name>캠핑 노트</span></span><span class="obt" data-bub="camp">식단·챙길 것</span>
-          <span class="nbadge" data-nb="camp" hidden></span>
-        </button>
+      <!-- 층 선택 · 이름 숨김 -->
+      <div class="home-bar">
+        <div class="floorbar" role="group" aria-label="층별로 보기">
+          <button class="fchip on" type="button" data-floor="all" aria-pressed="true">전체</button>
+          <button class="fchip" type="button" data-floor="terrace" aria-pressed="false">테라스</button>
+          <button class="fchip" type="button" data-floor="floor2" aria-pressed="false">2층</button>
+          <button class="fchip" type="button" data-floor="floor1" aria-pressed="false">1층</button>
+        </div>
+        <button class="namebtn" id="villaNames" type="button" aria-pressed="false">이름 숨김</button>
       </div>
-      <p class="mapnote">말풍선을 누르면 비서실 안에서 앱이 열려요 · 👗 윤봄 OOTD · 강아지 기프티콘</p>
-    </div>
 
-    <h2 class="sech">우리 앱 바로 가기</h2>
-    <div class="applist" id="applist">
-      <button class="appcard" type="button" data-app="family">
-        <span class="aico i-pink">🏠</span>
-        <span class="amid"><b>윤봄패밀리의 하루</b><i data-sum="family">오늘 기록은 앱에서</i></span>
-        <span class="aopen">바로 열기 ›</span>
-      </button>
-      <button class="appcard" type="button" data-app="budget">
-        <span class="aico i-green">💰</span>
-        <span class="amid"><span class="nameline"><b>우리집 가계부</b><span class="nbadge" data-nb="budget" hidden></span></span><i>암호로 열리는 부부 가계부</i></span>
-        <span class="aopen">바로 열기 ›</span>
-      </button>
-      <button class="appcard" type="button" data-app="academy">
-        <span class="aico i-blue">🎒</span>
-        <span class="amid"><b>학원 스케줄</b><i data-sum="academy">오늘 일정은 앱에서</i></span>
-        <span class="aopen">바로 열기 ›</span>
-      </button>
-      <button class="appcard" type="button" data-app="fridge">
-        <span class="aico i-lav">🌙</span>
-        <span class="amid"><b>밤의 서재</b><i>영화관·서재 분위기</i></span>
-        <span class="aopen">바로 열기 ›</span>
-      </button>
-      <button class="appcard" type="button" data-goto="workbook">
-        <span class="aico i-mint">📚</span>
-        <span class="amid"><b>우리집 문제집 기록장</b><i>윤·봄이 문제집 한눈에</i></span>
-        <span class="aopen">열기 ›</span>
-      </button>
-      <button class="appcard" type="button" data-goto="travel">
-        <span class="aico i-sky">✈️</span>
-        <span class="amid"><span class="nameline"><b>우리집 여행</b><span class="nbadge" data-nb="trip" hidden></span></span><i data-sum="trip">지난 여행 23번 · 지도와 타임라인</i></span>
-        <span class="aopen">열기 ›</span>
-      </button>
-      <button class="appcard" type="button" data-app="camping">
-        <span class="aico i-camp"><span data-camp-emoji>⛺</span></span>
-        <span class="amid"><span class="nameline"><b data-camp-name>캠핑 노트</b><span class="nbadge" data-nb="camp" hidden></span></span><i>캠핑 식단·챙길 것 정리</i></span>
-        <span class="aopen">바로 열기 ›</span>
-      </button>
-    </div>
+      <!-- 3층 유리 빌라 배경 + 투명 캡슐 태그 + 지시선 -->
+      <div class="villa" id="villaWrap" data-floor="all">
+        <img class="villa-img" src="img/studio-villa-bg.webp?v=20261227villa" width="1082" height="1193" alt="하핑 비서실 3층 유리 빌라 — 테라스 여행·캠핑, 2층 밤의 서재·옷장·기프티콘 책상, 1층 가계부·소파·공부 책상·치즈방" draggable="false">
+        <div class="villa-dim" aria-hidden="true"></div>
+        <svg class="villa-lines" id="villaLines" aria-hidden="true" focusable="false"></svg>
+        <div class="vtags">
+          <button class="vtag v-trip" type="button" data-goto="travel" data-room="terrace" data-dot="310,333" style="left:19%;top:12.5%">
+            <span class="vtag-n">우리집 여행</span>
+            <span class="nbadge" data-nb="trip" hidden></span>
+            <span class="obt" data-bub="trip" hidden></span>
+          </button>
+          <button class="vtag v-camp" type="button" data-app="camping" data-room="terrace" data-dot="558,240" style="left:64%;top:13%">
+            <span class="vtag-n" data-camp-name>캠핑 노트</span>
+            <span class="nbadge" data-nb="camp" hidden></span>
+            <span class="obt" data-bub="camp" hidden></span>
+          </button>
+          <button class="vtag v-lib" type="button" data-app="fridge" data-room="floor2" data-dot="250,510" style="left:9.5%;top:42%">
+            <span class="vtag-n">밤의 서재</span>
+            <span class="obt" data-bub="fridge" hidden></span>
+          </button>
+          <button class="vtag v-ootd" type="button" data-goto="ootd" data-room="floor2" data-dot="790,497" style="left:89.5%;top:37%">
+            <span class="vtag-n">윤봄 OOTD</span>
+            <span class="obt" data-bub="ootd" hidden></span>
+          </button>
+          <button class="vtag v-gift" type="button" data-goto="gift" data-room="floor2" data-dot="615,593" style="left:91%;top:48.5%">
+            <span class="vtag-n">기프티콘</span>
+            <span class="nbadge" data-nb="gift" hidden></span>
+            <span class="obt" data-bub="gift" hidden></span>
+          </button>
+          <button class="vtag v-budget" type="button" data-app="budget" data-room="floor1" data-dot="332,750" style="left:11%;top:82.5%">
+            <span class="vtag-n">우리집 가계부</span>
+            <span class="nbadge" data-nb="budget" hidden></span>
+            <span class="obt" data-bub="budget" hidden></span>
+          </button>
+          <button class="vtag v-family" type="button" data-app="family" data-room="floor1" data-dot="450,811" style="left:37%;top:89%">
+            <span class="vtag-n">윤봄패밀리</span>
+            <span class="obt" data-bub="family" hidden></span>
+          </button>
+          <button class="vtag v-academy" type="button" data-app="academy" data-room="floor1" data-dot="642,765" style="left:60%;top:92.5%">
+            <span class="vtag-n">학원 스케줄</span>
+            <span class="obt" data-bub="academy" hidden></span>
+          </button>
+          <button class="vtag v-workbook" type="button" data-goto="workbook" data-room="floor1" data-dot="625,830" style="left:88%;top:84.5%">
+            <span class="vtag-n">문제집</span>
+            <span class="obt" data-bub="workbook" hidden></span>
+          </button>
+        </div>
+      </div>
 
-    <div class="greet">
-      <div class="greet-txt"><b>은혜님, 좋은 하루예요! 🤍</b><span>하핑 비서들이 도와드릴게요</span></div>
-      <button class="gbtn" type="button" data-goto="today">🗓️ 오늘 할 일 보기</button>
+      <!-- QUICK APPS -->
+      <section class="quick" aria-labelledby="quickTitle">
+        <div class="quick-h"><b id="quickTitle">QUICK APPS</b><span aria-hidden="true">›</span></div>
+        <div class="quick-grid">
+          <button class="qcard" type="button" data-goto="today">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="16.3" cy="15.4" r="2.3"/></svg>
+            <span>오늘 요약</span>
+          </button>
+          <button class="qcard" type="button" data-goto="routine">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a7.5 7.5 0 0 1 12.8-5.3L19 7"/><path d="M19 3v4h-4"/><path d="M20 14a7.5 7.5 0 0 1-12.8 5.3L5 17"/><path d="M5 21v-4h4"/></svg>
+            <span>정기 루틴</span>
+          </button>
+          <button class="qcard" type="button" data-goto="memo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18.4 3.6a2.1 2.1 0 0 1 3 3L12 16l-4 1 1-4z"/></svg>
+            <span>메모</span>
+          </button>
+        </div>
+      </section>
     </div>
   </section>
 
@@ -1137,6 +1138,6 @@
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=3"></script>
 <script src="wb-covers.js?v=2"></script>
-<script src="app.js?v=72"></script>
+<script src="app.js?v=20261227villa"></script>
 </body>
 </html>
