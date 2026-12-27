@@ -144,7 +144,15 @@
       +   '<span class="wdb-badge' + (isLong ? ' long' : '') + '">' + badge + '</span>'
       + '</div>'
       + '<div class="wdb-sub">' + sub + '</div>'
+      + '<div class="wdb-cta" aria-hidden="true">슬기로운 겨울방학 열기<i>›</i></div>'
       + '</div>';
+    /* ✨ v77: 배너 전체가 버튼 — 탭은 인앱 뷰어의 [data-app="vacation"] 이 열고,
+       키보드 Enter·Space 는 여기서 클릭으로 넘깁니다 */
+    el.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      el.click();
+    });
   })();
 
   /* 1-b. 오피스 맵 말풍선 움직임 ON/OFF (이 폰에 기억) */
@@ -7136,7 +7144,8 @@
       budget:  { name: '우리집 가계부',     url: 'https://laima0213-web.github.io/my-budget/' },
       academy: { name: '학원 스케줄',       url: 'https://laima0213-web.github.io/academy-schedule/' },
       fridge:  { name: '밤의 서재',         url: 'https://laima0213-web.github.io/my-fridge/' },
-      camping: { name: campLabel(),         url: CAMP_APP.url }
+      camping: { name: campLabel(),         url: CAMP_APP.url },
+      vacation: { name: '슬기로운 겨울방학', url: 'https://laima0213-web.github.io/yunbom-agit/' }
     };
 
     var view = $('#appView'), bodyEl = $('#avBody'), titleEl = $('#avTitle'),
@@ -7163,6 +7172,7 @@
         if (!OPEN) return;
         if (TIMER) { clearTimeout(TIMER); TIMER = null; }
         loadEl.classList.add('off');
+        if (OPEN === 'vacation') vacTryOpen();   /* 로드되자마자 아지트 안 방학 화면으로 */
       });
       return f;
     }
@@ -7180,6 +7190,7 @@
       if (!OPEN) return;
       var closedKey = OPEN;
       OPEN = null;
+      vacStop();
       PUSHED = false;
       AV_SUB = false;
       AV_WANT = false;
@@ -7219,9 +7230,38 @@
       AV_WANT = false;
       AV_QUIET = false;
       CLOSING = false;
+      if (key === 'vacation') VAC_TIMER = setInterval(vacTryOpen, 300);
       if (noPush) return;
       try { history.pushState({ officeApp: key }, '', '#app-' + key); PUSHED = true; }
       catch (e) { PUSHED = false; }
+    }
+
+    /* ✨ 슬기로운 겨울방학 — 윤·봄 비밀 아지트(같은 주소 laima0213-web.github.io) 안의 방학 화면
+       (#vvView)을 iframe 안에서 바로 열어 줍니다. 아지트가 처음이면 이름 고르기·가족 암호 문이
+       먼저 뜨므로 그 문이 닫히고 아이가 정해지면 그때 열고, 주소가 달라 못 열면 조용히 지나갑니다. */
+    var VAC_TIMER = null;
+    function vacTryOpen() {
+      if (OPEN !== 'vacation' || !frame || !frame.contentWindow) return;
+      var w = frame.contentWindow, opened = false;
+      try {
+        if (!w.VACA || !w.S || !w.document) return;          /* 아지트 스크립트가 아직 안 붙었을 때 */
+        var st = w.VACA.state ? w.VACA.state() : null;
+        if (st && st.open) opened = true;
+        else {
+          var gate = w.document.getElementById('gate');
+          if (gate && gate.classList.contains('on')) return;  /* 이름 고르기·가족 암호 문이 먼저 */
+          if (!w.S.who) return;
+          /* 아지트가 자기 히스토리 칸을 쌓으면 뒤로가기가 한 번에 비서실로 오지 못하므로,
+             뷰어 안에서는 히스토리 한 칸은 비서실 것 하나만 씁니다 */
+          try { w.histPush = function () {}; w.histDrop = function () {}; } catch (e2) {}
+          w.VACA.open();
+          opened = true;
+        }
+      } catch (e) { opened = false; }
+      if (opened) vacStop();
+    }
+    function vacStop() {
+      if (VAC_TIMER) { clearInterval(VAC_TIMER); VAC_TIMER = null; }
     }
 
     /* 앱 안쪽에서 한 단계 더 들어갔을 때(시트·카드 상세·다른 탭) 그 위로 history 칸을 하나 더 쌓고,
@@ -7309,7 +7349,7 @@
     });
 
     /* 주소에 #app-family 처럼 남아 있으면 새로고침해도 그 앱으로 */
-    var m = /^#app-(family|budget|academy|fridge|camping)$/.exec(location.hash || '');
+    var m = /^#app-(family|budget|academy|fridge|camping|vacation)$/.exec(location.hash || '');
     if (m) open(m[1], true);
   })();
 

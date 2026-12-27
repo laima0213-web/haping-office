@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=20261227v76">
+<link rel="stylesheet" href="styles.css?v=20261227v77">
 </head>
 <body>
 
@@ -62,8 +62,9 @@
 
   <!-- ================= 🏡 오피스 맵 — 3층 유리 빌라 · 치즈방 (2026-12-27 v75: 빌라 지도를 필터 바 바로 아래로) ================= -->
   <section class="pane on" id="pane-map" role="tabpanel">
-    <!-- 🎄 겨울방학 디데이 배너 (12-21) — 오늘 날짜 기준 자동, 2/12 지나면 숨김 · 화면 표시만 -->
-    <section class="card wdb" id="winterDday" aria-label="겨울방학 디데이" hidden></section>
+    <!-- 🎄 겨울방학 디데이 배너 (12-21) — 오늘 날짜 기준 자동, 2/12 지나면 숨김 · 화면 표시만
+         v77: 배너를 톡 누르면 ✨ 슬기로운 겨울방학이 인앱 뷰어로 열려요 (data-app="vacation") -->
+    <section class="card wdb" id="winterDday" role="button" tabindex="0" data-app="vacation" aria-label="겨울방학 디데이 · 슬기로운 겨울방학 열기" hidden></section>
     <!-- 🔔 새로 추가된 내역 (v68) — 다른 기기에서 추가된 여행·캠핑·가계부·기프티콘 -->
     <section class="newnote" id="newnote" aria-live="polite" hidden></section>
 
@@ -1138,6 +1139,6 @@
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=3"></script>
 <script src="wb-covers.js?v=2"></script>
-<script src="app.js?v=20261227v76"></script>
+<script src="app.js?v=20261227v77"></script>
 </body>
 </html>
