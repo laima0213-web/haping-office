@@ -79,9 +79,9 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .foot{text-align:center;font-size:11.5px;color:var(--ink3);margin:14px 0 4px}
 .mini{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 11px;font-size:11.5px;color:var(--ink2);box-shadow:var(--shadow-s)}
 
-/* ---------- 🏡 홈 — 3층 유리 빌라 · 치즈방 (2026-12-27 v74) ---------- */
+/* ---------- 🏡 홈 — 3층 유리 빌라 · 치즈방 (2026-12-27 v75) ---------- */
 .home{position:relative;margin:0 -2px}
-.home-kpi{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border:1px solid #ECEAE3;border-radius:16px;padding:12px 0 11px;margin:0 0 10px;box-shadow:0 4px 14px rgba(40,60,50,.05)}
+.home-kpi{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border:1px solid #ECEAE3;border-radius:16px;padding:12px 0 11px;margin:10px 0;box-shadow:0 4px 14px rgba(40,60,50,.05)}
 .hk{display:flex;flex-direction:column;align-items:center;gap:1px;position:relative;line-height:1.2}
 .hk + .hk::before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:1px;background:#ECEAE3}
 .hk b{font-size:19px;font-weight:800;color:#16211C;letter-spacing:-.4px}
