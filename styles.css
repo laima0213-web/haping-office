@@ -79,14 +79,14 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .foot{text-align:center;font-size:11.5px;color:var(--ink3);margin:14px 0 4px}
 .mini{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 11px;font-size:11.5px;color:var(--ink2);box-shadow:var(--shadow-s)}
 
-/* ---------- 🏡 홈 — 3층 유리 빌라 · 치즈방 (2026-12-27 v73) ---------- */
+/* ---------- 🏡 홈 — 3층 유리 빌라 · 치즈방 (2026-12-27 v74) ---------- */
 .home{position:relative;margin:0 -2px}
-.home-kpi{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border:1px solid #ECEAE3;border-radius:16px;padding:12px 0 11px;margin:0 0 12px;box-shadow:0 4px 14px rgba(40,60,50,.05)}
+.home-kpi{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border:1px solid #ECEAE3;border-radius:16px;padding:12px 0 11px;margin:0 0 10px;box-shadow:0 4px 14px rgba(40,60,50,.05)}
 .hk{display:flex;flex-direction:column;align-items:center;gap:1px;position:relative;line-height:1.2}
 .hk + .hk::before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:1px;background:#ECEAE3}
 .hk b{font-size:19px;font-weight:800;color:#16211C;letter-spacing:-.4px}
 .hk span{font-size:11.5px;color:#8B938D;letter-spacing:-.1px}
-.home-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
+.home-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
 .floorbar{display:flex;gap:6px;flex-wrap:wrap;min-width:0}
 .fchip{border:1px solid #E2E1D9;background:#fff;color:#4D5A53;border-radius:999px;padding:7px 13px 8px;font-size:13px;line-height:1;letter-spacing:-.3px;transition:background .15s,color .15s,border-color .15s,transform .12s}
 .fchip.on{background:#1E4D3B;border-color:#1E4D3B;color:#fff;font-weight:700;box-shadow:0 3px 8px rgba(30,77,59,.22)}
