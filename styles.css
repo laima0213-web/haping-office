@@ -131,13 +131,12 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .villa.names-off .vtags,
 .villa.names-off .villa-lines{opacity:0;visibility:hidden}
 .villa.names-off .vtag{pointer-events:none}
-/* 📏 2층 가운데 기둥 벽면 키재기 자 (v78) — 배경 아트 위에 얹은 원목 자 · 이름 숨김에도 계속 누릴 수 있어요 */
-.vruler{position:absolute;left:44.73%;top:32.69%;width:2.4%;height:12.41%;padding:0;border:0;background:none;
+/* 📏 2층 가운데 기둥 벽면 딥그린 키재기 눈금 (v79) — 눈금은 배경 아트(studio-villa-bg.webp)에 합성 · 이 버튼은 투명 클릭 영역이라 이름 숨김에도 계속 누릴 수 있어요 */
+.vruler{position:absolute;left:44.8%;top:34.6%;width:3.4%;height:14.2%;padding:0;border:0;background:none;
   pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;
   transition:opacity .22s ease,visibility .22s ease}
-.vruler::after{content:"";position:absolute;inset:-12px -15px}
-.vruler svg{display:block;width:100%;height:100%;filter:drop-shadow(0 1px 1.1px rgba(78,50,22,.45));transition:transform .14s ease}
-.vruler:active svg{transform:scale(1.07)}
+.vruler::after{content:"";position:absolute;inset:-10px -14px}
+.vruler:active{background:rgba(31,87,68,.08);border-radius:6px}
 .villa[data-floor="terrace"] .vruler,
 .villa[data-floor="floor1"] .vruler{opacity:0;visibility:hidden;pointer-events:none}
 .villa[data-floor="terrace"] .vtag.v-growth,
@@ -1516,7 +1515,7 @@ html,body,body *{font-family:'KyoboHandwriting2019','Dongle',sans-serif !importa
 .nameline .nbadge{position:static;box-shadow:0 0 0 1.5px #FFFDF9}
 
 /* ============================================================
-   📏 키 · 몸무게 — 성장 기록 인앱 뷰 (v78 · 2층 가운데 벽 키재기 자)
+   📏 키 · 몸무게 — 성장 기록 인앱 뷰 (v79 · 2층 가운데 벽 딥그린 눈금 · X축 만 나이 1살 간격)
    배경 #FAF6F0 · 카드 #FFFFFF · 포인트 #1C4B3B · 윤 #2BB6A3 · 봄 #F28B7D
    ============================================================ */
 .grview{position:fixed;inset:0;z-index:2050;display:flex;flex-direction:column;background:#FAF6F0;
@@ -1567,6 +1566,7 @@ html,body,body *{font-family:'KyoboHandwriting2019','Dongle',sans-serif !importa
 .grrow-d{flex:0 0 auto;min-width:62px;color:#7C8983;font-variant-numeric:tabular-nums;letter-spacing:-.1px}
 .grrow-n{flex:0 0 auto;font-weight:800;min-width:14px}
 .grrow-v{font-variant-numeric:tabular-nums;font-weight:600;color:#2B3A33;white-space:nowrap}
+.grrow-age{margin-left:auto;font-size:11px;color:#A3ADA7;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.1px}
 .grrow-sep{color:#CDD4CF}
 .grlist-empty{padding:6px 0 14px;border-top:1px solid #F2EDE5;color:#9AA49E;font-size:12.5px}
 .grfoot{text-align:center;font-size:11.5px;color:#A6AEA8;margin:2px 0 0}

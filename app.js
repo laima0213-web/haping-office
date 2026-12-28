@@ -337,7 +337,7 @@
   var DATA = { state: null, academy: null };
   /* 🎁 기프티콘 부부 연동이 로그인 뒤에 실시간 수신을 붙일 수 있게 하는 연결고리 */
   var gfsBootHook = null;
-  /* 📏 키 · 몸무게(v78) — 로그인 상태에 맞춰 실시간 수신을 붙이는 연결고리 */
+  /* 📏 키 · 몸무게(v79) — 로그인 상태에 맞춰 실시간 수신을 붙이는 연결고리 */
   var grBootHook = null;
 
   function setConn(kind, text) {
@@ -7429,7 +7429,7 @@
   })();
 
   /* ============================================================
-     📏 키 · 몸무게 — 성장 기록 인앱 뷰 (v78 · 2층 가운데 벽 키재기 자)
+     📏 키 · 몸무게 — 성장 기록 인앱 뷰 (v79 · 2층 가운데 벽 딥그린 눈금 · X축 만 나이 1살 간격)
      · Firebase 전용 잏 경로 homes/6013b071e038aa90/office_growth/{k1|k2}/{recordId}
      · 저장 항목: { date:'YYYY-MM-DD', h:키(cm) | 없음, w:몸무게(kg) | 없음, u:수정시각 }
      · 부부 실시간 연동(on('value')) — 다른 폰에서 넣어도 바로 그려집니다
@@ -7480,9 +7480,26 @@
       return o;
     }
     function fmt1(n) { return (Math.round(Number(n) * 10) / 10).toFixed(1); }
-    function fmtD(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); return m ? (+m[2]) + '.' + (+m[3]) : s; }
     function fmtYY(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); return m ? m[1].slice(2) + '.' + (+m[2]) + '.' + (+m[3]) : s; }
     function fmtTick(t) { return Math.abs(t - Math.round(t)) < 1e-9 ? String(Math.round(t)) : t.toFixed(1); }
+    /* 생일 → 실제 날짜를 출생일 기준 연속 만 나이(세)로 환산 (1살 간격 X축 · v79) */
+    var DOB = { k1: { y: 2015, m: 2, d: 13 }, k2: { y: 2018, m: 7, d: 28 } };
+    var YEAR_MS = 365.2425 * 86400000;
+    function dateMs(s) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+      return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
+    }
+    function ageOf(kid, date) {
+      var b = DOB[kid], t = dateMs(date), t0 = b ? Date.UTC(b.y, b.m - 1, b.d) : null;
+      return (t === null || t0 === null) ? 0 : (t - t0) / YEAR_MS;
+    }
+    function monthsOf(kid, date) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date), b = DOB[kid];
+      if (!m || !b) return 0;
+      var n = (+m[1] - b.y) * 12 + (+m[2] - b.m);
+      if (+m[3] < b.d) n -= 1;
+      return Math.max(0, n);
+    }
     function list(kid) {
       var m = data[kid] || {};
       return Object.keys(m).map(function (id) { return m[id]; }).sort(function (a, b) {
@@ -7627,13 +7644,14 @@
       lastW = W;
       var metric = state.metric;
       var kids = state.who === 'all' ? ['k1', 'k2'] : [state.who];
-      var series = [], slotSet = {}, slots = [];
+      var series = [];
       kids.forEach(function (kid) {
-        var pts = list(kid).filter(function (r) { return r[metric] != null; }).map(function (r) { return { date: r.date, v: r[metric] }; });
+        var pts = list(kid).filter(function (r) { return r[metric] != null; }).map(function (r) {
+          return { date: r.date, v: r[metric], age: ageOf(kid, r.date) };
+        });
+        pts.sort(function (a, b) { return a.age - b.age; });
         series.push({ kid: kid, pts: pts });
-        pts.forEach(function (p) { if (!slotSet[p.date]) { slotSet[p.date] = 1; slots.push(p.date); } });
       });
-      slots.sort();
       $('#grLegend').innerHTML = series.filter(function (s) { return s.pts.length; }).map(function (s) {
         var k = KID[s.kid];
         return '<span><i style="background:' + k.color + '"></i>' + esc(k.name) + '</span>';
@@ -7645,12 +7663,17 @@
         return;
       }
 
+      /* X축: 만 나이(세) — 실제 날짜를 출생일 기준 나이로 환산, 정수 1살 간격 눈금 · 세로 점선 격자 */
+      var minAge = Infinity, maxAge = -Infinity;
+      series.forEach(function (s) { s.pts.forEach(function (p) { if (p.age < minAge) minAge = p.age; if (p.age > maxAge) maxAge = p.age; }); });
+      var a0 = Math.floor(minAge + 1e-6), a1 = Math.ceil(maxAge - 1e-6);
+      if (a1 <= a0) a1 = a0 + 1;
+      var ages = [];
+      for (var av = a0; av <= a1; av++) ages.push(av);
+
       var H = 244;
-      var padL = 46, padR = 20, padT = 24, padB = 44;
-      var n0 = slots.length;
-      var sp0 = (W - padL - padR) / n0;
-      var stagger = sp0 < 26;            /* 날짜 라벨이 빡빡하면(11~12칸 등) 한 줄씩 엇갈아 두 줄로 */
-      if (stagger) { padB = 56; H = 256; }
+      var padL = 46, padR = 30, padT = 30, padB = 40;
+      var plotW = W - padL - padR, plotH = H - padT - padB;
       var vals = [];
       series.forEach(function (s) { s.pts.forEach(function (p) { vals.push(p.v); }); });
       var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
@@ -7661,44 +7684,36 @@
       }
       var ticks = niceTicks(lo, hi);
       lo = ticks[0]; hi = ticks[ticks.length - 1];
-      var n = slots.length;
-      var plotW = W - padL - padR, plotH = H - padT - padB;
-      /* 같은 간격 칸(band)으로 놓기 — 6일 간격인 날짜(25.6.10 · 25.6.16)도 라벨이 겹치지 않게 */
-      function X(i) { return padL + plotW * (i + 0.5) / n; }
+      function X(age) { return padL + plotW * (age - a0) / (a1 - a0); }
       function Y(v) { return padT + plotH * (1 - (v - lo) / (hi - lo)); }
-      var fs = (n > 7 || W < 315) ? 9.5 : 10.5;
-      var s = '<svg class="gr-chart" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + (metric === 'h' ? '키' : '몸무게') + ' 성장 그래프">';
+      var fs = (ages.length > 8 || W < 315) ? 9.5 : 10.5;
+      var baseY = padT + plotH;
+      var s = '<svg class="gr-chart" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + (metric === 'h' ? '키' : '몸무게') + ' 나이별 성장 그래프">';
 
-      /* ① 가로 점선 눈금 + Y 라벨 */
-      ticks.forEach(function (t, i) {
+      /* ① Y축 — 왼쪽 위 단위 (cm)/(kg) · 가로 점선 눈금 + 숫자 라벨 */
+      s += '<text x="6" y="' + (padT - 13) + '" text-anchor="start" font-size="10" fill="#9AA49E">(' + (metric === 'h' ? 'cm' : 'kg') + ')</text>';
+      ticks.forEach(function (t) {
         var y = Y(t);
         s += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="#E6E0D6" stroke-width="1" stroke-dasharray="3 4"/>';
-        var lab = fmtTick(t) + (i === ticks.length - 1 ? (metric === 'h' ? ' cm' : ' kg') : '');
-        s += '<text x="' + (padL - 7) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-size="10" fill="#9AA49E">' + lab + '</text>';
+        s += '<text x="' + (padL - 7) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-size="10" fill="#9AA49E">' + fmtTick(t) + '</text>';
       });
-      /* ② 바닥 기준선 */
-      s += '<line x1="' + padL + '" y1="' + (padT + plotH).toFixed(1) + '" x2="' + (W - padR) + '" y2="' + (padT + plotH).toFixed(1) + '" stroke="#DCD5C9" stroke-width="1"/>';
-      /* ③ X축 실제 날짜 + 연도 (빡빡하면 두 줄 엇갈림) */
-      var y1 = padT + plotH + 17, y2 = stagger ? y1 + 11 : y1, yy = (stagger ? y2 : y1) + 14;
-      slots.forEach(function (d, i) {
-        var ty = (stagger && (i % 2 === 1)) ? y2 : y1;
-        s += '<text x="' + X(i).toFixed(1) + '" y="' + ty + '" text-anchor="middle" font-size="' + fs + '" fill="#7A8680">' + fmtD(d) + '</text>';
+      /* ② X축 — 1살 간격 세로 점선 격자 + 정수 나이 라벨 · 오른쪽 끝 (세) */
+      var txY = baseY + 17;
+      ages.forEach(function (a) {
+        var x = X(a);
+        s += '<line x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + baseY + '" stroke="#EAE4DA" stroke-width="1" stroke-dasharray="2 5"/>';
+        s += '<text x="' + x.toFixed(1) + '" y="' + txY + '" text-anchor="middle" font-size="' + fs + '" fill="#7A8680">' + a + '</text>';
       });
-      var lastY = '';
-      slots.forEach(function (d, i) {
-        var yr = d.slice(0, 4);
-        if (yr !== lastY) {
-          lastY = yr;
-          s += '<text x="' + X(i).toFixed(1) + '" y="' + yy + '" text-anchor="middle" font-size="9" fill="#B3BAB5">' + yr + '</text>';
-        }
-      });
+      s += '<text x="' + (W - 5) + '" y="' + txY + '" text-anchor="end" font-size="' + (fs - 0.5) + '" fill="#9AA49E">(세)</text>';
+      /* ③ 바닥 기준선 */
+      s += '<line x1="' + padL + '" y1="' + baseY.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + baseY.toFixed(1) + '" stroke="#DCD5C9" stroke-width="1"/>';
 
-      /* ④ 선 · 점 · 수치 라벨 */
-      var placed = [];
+      /* ④ 선 · 점 — 실제 나이 위치에 찍어 쭉 잇기 */
       series.forEach(function (ser) {
         if (!ser.pts.length) return;
         var k = KID[ser.kid];
-        var pts = ser.pts.map(function (p) { return { x: X(slots.indexOf(p.date)), y: Y(p.v), v: p.v }; });
+        var pts = ser.pts.map(function (p) { return { x: X(p.age), y: Y(p.v), v: p.v }; });
+        ser.xy = pts;
         if (pts.length >= 2) {
           s += '<polyline fill="none" stroke="' + k.color + '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" points="' +
             pts.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ') + '"/>';
@@ -7708,28 +7723,49 @@
           s += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (last ? 4.4 : 3.8) + '" fill="' + k.color + '" stroke="#FFFFFF" stroke-width="1.8"/>';
         });
       });
-      /* 라벨은 점 위에 따로 그려 다른 점·선을 가리지 않게 */
+
+      /* ⑤ 수치 라벨 — 흰 외곽선 · 겹치면 위/아래/좌우로 미세하게 비켜 놓기 (다른 라벨·점 모두 피하기) */
+      var placed = [], dotBoxes = [];
+      series.forEach(function (ser) {
+        (ser.xy || []).forEach(function (p) { dotBoxes.push({ l: p.x - 4.8, r: p.x + 4.8, t: p.y - 4.8, b: p.y + 4.8 }); });
+      });
+      function hit(lx, ly, tw) {
+        var l = lx - tw / 2, r = lx + tw / 2, t = ly - 10.5, b = ly + 2.5;
+        var area = 0, q, o, ix, iy;
+        for (q = 0; q < placed.length; q++) {
+          o = placed[q];
+          ix = Math.min(r, o.r) - Math.max(l, o.l); iy = Math.min(b, o.b) - Math.max(t, o.t);
+          if (ix > 0 && iy > 0) area += ix * iy;
+        }
+        for (q = 0; q < dotBoxes.length; q++) {
+          o = dotBoxes[q];
+          ix = Math.min(r, o.r) - Math.max(l, o.l); iy = Math.min(b, o.b) - Math.max(t, o.t);
+          if (ix > 0 && iy > 0) area += ix * iy * 0.9;
+        }
+        return area;
+      }
+      var OFF = [[0, -9], [0, 15], [0, -21], [0, 27], [0, -33], [0, 39], [0, -45], [0, 51],
+                 [-12, -9], [12, -9], [-12, 15], [12, 15], [-12, -21], [12, -21], [-12, -33], [12, -33], [0, -57], [0, 63]];
+      var lfs = fs + 0.5;
       series.forEach(function (ser) {
         if (!ser.pts.length) return;
-        var k = KID[ser.kid];
-        ser.pts.forEach(function (p) {
-          var px = X(slots.indexOf(p.date)), py = Y(p.v);
+        ser.xy.forEach(function (p) {
           var txt = fmt1(p.v);
-          var tw = txt.length * fs * 0.46 + 3;
-          var lx = Math.min(Math.max(px, 16 + tw / 2), W - 10 - tw / 2);
-          var ly = py - 9;
-          if (ly < padT - 4) ly = py + 15;
-          for (var t = 0; t < 4; t++) {
-            var hit = false;
-            for (var q = 0; q < placed.length; q++) {
-              var o = placed[q];
-              if (Math.abs(lx - o.x) < (tw + o.w) / 2 && Math.abs(ly - o.y) < 12) { hit = true; break; }
-            }
-            if (!hit) break;
-            ly = (ly < py) ? py + 15 : ly + 13;
+          var tw = txt.length * lfs * 0.56 + 2;
+          var minX = padL - 4 + tw / 2, maxX = W - 6 - tw / 2;
+          var lx0 = Math.min(Math.max(p.x, minX), maxX);
+          var best = null, bestArea = Infinity;
+          for (var t = 0; t < OFF.length; t++) {
+            var cx = Math.min(Math.max(lx0 + OFF[t][0], minX), maxX);
+            var cy = p.y + OFF[t][1];
+            if (cy < padT - 8 || cy > baseY - 2) continue;
+            var ar = hit(cx, cy, tw);
+            if (ar === 0) { best = { x: cx, y: cy }; bestArea = 0; break; }
+            if (ar < bestArea) { bestArea = ar; best = { x: cx, y: cy }; }
           }
-          placed.push({ x: lx, y: ly, w: tw });
-          s += '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="middle" font-size="' + (fs + 0.5) + '" font-weight="700" fill="#2A3A33" stroke="#FFFFFF" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke">' + txt + '</text>';
+          if (!best) best = { x: lx0, y: Math.min(Math.max(p.y - 9, padT - 8), baseY - 2) };
+          placed.push({ l: best.x - tw / 2, r: best.x + tw / 2, t: best.y - 10.5, b: best.y + 2.5 });
+          s += '<text x="' + best.x.toFixed(1) + '" y="' + best.y.toFixed(1) + '" text-anchor="middle" font-size="' + lfs + '" font-weight="700" fill="#2A3A33" stroke="#FFFFFF" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke">' + txt + '</text>';
         });
       });
       s += '</svg>';
@@ -7757,6 +7793,7 @@
           '<span class="grrow-d">' + fmtYY(r.date) + '</span>' +
           '<i class="grdot" style="background:' + k.color + '"></i>' +
           '<span class="grrow-n">' + esc(k.name) + '</span>' +
+          '<span class="grrow-age">' + monthsOf(x.kid, r.date) + '개월</span>' +
           parts.join('<span class="grrow-sep">·</span>') + '</button>';
       }).join('');
     }
