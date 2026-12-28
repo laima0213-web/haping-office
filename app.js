@@ -59,6 +59,22 @@
     NAV_GUARD = false;
     try { history.back(); } catch (e) {}
   }
+  /* 🧭 v82: 8개 메뉴 탭 위치 —
+     · 맵 탭: 헤더 → 겨울방학 배너 → 필터 바 → 빌라 → [메뉴 탭] → 요약 3칸 (빌라 바로 아래 #homeVilla 안으로)
+     · 다른 탭: 헤더 바로 아래로 옮겨 어느 탭에서든 맨 위에서 갈아탈 수 있게 */
+  function placeTabs(name) {
+    var nav = document.querySelector('nav.tabs');
+    var hd = document.querySelector('header.top');
+    if (!nav || !hd) return;
+    var home = document.getElementById('homeVilla');
+    var villa = document.getElementById('villaWrap');
+    if (name === 'map') {
+      if (!home || !villa || villa.parentNode !== home) return;
+      if (nav.parentNode !== home || nav.previousElementSibling !== villa) home.insertBefore(nav, villa.nextSibling);
+    } else {
+      if (nav.parentNode !== hd.parentNode || nav.previousElementSibling !== hd) hd.parentNode.insertBefore(nav, hd.nextSibling);
+    }
+  }
   function showTab(name) {
     TAB_CUR = name;
     $$('.tab').forEach(function (b) {
@@ -67,6 +83,7 @@
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     $$('.pane').forEach(function (p) { p.classList.toggle('on', p.id === 'pane-' + name); });
+    placeTabs(name);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   /* 탭 버튼·바로가기로 이동 — 홈(map)이 아니면 가드를 켜고, 홈으로 오면 끕니다 */
@@ -209,7 +226,7 @@
     var tags = $$('.vtag', wrap);
     var NAMES_LS = 'haping_office_villa_names_v1';
     var FLOORS = ['all', 'terrace', 'floor2', 'floor1'];
-    var IW = 1082, IH = 1193;   /* img/studio-villa-bg.webp 원본 픽셀 좌표계 */
+    var IW = 957, IH = 1056;   /* img/studio-villa-bg.webp 원본 픽셀 좌표계 (v82 도톰 빌라) */
     var SVGNS = 'http://www.w3.org/2000/svg';
 
     /* --- 층 선택 (전체 · 테라스 · 2층 · 1층) --- */
@@ -316,6 +333,7 @@
       hvShow(name);
       if (name === 'map') relayout(40);
     };
+    placeTabs(TAB_CUR);   /* v82: 첫 화면(맵)에서 메뉴 탭을 빌라 아래로 */
   })();
 
   /* ============================================================

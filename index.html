@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=20261228v81">
+<link rel="stylesheet" href="styles.css?v=20261229v82">
 </head>
 <body>
 
@@ -29,6 +29,83 @@
   <button class="fontbtn" id="fontBtn" type="button" aria-haspopup="dialog" aria-label="글씨체와 크기 바꾸기">글씨</button>
 </header>
 
+<main>
+
+  <!-- ================= 🏡 오피스 맵 — 3층 유리 빌라 · 치즈방 (2026-12-27 v75: 빌라 지도를 필터 바 바로 아래로) ================= -->
+  <section class="pane on" id="pane-map" role="tabpanel">
+    <!-- 🎄 겨울방학 디데이 배너 (12-21) — 오늘 날짜 기준 자동, 2/12 지나면 숨김 · 화면 표시만
+         v77: 배너를 톡 누르면 ✨ 슬기로운 겨울방학이 인앱 뷰어로 열려요 (data-app="vacation") -->
+    <section class="card wdb" id="winterDday" role="button" tabindex="0" data-app="vacation" aria-label="겨울방학 디데이 · 슬기로운 겨울방학 열기" hidden></section>
+    <!-- 🔔 새로 추가된 내역 (v68) — 다른 기기에서 추가된 여행·캠핑·가계부·기프티콘 -->
+    <section class="newnote" id="newnote" aria-live="polite" hidden></section>
+
+    <div class="home" id="homeVilla">
+      <!-- 층 선택 · 이름 숨김 (v75: 필터 바 → 빌라 지도 → 요약 3칸 순서) -->
+      <div class="home-bar">
+        <div class="floorbar" role="group" aria-label="층별로 보기">
+          <button class="fchip on" type="button" data-floor="all" aria-pressed="true">전체</button>
+          <button class="fchip" type="button" data-floor="terrace" aria-pressed="false">테라스</button>
+          <button class="fchip" type="button" data-floor="floor2" aria-pressed="false">2층</button>
+          <button class="fchip" type="button" data-floor="floor1" aria-pressed="false">1층</button>
+        </div>
+        <button class="namebtn" id="villaNames" type="button" aria-pressed="false">이름 숨김</button>
+      </div>
+
+      <!-- 3층 유리 빌라 배경 + 투명 캡슐 태그 + 지시선 (v75: 필터 바 바로 아래) -->
+      <div class="villa" id="villaWrap" data-floor="all">
+        <img class="villa-img" src="img/studio-villa-bg.webp?v=20261229v82" width="957" height="1056" alt="하핑 비서실 3층 유리 빌라 — 테라스 여행·캠핑, 2층 밤의 서재·옷장·기프티콘 책상, 1층 가계부·소파·공부 책상·치즈방" draggable="false">
+        <div class="villa-dim" aria-hidden="true"></div>
+        <!-- 📏 2층 가운데 기둥 벽면 딥그린 키재기 눈금 (v79) — 눈금은 배경 아트에 합성, 이 버튼은 투명 클릭 영역 · 톡 누르면 키 · 몸무게 기록 화면 -->
+        <button class="vruler" id="growthRuler" type="button" data-growth="1" aria-label="키 · 몸무게 — 벽면 키재기 눈금과 성장 그래프 열기"></button>
+        <svg class="villa-lines" id="villaLines" aria-hidden="true" focusable="false"></svg>
+        <div class="vtags">
+          <button class="vtag v-trip" type="button" data-goto="travel" data-room="terrace" data-dot="255,312" style="left:15.7%;top:10.9%">
+            <span class="vtag-n">우리집 여행</span>
+            <span class="nbadge" data-nb="trip" hidden></span>
+            <span class="obt" data-bub="trip" hidden></span>
+          </button>
+          <button class="vtag v-camp" type="button" data-app="camping" data-room="terrace" data-dot="560,225" style="left:71%;top:6.6%">
+            <span class="vtag-n" data-camp-name>캠핑 노트</span>
+            <span class="nbadge" data-nb="camp" hidden></span>
+            <span class="obt" data-bub="camp" hidden></span>
+          </button>
+          <button class="vtag v-lib" type="button" data-app="fridge" data-room="floor2" data-dot="285,528" style="left:26.1%;top:36.5%">
+            <span class="vtag-n">밤의 서재</span>
+            <span class="obt" data-bub="fridge" hidden></span>
+          </button>
+          <button class="vtag v-ootd" type="button" data-goto="ootd" data-room="floor2" data-dot="838,495" style="left:88.6%;top:36.5%">
+            <span class="vtag-n">윤봄 OOTD</span>
+            <span class="obt" data-bub="ootd" hidden></span>
+          </button>
+          <button class="vtag v-gift" type="button" data-goto="gift" data-room="floor2" data-dot="625,575" style="left:88.6%;top:56.8%">
+            <span class="vtag-n">기프티콘</span>
+            <span class="nbadge" data-nb="gift" hidden></span>
+            <span class="obt" data-bub="gift" hidden></span>
+          </button>
+          <button class="vtag v-budget" type="button" data-app="budget" data-room="floor1" data-dot="295,758" style="left:11.4%;top:81.4%">
+            <span class="vtag-n">우리집 가계부</span>
+            <span class="nbadge" data-nb="budget" hidden></span>
+            <span class="obt" data-bub="budget" hidden></span>
+          </button>
+          <button class="vtag v-family" type="button" data-app="family" data-room="floor1" data-dot="485,862" style="left:37.6%;top:95.6%">
+            <span class="vtag-n">윤봄패밀리</span>
+            <span class="obt" data-bub="family" hidden></span>
+          </button>
+          <button class="vtag v-academy" type="button" data-app="academy" data-room="floor1" data-dot="650,742" style="left:66.9%;top:93.3%">
+            <span class="vtag-n">학원 스케줄</span>
+            <span class="obt" data-bub="academy" hidden></span>
+          </button>
+          <button class="vtag v-workbook" type="button" data-goto="workbook" data-room="floor1" data-dot="668,812" style="left:88.6%;top:84.3%">
+            <span class="vtag-n">문제집</span>
+            <span class="obt" data-bub="workbook" hidden></span>
+          </button>
+          <button class="vtag v-growth" type="button" data-growth="1" data-room="floor2" data-dot="470,417" style="left:49.1%;top:33.3%">
+            <span class="vtag-n">키 · 몸무게</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 🧭 8개 메뉴 탭 (v82: 맵 탭은 빌라 아래·다른 탭은 헤더 바로 아래 — app.js placeTabs) -->
 <nav class="tabs" role="tablist" aria-label="비서실 메뉴">
   <button class="tab on" role="tab" data-tab="map" aria-selected="true">
     <span class="tico t-pink">📍</span><span class="tlabel">맵</span>
@@ -57,82 +134,6 @@
     <span class="nbadge" data-nb="trip" hidden></span>
   </button>
 </nav>
-
-<main>
-
-  <!-- ================= 🏡 오피스 맵 — 3층 유리 빌라 · 치즈방 (2026-12-27 v75: 빌라 지도를 필터 바 바로 아래로) ================= -->
-  <section class="pane on" id="pane-map" role="tabpanel">
-    <!-- 🎄 겨울방학 디데이 배너 (12-21) — 오늘 날짜 기준 자동, 2/12 지나면 숨김 · 화면 표시만
-         v77: 배너를 톡 누르면 ✨ 슬기로운 겨울방학이 인앱 뷰어로 열려요 (data-app="vacation") -->
-    <section class="card wdb" id="winterDday" role="button" tabindex="0" data-app="vacation" aria-label="겨울방학 디데이 · 슬기로운 겨울방학 열기" hidden></section>
-    <!-- 🔔 새로 추가된 내역 (v68) — 다른 기기에서 추가된 여행·캠핑·가계부·기프티콘 -->
-    <section class="newnote" id="newnote" aria-live="polite" hidden></section>
-
-    <div class="home" id="homeVilla">
-      <!-- 층 선택 · 이름 숨김 (v75: 필터 바 → 빌라 지도 → 요약 3칸 순서) -->
-      <div class="home-bar">
-        <div class="floorbar" role="group" aria-label="층별로 보기">
-          <button class="fchip on" type="button" data-floor="all" aria-pressed="true">전체</button>
-          <button class="fchip" type="button" data-floor="terrace" aria-pressed="false">테라스</button>
-          <button class="fchip" type="button" data-floor="floor2" aria-pressed="false">2층</button>
-          <button class="fchip" type="button" data-floor="floor1" aria-pressed="false">1층</button>
-        </div>
-        <button class="namebtn" id="villaNames" type="button" aria-pressed="false">이름 숨김</button>
-      </div>
-
-      <!-- 3층 유리 빌라 배경 + 투명 캡슐 태그 + 지시선 (v75: 필터 바 바로 아래) -->
-      <div class="villa" id="villaWrap" data-floor="all">
-        <img class="villa-img" src="img/studio-villa-bg.webp?v=20261228v80" width="1082" height="1193" alt="하핑 비서실 3층 유리 빌라 — 테라스 여행·캠핑, 2층 밤의 서재·옷장·기프티콘 책상, 1층 가계부·소파·공부 책상·치즈방" draggable="false">
-        <div class="villa-dim" aria-hidden="true"></div>
-        <!-- 📏 2층 가운데 기둥 벽면 딥그린 키재기 눈금 (v79) — 눈금은 배경 아트에 합성, 이 버튼은 투명 클릭 영역 · 톡 누르면 키 · 몸무게 기록 화면 -->
-        <button class="vruler" id="growthRuler" type="button" data-growth="1" aria-label="키 · 몸무게 — 벽면 키재기 눈금과 성장 그래프 열기"></button>
-        <svg class="villa-lines" id="villaLines" aria-hidden="true" focusable="false"></svg>
-        <div class="vtags">
-          <button class="vtag v-trip" type="button" data-goto="travel" data-room="terrace" data-dot="310,333" style="left:19%;top:12.5%">
-            <span class="vtag-n">우리집 여행</span>
-            <span class="nbadge" data-nb="trip" hidden></span>
-            <span class="obt" data-bub="trip" hidden></span>
-          </button>
-          <button class="vtag v-camp" type="button" data-app="camping" data-room="terrace" data-dot="558,240" style="left:64%;top:13%">
-            <span class="vtag-n" data-camp-name>캠핑 노트</span>
-            <span class="nbadge" data-nb="camp" hidden></span>
-            <span class="obt" data-bub="camp" hidden></span>
-          </button>
-          <button class="vtag v-lib" type="button" data-app="fridge" data-room="floor2" data-dot="250,510" style="left:9.5%;top:42%">
-            <span class="vtag-n">밤의 서재</span>
-            <span class="obt" data-bub="fridge" hidden></span>
-          </button>
-          <button class="vtag v-ootd" type="button" data-goto="ootd" data-room="floor2" data-dot="790,497" style="left:89.5%;top:37%">
-            <span class="vtag-n">윤봄 OOTD</span>
-            <span class="obt" data-bub="ootd" hidden></span>
-          </button>
-          <button class="vtag v-gift" type="button" data-goto="gift" data-room="floor2" data-dot="615,593" style="left:91%;top:48.5%">
-            <span class="vtag-n">기프티콘</span>
-            <span class="nbadge" data-nb="gift" hidden></span>
-            <span class="obt" data-bub="gift" hidden></span>
-          </button>
-          <button class="vtag v-budget" type="button" data-app="budget" data-room="floor1" data-dot="332,750" style="left:11%;top:82.5%">
-            <span class="vtag-n">우리집 가계부</span>
-            <span class="nbadge" data-nb="budget" hidden></span>
-            <span class="obt" data-bub="budget" hidden></span>
-          </button>
-          <button class="vtag v-family" type="button" data-app="family" data-room="floor1" data-dot="518,889" style="left:37%;top:89%">
-            <span class="vtag-n">윤봄패밀리</span>
-            <span class="obt" data-bub="family" hidden></span>
-          </button>
-          <button class="vtag v-academy" type="button" data-app="academy" data-room="floor1" data-dot="655,762" style="left:60%;top:92.5%">
-            <span class="vtag-n">학원 스케줄</span>
-            <span class="obt" data-bub="academy" hidden></span>
-          </button>
-          <button class="vtag v-workbook" type="button" data-goto="workbook" data-room="floor1" data-dot="673,836" style="left:88%;top:84.5%">
-            <span class="vtag-n">문제집</span>
-            <span class="obt" data-bub="workbook" hidden></span>
-          </button>
-          <button class="vtag v-growth" type="button" data-growth="1" data-room="floor2" data-dot="497,410" style="left:44.9%;top:29%">
-            <span class="vtag-n">키 · 몸무게</span>
-          </button>
-        </div>
-      </div>
 
       <!-- 요약 3칸 (v75: 빌라 지도 바로 아래·QUICK APPS 바로 위) -->
       <div class="home-kpi" aria-label="비서실 요약">
@@ -1228,6 +1229,6 @@
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=3"></script>
 <script src="wb-covers.js?v=2"></script>
-<script src="app.js?v=20261228v81"></script>
+<script src="app.js?v=20261229v82"></script>
 </body>
 </html>
