@@ -2914,9 +2914,9 @@
         (hasRain ? ' · 강수 ' + rain + '%' : '');
       html += '<span class="trwchip" role="img" aria-label="' + esc(label) + '" title="' + esc(label) + '">' +
         '<b class="trwday">Day' + (i + 1) + '</b>' +
-        '<span class="trwmn">' + mn + '°</span>' +
+        '<span class="trwmn">' + mn + '<span class="trw-deg" data-hp-keep>°</span></span>' +
         '<span class="trwsl">/</span>' +
-        '<span class="trwmx">' + mx + '°</span>' +
+        '<span class="trwmx">' + mx + '<span class="trw-deg" data-hp-keep>°</span></span>' +
         (w.icon ? '<span class="trwem" aria-hidden="true">' + esc(w.icon) + '</span>' : '') +
         (rain > 0 ? '<span class="trwrn">' + rain + '%</span>' : '') +
         '</span>';

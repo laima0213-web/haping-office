@@ -561,6 +561,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .trwmn{font-weight:700;color:#4A7FB0;font-variant-numeric:tabular-nums}
 .trwsl{color:#C9B8A6;margin:0 -1px}
 .trwmx{font-weight:700;color:#E0715E;font-variant-numeric:tabular-nums}
+.trw-deg{--hp-keep:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:700;font-style:normal;font-size:.95em;line-height:1;letter-spacing:0}
 .trwem{font-size:12px;line-height:1;margin-left:1px}
 .trwrn{font-size:10.5px;line-height:1;color:#6D93B8;margin-left:1px;font-variant-numeric:tabular-nums}
 /* 보기 탭 5개 (v81 — 🧳 준비물 독립 · 캠핑 노트처럼 균일한 5등분) */
