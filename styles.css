@@ -551,6 +551,18 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .trdhead{display:flex;align-items:center;justify-content:space-between;margin:4px 0 2px}
 .trback,.tredit{border:0;background:var(--card);border-radius:999px;padding:5px 11px 6px;font-family:"Dongle",sans-serif;font-size:14.5px;line-height:1.15;color:#7A6455;box-shadow:var(--shadow-s)}
 .trmeta{font-size:13.5px;color:#8A7361;margin:0 3px 10px;line-height:1.3}
+/* v83: 제목 옆 날짜별 최저·최고 기온 배지 — 제목 오른쪽 빈칸에 두 칩을 위아래로 쌓아 둔다 (글씨 120%에도 제목 줄 유지) */
+.trthead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 2px 8px}
+.trthead .trtitle{margin:0;flex:0 0 auto}
+.trweather{flex:1 1 auto;min-width:0;margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.trweather[hidden]{display:none}
+.trwchip{flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;background:#FFFDF9;border:1px solid #EDE4D6;border-radius:999px;padding:2px 8px 3px 3px;box-shadow:0 1px 4px rgba(158,124,92,.10);font-family:"Dongle","Jua","Noto Sans KR",sans-serif;font-size:12.5px;line-height:1.15;color:#7A6455;white-space:nowrap}
+.trwday{font-family:"Dongle","Jua","Noto Sans KR",sans-serif;font-weight:700;font-size:11px;line-height:1;color:#8A7361;background:#F7EFE4;border-radius:999px;padding:3px 6px 4px;letter-spacing:-.2px}
+.trwmn{font-weight:700;color:#4A7FB0;font-variant-numeric:tabular-nums}
+.trwsl{color:#C9B8A6;margin:0 -1px}
+.trwmx{font-weight:700;color:#E0715E;font-variant-numeric:tabular-nums}
+.trwem{font-size:12px;line-height:1;margin-left:1px}
+.trwrn{font-size:10.5px;line-height:1;color:#6D93B8;margin-left:1px;font-variant-numeric:tabular-nums}
 /* 보기 탭 5개 (v81 — 🧳 준비물 독립 · 캠핑 노트처럼 균일한 5등분) */
 .trviews{display:flex;gap:3px;background:var(--card);border-radius:999px;padding:4px 3px;box-shadow:var(--shadow-s);margin-bottom:9px}
 .trview{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;border:0;background:transparent;border-radius:999px;padding:5px 0 6px;font-family:"Dongle",sans-serif;font-size:13px;line-height:1.1;color:#8A7361;transition:background .15s,color .15s;white-space:nowrap;letter-spacing:-.5px}

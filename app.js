@@ -2897,12 +2897,40 @@
     if (toMap && NAV_GUARD) { NAV_GUARD = false; n++; }
     if (n) { try { history.go(-n); } catch (e) {} }
   }
+  /* v83: 여행 제목 옆 날짜별 최저·최고 기온 배지 — days[i].w(최저·최고·아이콘·강수확률)가 있는 날만.
+     w 데이터가 없는 여행은 통째로 숨겨 제목만 깔끔하게 둡니다. */
+  function trRenderWeather(t) {
+    var box = $('#tripWeather');
+    if (!box) return;
+    var html = '';
+    ((t && t.days) || []).forEach(function (d, i) {
+      var w = d && d.w;
+      if (!w || typeof w !== 'object' || w.min == null || w.max == null) return;
+      var mn = Number(w.min), mx = Number(w.max);
+      if (!isFinite(mn) || !isFinite(mx)) return;
+      var hasRain = w.rain != null && w.rain !== '' && isFinite(Number(w.rain));
+      var rain = hasRain ? Math.round(Number(w.rain)) : 0;
+      var label = 'Day ' + (i + 1) + (w.loc ? ' ' + w.loc : '') + ' · 최저 ' + mn + '° · 최고 ' + mx + '°' +
+        (hasRain ? ' · 강수 ' + rain + '%' : '');
+      html += '<span class="trwchip" role="img" aria-label="' + esc(label) + '" title="' + esc(label) + '">' +
+        '<b class="trwday">Day' + (i + 1) + '</b>' +
+        '<span class="trwmn">' + mn + '°</span>' +
+        '<span class="trwsl">/</span>' +
+        '<span class="trwmx">' + mx + '°</span>' +
+        (w.icon ? '<span class="trwem" aria-hidden="true">' + esc(w.icon) + '</span>' : '') +
+        (rain > 0 ? '<span class="trwrn">' + rain + '%</span>' : '') +
+        '</span>';
+    });
+    box.innerHTML = html;
+    box.hidden = !html;
+  }
   function trRenderDetail() {
     var t = trFind(TRV.id);
     if (!t) { trBackToList(); return; }
     trEnsureDays(t);
     if (TRV.day >= t.days.length) TRV.day = 0;
     $('#tripTitle').textContent = t.title;
+    trRenderWeather(t);
     $('#tripMeta').textContent = trRangeText(t) + ' · ' + trNightsText(t) + ' · 장소 ' + trPlaceCount(t) + '곳' +
       (t.area ? ' · ' + t.area : '');
     $$('.trview').forEach(function (b) {
@@ -3433,6 +3461,12 @@
     if ($('#tripFormTips')) $('#tripFormTips').value = trip ? (trip.tips || '') : '';
     $('#tripFormDelete').hidden = !trip;
     $('#tripSheet').hidden = false;
+    /* v83: 메모(경로)가 길어 두 줄을 넘어도 잘리지 않게 내용 높이에 맞춰 늘림 */
+    var trMemoTa = $('#tripFormMemo');
+    if (trMemoTa) {
+      trMemoTa.style.height = 'auto';
+      trMemoTa.style.height = Math.min(Math.max(trMemoTa.scrollHeight, 40), 180) + 'px';
+    }
     document.body.style.overflow = 'hidden';
     trSheetPush();
     setTimeout(function () { $('#tripFormTitleInput').focus(); }, 60);
