@@ -7649,7 +7649,7 @@
       var padL = 46, padR = 20, padT = 24, padB = 44;
       var n0 = slots.length;
       var sp0 = (W - padL - padR) / n0;
-      var stagger = sp0 < 22;            /* 날짜 라벨이 빡빡하면 한 줄씩 엇갈아 두 줄로 */
+      var stagger = sp0 < 26;            /* 날짜 라벨이 빡빡하면(11~12칸 등) 한 줄씩 엇갈아 두 줄로 */
       if (stagger) { padB = 56; H = 256; }
       var vals = [];
       series.forEach(function (s) { s.pts.forEach(function (p) { vals.push(p.v); }); });
