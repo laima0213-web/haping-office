@@ -8225,9 +8225,18 @@
     var CODE_BY = {};
     CODES.forEach(function (c) { CODE_BY[c.k] = c; });
 
-    /* 기본 출근부 (2026-12-29 ~ 2027-01-31 · 34일) — 2027년 1월 합계: 근무 22일(조 13·만 9) / 휴무 9일(주휴 3·휴 2·연 2·의무휴업 2) */
+    /* 기본 출근부 (2026-12-01 ~ 2027-01-31 · 62일)
+       · 2026년 12월 = 명성님 인쇄 출근부(‘12월 정직원 출근부’ 노란 줄 김명성) 그대로 — 빈칸 일요일 12/13·12/27은 의무휴업, 12/30·12/31은 연
+       · 2027년 1월 합계: 근무 22일(조 13·만 9) / 휴무 9일(주휴 3·휴 2·연 2·의무휴업 2) */
     var DEFAULT = {
-      '2026-12-29': '조', '2026-12-30': '휴', '2026-12-31': '휴',
+      '2026-12-01': '조', '2026-12-02': '만', '2026-12-03': '조', '2026-12-04': '조',
+      '2026-12-05': '연', '2026-12-06': '중', '2026-12-07': '조', '2026-12-08': '주휴',
+      '2026-12-09': '휴', '2026-12-10': '만', '2026-12-11': '조', '2026-12-12': '만',
+      '2026-12-13': '의무휴업', '2026-12-14': '만', '2026-12-15': '조', '2026-12-16': '만',
+      '2026-12-17': '조', '2026-12-18': '휴', '2026-12-19': '만', '2026-12-20': '조',
+      '2026-12-21': '조', '2026-12-22': '주휴', '2026-12-23': '만', '2026-12-24': '조',
+      '2026-12-25': '조', '2026-12-26': '연', '2026-12-27': '의무휴업', '2026-12-28': '조',
+      '2026-12-29': '조', '2026-12-30': '연', '2026-12-31': '연',
       '2027-01-01': '만', '2027-01-02': '조', '2027-01-03': '조', '2027-01-04': '조',
       '2027-01-05': '만', '2027-01-06': '조', '2027-01-07': '주휴', '2027-01-08': '만',
       '2027-01-09': '조', '2027-01-10': '의무휴업', '2027-01-11': '휴', '2027-01-12': '만',
@@ -8409,8 +8418,18 @@
       var q = monthCounts(ym);
       $('#attCalSum').textContent = '근무 ' + q.work + '일 · 휴무 ' + q.off + '일';
       var first = new Date(p.y, p.m - 1, 1).getDay(), n = daysIn(ym), tk = todayKey();
+      var pYm = shiftMonth(ym, -1), pP = parseYm(pYm), pn = daysIn(pYm);
       var html = '';
-      for (var b = 0; b < first; b++) html += '<div class="attcell blank" aria-hidden="true"></div>';
+      /* 1일 앞 빈칸에는 전달 꼬리 날짜를 색연하게 채웁니다 (2027-01 → 12/27~12/31 · 이번 달 집계·범례에는 안 넣음 · 눌러서 수정 가능) */
+      for (var b = 0; b < first; b++) {
+        var pd = pn - first + 1 + b, pk = keyOf(pYm, pd), pdow = new Date(pP.y, pP.m - 1, pd).getDay();
+        var phol = HOLIDAYS[pk] || '', pcode = codeOf(pk), pmemo = memoOf(pk);
+        var pnum = pdow === 0 ? ' sun' : (pdow === 6 ? ' sat' : '');
+        if (phol && pdow !== 0 && pdow !== 6) pnum += ' hol';
+        html += '<button class="attcell prev" type="button" data-attdate="' + pk + '" data-prev="1" aria-label="지난달 ' + esc(ariaOf(pk, phol, pcode, pmemo)) + '">' +
+          '<span class="attn' + pnum + '">' + pP.m + '/' + pd + '</span>' + pillHtml(pcode) +
+          (pmemo ? '<i class="attmemo" aria-hidden="true"></i>' : '') + '</button>';
+      }
       for (var dd = 1; dd <= n; dd++) {
         var d = keyOf(ym, dd), dow = new Date(p.y, p.m - 1, dd).getDay(), hol = HOLIDAYS[d] || '';
         var code = codeOf(d), memo = memoOf(d);
@@ -8546,11 +8565,6 @@
       var n = shiftMonth(curMonth, 1);
       if (n > MONTH_MAX) return;
       curMonth = n; renderMonth();
-    });
-    $('#attGoMonth').addEventListener('click', function () {
-      var el = $('#attCalCard');
-      if (!el) return;
-      try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { try { el.scrollIntoView(); } catch (e2) {} }
     });
     bodyEl.addEventListener('click', function (e) {
       var b = e.target.closest('[data-attdate]');
