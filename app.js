@@ -3465,7 +3465,7 @@
     var trMemoTa = $('#tripFormMemo');
     if (trMemoTa) {
       trMemoTa.style.height = 'auto';
-      trMemoTa.style.height = Math.min(Math.max(trMemoTa.scrollHeight, 40), 180) + 'px';
+      trMemoTa.style.height = Math.min(Math.max(trMemoTa.scrollHeight + 2, 40), 180) + 'px';
     }
     document.body.style.overflow = 'hidden';
     trSheetPush();
