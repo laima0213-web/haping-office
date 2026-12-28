@@ -7429,7 +7429,7 @@
   })();
 
   /* ============================================================
-     📏 키 · 몸무게 — 성장 기록 인앱 뷰 (v79 · 2층 가운데 벽 딥그린 눈금 · X축 만 나이 1살 간격)
+     📏 키 · 몸무게 — 성장 기록 인앱 뷰 (v80 · 수치 라벨 8.2px 점 옆 밀착 · 2층 가운데 벽 딥그린 눈금 · X축 만 나이 1살 간격)
      · Firebase 전용 잏 경로 homes/6013b071e038aa90/office_growth/{k1|k2}/{recordId}
      · 저장 항목: { date:'YYYY-MM-DD', h:키(cm) | 없음, w:몸무게(kg) | 없음, u:수정시각 }
      · 부부 실시간 연동(on('value')) — 다른 폰에서 넣어도 바로 그려집니다
@@ -7724,52 +7724,141 @@
         });
       });
 
-      /* ⑤ 수치 라벨 — 흰 외곽선 · 겹치면 위/아래/좌우로 미세하게 비켜 놓기 (다른 라벨·점 모두 피하기) */
-      var placed = [], dotBoxes = [];
+      /* ⑤ 수치 라벨(v80) — 작고 단정한 8.2px · 자기 점 바로 옆에 바짝(위/아래/좌우/대각선 후보 중 거리 최소 + 겹침 0 우선)
+         · 점 색의 다크 톤 + 얇은 흰 외곽선(2.5px)으로 격자선 위에서도 또렷하게
+         · 축·선·점을 먼저 그려 넣고 실제 글꼴로 라벨 폭·높이를 잰 뒤(getBBox) 배치 */
+      var lfs = 8.2;                         /* v79 11px → 8.2px (약 75%) */
+      var dotBoxes = [];
       series.forEach(function (ser) {
-        (ser.xy || []).forEach(function (p) { dotBoxes.push({ l: p.x - 4.8, r: p.x + 4.8, t: p.y - 4.8, b: p.y + 4.8 }); });
+        var arr = ser.xy || [];
+        arr.forEach(function (p, idx) {
+          var rr = (idx === arr.length - 1 ? 4.4 : 3.8) + 0.9 + 0.45;
+          dotBoxes.push({ l: p.x - rr, r: p.x + rr, t: p.y - rr, b: p.y + rr });
+        });
       });
-      function hit(lx, ly, tw) {
-        var l = lx - tw / 2, r = lx + tw / 2, t = ly - 10.5, b = ly + 2.5;
-        var area = 0, q, o, ix, iy;
-        for (q = 0; q < placed.length; q++) {
-          o = placed[q];
-          ix = Math.min(r, o.r) - Math.max(l, o.l); iy = Math.min(b, o.b) - Math.max(t, o.t);
-          if (ix > 0 && iy > 0) area += ix * iy;
+      function gapArea(bb, labs) {
+        var pen = 0, q, o, ix, iy, M = 0.8;   /* 라벨끼리 최소 0.8px 숨통 */
+        for (q = 0; q < labs.length; q++) {
+          o = labs[q];
+          ix = Math.min(bb.r, o.r) - Math.max(bb.l, o.l) + M;
+          iy = Math.min(bb.b, o.b) - Math.max(bb.t, o.t) + M;
+          if (ix > 0 && iy > 0) pen += ix * iy;
         }
         for (q = 0; q < dotBoxes.length; q++) {
           o = dotBoxes[q];
-          ix = Math.min(r, o.r) - Math.max(l, o.l); iy = Math.min(b, o.b) - Math.max(t, o.t);
-          if (ix > 0 && iy > 0) area += ix * iy * 0.9;
+          ix = Math.min(bb.r, o.r) - Math.max(bb.l, o.l);
+          iy = Math.min(bb.b, o.b) - Math.max(bb.t, o.t);
+          if (ix > 0 && iy > 0) pen += ix * iy * 1.6;
         }
-        return area;
+        return pen;
       }
-      var OFF = [[0, -9], [0, 15], [0, -21], [0, 27], [0, -33], [0, 39], [0, -45], [0, 51],
-                 [-12, -9], [12, -9], [-12, 15], [12, 15], [-12, -21], [12, -21], [-12, -33], [12, -33], [0, -57], [0, 63]];
-      var lfs = fs + 0.5;
-      series.forEach(function (ser) {
-        if (!ser.pts.length) return;
-        ser.xy.forEach(function (p) {
-          var txt = fmt1(p.v);
-          var tw = txt.length * lfs * 0.56 + 2;
-          var minX = padL - 4 + tw / 2, maxX = W - 6 - tw / 2;
-          var lx0 = Math.min(Math.max(p.x, minX), maxX);
-          var best = null, bestArea = Infinity;
-          for (var t = 0; t < OFF.length; t++) {
-            var cx = Math.min(Math.max(lx0 + OFF[t][0], minX), maxX);
-            var cy = p.y + OFF[t][1];
-            if (cy < padT - 8 || cy > baseY - 2) continue;
-            var ar = hit(cx, cy, tw);
-            if (ar === 0) { best = { x: cx, y: cy }; bestArea = 0; break; }
-            if (ar < bestArea) { bestArea = ar; best = { x: cx, y: cy }; }
-          }
-          if (!best) best = { x: lx0, y: Math.min(Math.max(p.y - 9, padT - 8), baseY - 2) };
-          placed.push({ l: best.x - tw / 2, r: best.x + tw / 2, t: best.y - 10.5, b: best.y + 2.5 });
-          s += '<text x="' + best.x.toFixed(1) + '" y="' + best.y.toFixed(1) + '" text-anchor="middle" font-size="' + lfs + '" font-weight="700" fill="#2A3A33" stroke="#FFFFFF" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke">' + txt + '</text>';
-        });
-      });
       s += '</svg>';
       box.innerHTML = s;
+      var svgEl = box.querySelector('svg');
+      var measCache = {};
+      function measureLabel(txt) {
+        if (measCache[txt]) return measCache[txt];
+        var t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        t.setAttribute('x', '0'); t.setAttribute('y', '0');
+        t.setAttribute('text-anchor', 'middle');
+        t.setAttribute('font-size', lfs); t.setAttribute('font-weight', '700');
+        t.setAttribute('visibility', 'hidden');
+        t.textContent = txt;
+        svgEl.appendChild(t);
+        var b = t.getBBox();
+        svgEl.removeChild(t);
+        var m = { w: b.width, h: b.height, asc: -b.y, desc: b.y + b.height };
+        measCache[txt] = m;
+        return m;
+      }
+      var items = [], itemNo = 0;
+      series.forEach(function (ser) {
+        if (!ser.pts.length) return;
+        var k = KID[ser.kid], arr = ser.xy || [];
+        arr.forEach(function (p, idx) {
+          var txt = fmt1(p.v), m = measureLabel(txt);
+          items.push({
+            no: itemNo++, k: k, p: p, txt: txt,
+            tw: m.w + 0.4, lh: m.h + 0.3,
+            baseOff: (m.asc - m.desc) / 2,
+            last: idx === arr.length - 1
+          });
+        });
+      });
+      function candsFor(it) {
+        var p = it.p, tw = it.tw, lth = it.lh;
+        var rE = (it.last ? 4.4 : 3.8) + 0.9 + 0.55;   /* 점 테두리 바깥 + 살짝 띄움 */
+        var vC = rE + lth / 2, dxC = rE + tw / 2;
+        var minCX = padL - 4 + tw / 2, maxCX = W - 5 - tw / 2;
+        var minCY = 2 + lth / 2, maxCY = baseY + 5 - lth / 2;   /* 바닥 점은 축선을 살짝 넘어 아래로도 허용 */
+        var out = [];
+        function add(cx, cy) {
+          cx = Math.min(Math.max(cx, minCX), maxCX);
+          cy = Math.min(Math.max(cy, minCY), maxCY);
+          var dx = cx - p.x, dy = cy - p.y;
+          out.push({ x: cx, y: cy, d: Math.sqrt(dx * dx + dy * dy), bb: { l: cx - tw / 2, r: cx + tw / 2, t: cy - lth / 2, b: cy + lth / 2 } });
+        }
+        var SL = [0, -3.5, 3.5, -6.5, 6.5, -9.5, 9.5, -12.5, 12.5];
+        SL.forEach(function (sx) { add(p.x + sx, p.y - vC); });   /* 바로 위 (대각선 밀착 포함) */
+        SL.forEach(function (sx) { add(p.x + sx, p.y + vC); });   /* 바로 아래 */
+        [0, -3.5, 3.5, -7, 7, -10, 10].forEach(function (sy) {
+          add(p.x - dxC, p.y + sy); add(p.x + dxC, p.y + sy);     /* 바로 왼쪽 · 오른쪽 */
+        });
+        [lth + 2.5, lth * 2 + 5].forEach(function (ex) {          /* 한 줄 더 멀리 (막혔을 때만) */
+          [0, -7, 7, -13, 13].forEach(function (sx) {
+            add(p.x + sx, p.y - vC - ex); add(p.x + sx, p.y + vC + ex);
+          });
+        });
+        [tw * 0.5, tw * 1.05].forEach(function (ex) {
+          [0, -8, 8].forEach(function (sy) { add(p.x - dxC - ex, p.y + sy); add(p.x + dxC + ex, p.y + sy); });
+        });
+        out.sort(function (a, b) { return a.d - b.d; });
+        return out;
+      }
+      function layout(order) {
+        var placed = [], res = [], totPen = 0, maxD = 0, sumD = 0;
+        order.forEach(function (it) {
+          var cs = it.cands || (it.cands = candsFor(it));
+          var best = null, bestPen = Infinity;
+          for (var i = 0; i < cs.length; i++) {
+            var c = cs[i], pen = gapArea(c.bb, placed);
+            if (pen === 0) { best = c; bestPen = 0; break; }
+            if (pen < bestPen - 1e-6) { bestPen = pen; best = c; }
+          }
+          placed.push(best.bb);
+          res.push({ it: it, x: best.x, y: best.y, d: best.d });
+          totPen += bestPen;
+          if (best.d > maxD) maxD = best.d;
+          sumD += best.d;
+        });
+        return { res: res, totPen: totPen, maxD: maxD, sumD: sumD };
+      }
+      /* 점이 몰린 순서·좌우 순서 등 여러 순서로 놓아 보고 (겹침 0 → 최대 거리 → 거리 합) 가장 좋은 배치를 고름 */
+      function crowdOf(it) {
+        var n = 0;
+        items.forEach(function (o) {
+          if (o === it) return;
+          var dx = o.p.x - it.p.x, dy = o.p.y - it.p.y;
+          if (dx * dx + dy * dy < 24 * 24) n++;
+        });
+        return n;
+      }
+      var byX = items.slice().sort(function (a, b) { return a.p.x - b.p.x; });
+      var byCrowd = items.slice().sort(function (a, b) { return (crowdOf(b) - crowdOf(a)) || (a.p.x - b.p.x); });
+      var orders = [items.slice(), byX, byX.slice().reverse(), byCrowd, byCrowd.slice().reverse()];
+      var bestLay = null;
+      orders.forEach(function (o) {
+        var lay = layout(o);
+        if (!bestLay || lay.totPen < bestLay.totPen - 1e-6 ||
+            (Math.abs(lay.totPen - bestLay.totPen) <= 1e-6 && (lay.maxD < bestLay.maxD - 0.05 ||
+            (Math.abs(lay.maxD - bestLay.maxD) <= 0.05 && lay.sumD < bestLay.sumD)))) bestLay = lay;
+      });
+      var outRes = bestLay.res.slice().sort(function (a, b) { return a.it.no - b.it.no; });
+      var labHtml = '';
+      outRes.forEach(function (r) {
+        labHtml += '<text x="' + r.x.toFixed(1) + '" y="' + (r.y + r.it.baseOff).toFixed(1) + '" text-anchor="middle" font-size="' + lfs + '" font-weight="700" fill="' + r.it.k.dark + '" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round" paint-order="stroke">' + r.it.txt + '</text>';
+      });
+      if (labHtml) svgEl.insertAdjacentHTML('beforeend', labHtml);
     }
 
     function renderList() {
