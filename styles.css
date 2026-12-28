@@ -131,6 +131,17 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .villa.names-off .vtags,
 .villa.names-off .villa-lines{opacity:0;visibility:hidden}
 .villa.names-off .vtag{pointer-events:none}
+/* 📏 2층 가운데 기둥 벽면 키재기 자 (v78) — 배경 아트 위에 얹은 원목 자 · 이름 숨김에도 계속 누릴 수 있어요 */
+.vruler{position:absolute;left:44.73%;top:32.69%;width:2.4%;height:12.41%;padding:0;border:0;background:none;
+  pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  transition:opacity .22s ease,visibility .22s ease}
+.vruler::after{content:"";position:absolute;inset:-12px -15px}
+.vruler svg{display:block;width:100%;height:100%;filter:drop-shadow(0 1px 1.1px rgba(78,50,22,.45));transition:transform .14s ease}
+.vruler:active svg{transform:scale(1.07)}
+.villa[data-floor="terrace"] .vruler,
+.villa[data-floor="floor1"] .vruler{opacity:0;visibility:hidden;pointer-events:none}
+.villa[data-floor="terrace"] .vtag.v-growth,
+.villa[data-floor="floor1"] .vtag.v-growth{opacity:0;visibility:hidden;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.villa-dim{transition:none}}
 
 /* QUICK APPS */
@@ -1503,3 +1514,93 @@ html,body,body *{font-family:'KyoboHandwriting2019','Dongle',sans-serif !importa
 .tab>.nbadge{top:1px;right:2px;min-width:16px;height:16px;padding:0 4px;font-size:10px}
 .nameline{display:flex;align-items:center;gap:6px;min-width:0}
 .nameline .nbadge{position:static;box-shadow:0 0 0 1.5px #FFFDF9}
+
+/* ============================================================
+   📏 키 · 몸무게 — 성장 기록 인앱 뷰 (v78 · 2층 가운데 벽 키재기 자)
+   배경 #FAF6F0 · 카드 #FFFFFF · 포인트 #1C4B3B · 윤 #2BB6A3 · 봄 #F28B7D
+   ============================================================ */
+.grview{position:fixed;inset:0;z-index:2050;display:flex;flex-direction:column;background:#FAF6F0;
+  color:#1D2A24;padding-top:env(safe-area-inset-top)}
+.grview[hidden]{display:none}
+.grbar{position:relative;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  width:100%;max-width:520px;margin:0 auto;padding:10px 14px 10px;border-bottom:1px solid #EEE9E0}
+.grback{flex:0 0 auto;border:0;background:none;padding:7px 2px;font-size:13.5px;font-weight:700;color:#1C4B3B;letter-spacing:-.3px;line-height:1}
+.grback:active{opacity:.55}
+.grtitle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:19px;font-weight:800;color:#17231E;letter-spacing:-.5px;white-space:nowrap;pointer-events:none}
+.gradd{flex:0 0 auto;border:0;background:#1C4B3B;color:#fff;border-radius:999px;padding:7px 13px 8px;font-size:13px;font-weight:700;letter-spacing:-.2px;line-height:1;box-shadow:0 3px 8px rgba(28,75,59,.24)}
+.gradd:active{transform:scale(.96)}
+.grbody{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;width:100%;max-width:520px;margin:0 auto;
+  padding:12px 14px calc(30px + env(safe-area-inset-bottom))}
+.grnote{margin:0 0 10px;padding:8px 11px;border-radius:12px;background:#FFF5E4;border:1px solid #F2E0C2;color:#8A6B44;font-size:12px;line-height:1.35}
+.grnote[hidden]{display:none}
+.grdot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 8px}
+.grfilters{display:flex;gap:8px;margin:2px 0 12px}
+.grchip{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #E7E1D7;background:#fff;color:#46554E;
+  border-radius:999px;padding:8px 14px 9px;font-size:13.5px;font-weight:700;letter-spacing:-.2px;line-height:1;transition:background .15s,color .15s,border-color .15s,transform .12s}
+.grchip.on{background:#1C4B3B;border-color:#1C4B3B;color:#fff;box-shadow:0 3px 8px rgba(28,75,59,.2)}
+.grchip:active{transform:scale(.96)}
+.grsum{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
+.grsum.one{grid-template-columns:1fr}
+.grcard{background:#fff;border-radius:18px;padding:12px 14px 11px;border:1px solid #F0EAE1;box-shadow:0 4px 14px rgba(40,60,50,.05)}
+.grsum-name{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#2A3A33;line-height:1.2}
+.grsum-h{display:flex;align-items:baseline;gap:3px;flex-wrap:wrap;margin-top:5px;line-height:1.12}
+.grsum-h b{font-size:24px;font-weight:800;letter-spacing:-.7px;color:#17231E;font-variant-numeric:tabular-nums}
+.grsum-h i{font-style:normal;font-size:11.5px;font-weight:700;color:#6F7D76}
+.grsum-d{font-size:12px;font-weight:800;letter-spacing:-.2px;font-variant-numeric:tabular-nums}
+.grsum-w{margin-top:4px;font-size:12.5px;color:#6F7D76;font-variant-numeric:tabular-nums}
+.grsum-wait{padding:9px 0 7px;font-size:13px;color:#9AA49E}
+.grseg{display:flex;background:#fff;border:1px solid #E7E1D7;border-radius:999px;padding:3px;margin:0 0 12px}
+.grseg button{flex:1 1 0;border:0;background:none;border-radius:999px;padding:8px 0 9px;font-size:13.5px;font-weight:700;color:#5B6A63;letter-spacing:-.2px;line-height:1.1;transition:background .15s,color .15s}
+.grseg button.on{background:#1C4B3B;color:#fff;box-shadow:0 2px 6px rgba(28,75,59,.22)}
+.grchart-card{background:#fff;border-radius:20px;border:1px solid #F0EAE1;box-shadow:0 4px 14px rgba(40,60,50,.05);padding:13px 8px 8px;margin:0 0 12px}
+.grlegend{display:flex;align-items:center;gap:14px;padding:0 8px 4px;font-size:12px;font-weight:700;color:#33433C;line-height:1.2;min-height:14px}
+.grlegend span{display:inline-flex;align-items:center;gap:5px}
+.grlegend i{display:inline-block;width:9px;height:9px;border-radius:50%}
+.gr-chart{display:block;width:100%;height:auto;overflow:visible}
+.gr-chart text{font-family:inherit;font-variant-numeric:tabular-nums}
+.gr-empty{padding:34px 14px 42px;text-align:center;color:#8E9A94;font-size:12.5px;line-height:1.5}
+.gr-empty b{display:block;margin-bottom:4px;font-size:14.5px;font-weight:800;color:#4F5F57}
+.grlist-card{background:#fff;border-radius:20px;border:1px solid #F0EAE1;box-shadow:0 4px 14px rgba(40,60,50,.05);padding:13px 15px 4px;margin:0 0 12px}
+.grlist-h{font-size:15px;font-weight:800;color:#1D2A24;margin:0 0 3px}
+.grrow{display:flex;align-items:center;gap:7px;width:100%;border:0;background:none;text-align:left;padding:10px 0 11px;border-top:1px solid #F2EDE5;font-size:13px;color:#2B3A33;line-height:1.2}
+.grrow:active{opacity:.6}
+.grrow-d{flex:0 0 auto;min-width:62px;color:#7C8983;font-variant-numeric:tabular-nums;letter-spacing:-.1px}
+.grrow-n{flex:0 0 auto;font-weight:800;min-width:14px}
+.grrow-v{font-variant-numeric:tabular-nums;font-weight:600;color:#2B3A33;white-space:nowrap}
+.grrow-sep{color:#CDD4CF}
+.grlist-empty{padding:6px 0 14px;border-top:1px solid #F2EDE5;color:#9AA49E;font-size:12.5px}
+.grfoot{text-align:center;font-size:11.5px;color:#A6AEA8;margin:2px 0 0}
+body.gron{overflow:hidden}
+body.gron .toast{z-index:2800}
+@media (max-width:360px){
+  .grsum-h b{font-size:21px}
+  .grbody{padding-left:12px;padding-right:12px}
+}
+
+/* ---------- 📏 키 · 몸무게 기록 시트 ---------- */
+.grsheet{position:fixed;inset:0;z-index:2300;display:flex;align-items:flex-end;justify-content:center}
+.grsheet[hidden]{display:none}
+.grsheet-bg{position:absolute;inset:0;background:rgba(40,35,28,.36)}
+.grsheet-card{position:relative;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;background:#FFFEFC;border-radius:22px 22px 0 0;
+  padding:15px 17px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.14)}
+.grsheet-h{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}
+.grsheet-h b{font-size:17px;font-weight:800;color:#17231E;letter-spacing:-.4px}
+.grsheet-x{width:30px;height:30px;border:0;background:#F3EEE6;border-radius:50%;font-size:16px;line-height:1;color:#7C8983}
+.grflabel{display:block;margin:11px 0 6px;font-size:12px;font-weight:700;color:#7C8983;letter-spacing:-.1px}
+.grwho{display:flex;gap:8px}
+.grwho button{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid #E3DDD3;background:#fff;
+  border-radius:14px;padding:10px 0 11px;font-size:14px;font-weight:700;color:#5B6A63}
+.grwho button.on{border-color:#1C4B3B;background:#F1F6F3;color:#1C4B3B}
+.grin{display:block;width:100%;border:1.5px solid #E3DDD3;border-radius:14px;background:#fff;padding:10px 12px;font-size:15px;
+  color:#17231E;line-height:1.3;min-height:44px;-webkit-appearance:none;appearance:none}
+.grin:focus{outline:none;border-color:#1C4B3B}
+.grrow2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grrow2 .grflabel{margin-top:2px}
+.grhint{margin:9px 2px 0;font-size:11.5px;color:#9AA49E}
+.grbtns{display:flex;gap:8px;margin-top:15px}
+.grbtns button{border:0;border-radius:14px;font-weight:800}
+.grdel{flex:0 0 auto;background:#FDF1EE;color:#C0564A;padding:12px 14px;font-size:13.5px}
+.grdel.two{background:#C0564A;color:#fff}
+.grcancel{flex:1 1 0;background:#F3EEE6;color:#5B6A63;padding:12px 0;font-size:14px;font-weight:700 !important}
+.grsave{flex:1.6 1 0;background:#1C4B3B;color:#fff;padding:12px 0;font-size:14.5px}
+.grbtns button:active{transform:scale(.98)}

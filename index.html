@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=20261227v77">
+<link rel="stylesheet" href="styles.css?v=20261228growth">
 </head>
 <body>
 
@@ -84,6 +84,49 @@
       <div class="villa" id="villaWrap" data-floor="all">
         <img class="villa-img" src="img/studio-villa-bg.webp?v=20261227v74" width="1082" height="1193" alt="하핑 비서실 3층 유리 빌라 — 테라스 여행·캠핑, 2층 밤의 서재·옷장·기프티콘 책상, 1층 가계부·소파·공부 책상·치즈방" draggable="false">
         <div class="villa-dim" aria-hidden="true"></div>
+        <!-- 📏 2층 가운데 기둥 벽면 원목 키재기 자 (v78) — 톡 누르면 키 · 몸무게 기록 화면 -->
+        <button class="vruler" id="growthRuler" type="button" data-growth="1" aria-label="키 · 몸무게 — 키재기 자와 성장 그래프 열기">
+          <svg viewBox="0 0 28 148" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="grWoodG" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#E7BC80"/><stop offset=".42" stop-color="#D49C58"/><stop offset="1" stop-color="#B27A3E"/>
+              </linearGradient>
+            </defs>
+            <rect x="1.4" y="0.6" width="25.2" height="146.8" rx="3.2" fill="url(#grWoodG)" stroke="#8A5B30" stroke-width=".9" stroke-opacity=".6"/>
+            <rect x="1.9" y="1.2" width="2.2" height="145.6" rx="1.1" fill="#FFF3DC" opacity=".42"/>
+            <rect x="22.4" y="1.2" width="3.6" height="145.6" rx="1.6" fill="#5C3A18" opacity=".16"/>
+            <circle cx="14" cy="5.6" r="1.8" fill="#5B3A1B" opacity=".78"/>
+            <circle cx="13.4" cy="5" r=".6" fill="#FFF1D8" opacity=".55"/>
+            <g stroke="#5B3A1B" stroke-linecap="round" opacity=".88">
+              <line x1="24" y1="15" x2="18.5" y2="15" stroke-width="1"/>
+              <line x1="24" y1="20" x2="18.5" y2="20" stroke-width="1"/>
+              <line x1="24" y1="25" x2="18.5" y2="25" stroke-width="1"/>
+              <line x1="24" y1="30" x2="18.5" y2="30" stroke-width="1"/>
+              <line x1="24" y1="35" x2="10" y2="35" stroke-width="1.5"/>
+              <line x1="24" y1="40" x2="18.5" y2="40" stroke-width="1"/>
+              <line x1="24" y1="45" x2="18.5" y2="45" stroke-width="1"/>
+              <line x1="24" y1="50" x2="18.5" y2="50" stroke-width="1"/>
+              <line x1="24" y1="55" x2="18.5" y2="55" stroke-width="1"/>
+              <line x1="24" y1="60" x2="10" y2="60" stroke-width="1.5"/>
+              <line x1="24" y1="65" x2="18.5" y2="65" stroke-width="1"/>
+              <line x1="24" y1="70" x2="18.5" y2="70" stroke-width="1"/>
+              <line x1="24" y1="75" x2="18.5" y2="75" stroke-width="1"/>
+              <line x1="24" y1="80" x2="18.5" y2="80" stroke-width="1"/>
+              <line x1="24" y1="85" x2="10" y2="85" stroke-width="1.5"/>
+              <line x1="24" y1="90" x2="18.5" y2="90" stroke-width="1"/>
+              <line x1="24" y1="95" x2="18.5" y2="95" stroke-width="1"/>
+              <line x1="24" y1="100" x2="18.5" y2="100" stroke-width="1"/>
+              <line x1="24" y1="105" x2="18.5" y2="105" stroke-width="1"/>
+              <line x1="24" y1="110" x2="10" y2="110" stroke-width="1.5"/>
+              <line x1="24" y1="115" x2="18.5" y2="115" stroke-width="1"/>
+              <line x1="24" y1="120" x2="18.5" y2="120" stroke-width="1"/>
+              <line x1="24" y1="125" x2="18.5" y2="125" stroke-width="1"/>
+              <line x1="24" y1="130" x2="18.5" y2="130" stroke-width="1"/>
+              <line x1="24" y1="135" x2="10" y2="135" stroke-width="1.5"/>
+              <line x1="24" y1="140" x2="18.5" y2="140" stroke-width="1"/>
+            </g>
+          </svg>
+        </button>
         <svg class="villa-lines" id="villaLines" aria-hidden="true" focusable="false"></svg>
         <div class="vtags">
           <button class="vtag v-trip" type="button" data-goto="travel" data-room="terrace" data-dot="310,333" style="left:19%;top:12.5%">
@@ -126,13 +169,16 @@
             <span class="vtag-n">문제집</span>
             <span class="obt" data-bub="workbook" hidden></span>
           </button>
+          <button class="vtag v-growth" type="button" data-growth="1" data-room="floor2" data-dot="497,410" style="left:44.9%;top:29.6%">
+            <span class="vtag-n">키 · 몸무게</span>
+          </button>
         </div>
       </div>
 
       <!-- 요약 3칸 (v75: 빌라 지도 바로 아래·QUICK APPS 바로 위) -->
       <div class="home-kpi" aria-label="비서실 요약">
         <div class="hk"><b>3층</b><span>구역</span></div>
-        <div class="hk"><b>9개</b><span>연결 앱</span></div>
+        <div class="hk"><b>10개</b><span>연결 앱</span></div>
         <div class="hk"><b>ON</b><span>가족 연동</span></div>
       </div>
 
@@ -952,6 +998,78 @@
   </div>
 </div>
 
+<!-- ===== 📏 키 · 몸무게 (성장 기록 · v78 인앱 뷰) — 2층 가운데 벽 키재기 자에서 열림 ===== -->
+<div class="grview" id="growthView" role="dialog" aria-modal="true" aria-label="키 · 몸무게" hidden>
+  <div class="grbar">
+    <button class="grback" id="grBack" type="button">← 비서실로</button>
+    <span class="grtitle">키 · 몸무게</span>
+    <button class="gradd" id="grAdd" type="button">＋ 기록</button>
+  </div>
+  <div class="grbody" id="grBody">
+    <p class="grnote" id="grNote" hidden></p>
+
+    <div class="grfilters" id="grFilters" role="group" aria-label="누구 기록을 볼까요">
+      <button class="grchip on" type="button" data-grwho="all" aria-pressed="true">윤 · 봄</button>
+      <button class="grchip" type="button" data-grwho="k1" aria-pressed="false"><i class="grdot" style="background:#2BB6A3"></i>윤</button>
+      <button class="grchip" type="button" data-grwho="k2" aria-pressed="false"><i class="grdot" style="background:#F28B7D"></i>봄</button>
+    </div>
+
+    <div class="grsum" id="grSum"></div>
+
+    <div class="grseg" id="grMetric" role="group" aria-label="지표 고르기">
+      <button class="on" type="button" data-grmetric="h" aria-pressed="true">키 (cm)</button>
+      <button type="button" data-grmetric="w" aria-pressed="false">몸무게 (kg)</button>
+    </div>
+
+    <section class="grchart-card" aria-label="성장 그래프">
+      <div class="grlegend" id="grLegend"></div>
+      <div id="grChart"></div>
+    </section>
+
+    <section class="grlist-card" aria-label="최근 기록">
+      <div class="grlist-h">최근 기록</div>
+      <div id="grList"></div>
+    </section>
+
+    <p class="grfoot">기록은 가족 앱에 안전하게 함께 저장돼요</p>
+  </div>
+</div>
+
+<!-- ===== 📏 키 · 몸무게 기록 추가·수정 시트 ===== -->
+<div class="grsheet" id="grSheet" role="dialog" aria-modal="true" aria-label="키 · 몸무게 기록" hidden>
+  <div class="grsheet-bg" data-grclose></div>
+  <form class="grsheet-card" id="grForm" autocomplete="off">
+    <div class="grsheet-h"><b id="grSheetTitle">기록 추가</b><button class="grsheet-x" type="button" data-grclose aria-label="닫기">×</button></div>
+
+    <span class="grflabel">누구 기록인가요</span>
+    <div class="grwho" id="grWho">
+      <button type="button" class="on" data-grwho="k1"><i class="grdot" style="background:#2BB6A3"></i>윤</button>
+      <button type="button" data-grwho="k2"><i class="grdot" style="background:#F28B7D"></i>봄</button>
+    </div>
+
+    <span class="grflabel">날짜</span>
+    <input class="grin" id="grDate" type="date" required>
+
+    <div class="grrow2">
+      <div>
+        <span class="grflabel">키 (cm)</span>
+        <input class="grin" id="grH" type="number" inputmode="decimal" step="0.1" min="30" max="230" placeholder="예) 142.5">
+      </div>
+      <div>
+        <span class="grflabel">몸무게 (kg)</span>
+        <input class="grin" id="grW" type="number" inputmode="decimal" step="0.1" min="2" max="200" placeholder="예) 34.8">
+      </div>
+    </div>
+    <p class="grhint">키·몸무게 중 하나만 적어도 저장돼요</p>
+
+    <div class="grbtns">
+      <button class="grdel" type="button" id="grDel" hidden>삭제</button>
+      <button class="grcancel" type="button" data-grclose>닫기</button>
+      <button class="grsave" type="submit">저장</button>
+    </div>
+  </form>
+</div>
+
 <!-- ===== 👗 OOTD 사진 크게 보기 ===== -->
 <div class="otmodal" id="otModal" role="dialog" aria-modal="true" aria-label="OOTD 사진" hidden>
   <div class="otmodal-bg" data-otclose></div>
@@ -1139,6 +1257,6 @@
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=3"></script>
 <script src="wb-covers.js?v=2"></script>
-<script src="app.js?v=20261227v77"></script>
+<script src="app.js?v=20261228growth"></script>
 </body>
 </html>
