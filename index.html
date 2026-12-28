@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=20261229v84">
+<link rel="stylesheet" href="styles.css?v=20261229v85">
 </head>
 <body>
 
@@ -53,7 +53,7 @@
 
       <!-- 3층 유리 빌라 배경 + 투명 캡슐 태그 + 지시선 (v75: 필터 바 바로 아래) -->
       <div class="villa" id="villaWrap" data-floor="all">
-        <img class="villa-img" src="img/studio-villa-bg.webp?v=20261229v84" width="957" height="1056" alt="하핑 비서실 3층 유리 빌라 — 테라스 여행·캠핑, 2층 밤의 서재·옷장·기프티콘 책상, 1층 가계부·소파·공부 책상·치즈방" draggable="false">
+        <img class="villa-img" src="img/studio-villa-bg.webp?v=20261229v85" width="957" height="1056" alt="하핑 비서실 3층 유리 빌라 — 테라스 여행·캠핑·텐트 치는 명성님, 2층 밤의 서재·옷장·기프티콘 책상, 1층 가계부·소파·공부 책상·치즈방" draggable="false">
         <div class="villa-dim" aria-hidden="true"></div>
         <!-- 📏 2층 가운데 기둥 벽면 딥그린 키재기 눈금 (v79) — 눈금은 배경 아트에 합성, 이 버튼은 투명 클릭 영역 · 톡 누르면 키 · 몸무게 기록 화면 -->
         <button class="vruler" id="growthRuler" type="button" data-growth="1" aria-label="키 · 몸무게 — 벽면 키재기 눈금과 성장 그래프 열기"></button>
@@ -68,6 +68,10 @@
             <span class="vtag-n" data-camp-name>캠핑 노트</span>
             <span class="nbadge" data-nb="camp" hidden></span>
             <span class="obt" data-bub="camp" hidden></span>
+          </button>
+          <!-- 🗓️ v85 — 테라스에서 텐트 치는 명성님(회색 텐트 왼쪽) → 명성님 근무표 인앱 뷰 (#attendance) -->
+          <button class="vtag v-att" type="button" data-att="1" data-room="terrace" data-dot="428,220" style="left:37%;top:3%">
+            <span class="vtag-n">근무표</span>
           </button>
           <button class="vtag v-lib" type="button" data-app="fridge" data-room="floor2" data-dot="285,528" style="left:26.1%;top:36.5%">
             <span class="vtag-n">밤의 서재</span>
@@ -1046,6 +1050,60 @@
   </form>
 </div>
 
+<!-- ===== 🗓️ 명성님 근무표 (출근부 · v85 인앱 뷰) — 테라스 텐트 치는 명성님 '근무표' 캡슐에서 열림 ===== -->
+<div class="attview" id="attendanceView" role="dialog" aria-modal="true" aria-label="명성님 근무표" hidden>
+  <div class="attbar">
+    <button class="attback" id="attBack" type="button">← 빌라로</button>
+    <span class="atttitle">🗓️ 명성님 근무표</span>
+    <span class="attbar-sp" aria-hidden="true"></span>
+  </div>
+  <div class="attbody" id="attBody">
+    <p class="attnote" id="attNote" hidden></p>
+
+    <section class="attcard att5-card" aria-labelledby="att5Title">
+      <div class="att5-head">
+        <h3 class="att5-title" id="att5Title">앞으로 5일</h3>
+        <button class="att5-toggle" id="attGoMonth" type="button">월간 근무표 ▾</button>
+      </div>
+      <div class="att5-grid" id="att5Grid"></div>
+    </section>
+
+    <section class="attcard attcal-card" id="attCalCard" aria-labelledby="attMonthLabel">
+      <div class="attcal-head">
+        <div class="attcal-nav">
+          <button class="attarrow" id="attPrev" type="button" aria-label="이전 달">‹</button>
+          <b class="attmonth" id="attMonthLabel">2027년 1월 근무표</b>
+          <button class="attarrow" id="attNext" type="button" aria-label="다음 달">›</button>
+        </div>
+        <div class="attcal-sum" id="attCalSum">근무 0일 · 휴무 0일</div>
+      </div>
+      <div class="attcal-dow" aria-hidden="true"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+      <div class="attcal-grid" id="attCalGrid"></div>
+      <div class="attcal-legend" id="attCalLegend"></div>
+    </section>
+
+    <p class="attfoot">날짜 칸을 누르면 근무 코드 · 메모를 바로 고칠 수 있어요</p>
+  </div>
+</div>
+
+<!-- ===== 🗓️ 명성님 근무표 — 날짜 고치기 시트 ===== -->
+<div class="attsheet" id="attSheet" role="dialog" aria-modal="true" aria-label="근무표 고치기" hidden>
+  <div class="attsheet-bg" data-attclose></div>
+  <form class="attsheet-card" id="attForm" autocomplete="off">
+    <div class="attsheet-h"><b id="attSheetTitle">날짜</b><button class="attsheet-x" type="button" data-attclose aria-label="닫기">×</button></div>
+    <span class="attflabel">근무 코드</span>
+    <div class="attcodes" id="attCodes" role="group" aria-label="근무 코드 고르기"></div>
+    <span class="attflabel">메모 (선택)</span>
+    <input class="attin" id="attMemo" type="text" maxlength="60" placeholder="예) 오전 교육, 대타 등">
+    <p class="atthint" id="attHint" hidden></p>
+    <div class="attbtns">
+      <button class="attdel" type="button" id="attClear">비우기</button>
+      <button class="attcancel" type="button" data-attclose>닫기</button>
+      <button class="attsave" type="submit">저장</button>
+    </div>
+  </form>
+</div>
+
 <!-- ===== 👗 OOTD 사진 크게 보기 ===== -->
 <div class="otmodal" id="otModal" role="dialog" aria-modal="true" aria-label="OOTD 사진" hidden>
   <div class="otmodal-bg" data-otclose></div>
@@ -1233,6 +1291,6 @@
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=3"></script>
 <script src="wb-covers.js?v=2"></script>
-<script src="app.js?v=20261229v84"></script>
+<script src="app.js?v=20261229v85"></script>
 </body>
 </html>

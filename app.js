@@ -357,6 +357,8 @@
   var gfsBootHook = null;
   /* 📏 키 · 몸무게(v79) — 로그인 상태에 맞춰 실시간 수신을 붙이는 연결고리 */
   var grBootHook = null;
+  /* 🗓️ 명성님 근무표(v85) — 로그인 상태에 맞춰 실시간 수신을 붙이는 연결고리 */
+  var attBootHook = null;
 
   function setConn(kind, text) {
     var bar = $('#connBar');
@@ -390,6 +392,7 @@
       loadMemosRemote(true);
       if (gfsBootHook) gfsBootHook();
       if (grBootHook) grBootHook();
+      if (attBootHook) attBootHook();
       return;
     }
     $('#authBox').hidden = true;
@@ -409,6 +412,7 @@
       krRemoteLoad();
       if (gfsBootHook) gfsBootHook();
       if (grBootHook) grBootHook();
+      if (attBootHook) attBootHook();
       nnCampSync(true);
       nnBudgetSync(true);
     }).catch(function () {
@@ -8193,12 +8197,455 @@
     if (location.hash === '#growth') openView(true);
   })();
 
+  /* ============================================================
+     🗓️ 명성님 근무표 — 출근부 인앱 뷰 (v85 · 테라스 텐트 치는 명성님 '근무표' 캡슐 → #attendance)
+     · 기본 근무표 34일(2026-12-29 ~ 2027-01-31) 위에 사용자가 고친 날짜만 덮어쓰기
+     · Firebase 잎 경로 homes/6013b071e038aa90/office_attendance/{YYYY-MM}/{YYYY-MM-DD} (PUT · 부모 경로 X)
+     · 이 폰 미러: localStorage 'mart_plan_att_v1:YYYY-MM' (수정한 날짜만 JSON)
+     ============================================================ */
+  (function () {
+    var view = $('#attendanceView'), bodyEl = $('#attBody'), sheet = $('#attSheet');
+    if (!view || !bodyEl || !sheet) return;
+    var ATT_PATH = ROOT + '/office_attendance';
+    var LS_PREFIX = 'mart_plan_att_v1:';
+    var MONTH_MIN = '2026-12', MONTH_MAX = '2027-12';
+    var DOW = ['일', '월', '화', '수', '목', '금', '토'];
+
+    var CODES = [
+      { k: '조', cls: 'c-jo', g: 'work' },
+      { k: '만', cls: 'c-man', g: 'work' },
+      { k: '중', cls: 'c-jung', g: 'work' },
+      { k: '조출', cls: 'c-jochul', g: 'work' },
+      { k: '휴', cls: 'c-hyu', g: 'off' },
+      { k: '주휴', cls: 'c-juhyu', g: 'off' },
+      { k: '연', cls: 'c-yeon', g: 'off' },
+      { k: '경조', cls: 'c-gyeongjo', g: 'off' },
+      { k: '의무휴업', cls: 'c-uimu', g: 'off', short: '의무' }
+    ];
+    var CODE_BY = {};
+    CODES.forEach(function (c) { CODE_BY[c.k] = c; });
+
+    /* 기본 출근부 (2026-12-29 ~ 2027-01-31 · 34일) — 2027년 1월 합계: 근무 22일(조 13·만 9) / 휴무 9일(주휴 3·휴 2·연 2·의무휴업 2) */
+    var DEFAULT = {
+      '2026-12-29': '조', '2026-12-30': '휴', '2026-12-31': '휴',
+      '2027-01-01': '만', '2027-01-02': '조', '2027-01-03': '조', '2027-01-04': '조',
+      '2027-01-05': '만', '2027-01-06': '조', '2027-01-07': '주휴', '2027-01-08': '만',
+      '2027-01-09': '조', '2027-01-10': '의무휴업', '2027-01-11': '휴', '2027-01-12': '만',
+      '2027-01-13': '만', '2027-01-14': '조', '2027-01-15': '휴', '2027-01-16': '만',
+      '2027-01-17': '조', '2027-01-18': '주휴', '2027-01-19': '만', '2027-01-20': '조',
+      '2027-01-21': '만', '2027-01-22': '조', '2027-01-23': '연', '2027-01-24': '의무휴업',
+      '2027-01-25': '조', '2027-01-26': '조', '2027-01-27': '연', '2027-01-28': '만',
+      '2027-01-29': '조', '2027-01-30': '조', '2027-01-31': '주휴'
+    };
+
+    /* 2027년 관공서 공휴일(월력요항 기준) — 5일 카드 배지용 짧은 이름 */
+    var HOLIDAYS = {
+      '2027-01-01': '신정',
+      '2027-02-06': '설연휴', '2027-02-07': '설날', '2027-02-08': '설연휴', '2027-02-09': '대체휴일',
+      '2027-03-01': '삼일절',
+      '2027-05-01': '노동절', '2027-05-03': '대체휴일', '2027-05-05': '어린이날', '2027-05-13': '부처님',
+      '2027-06-06': '현충일',
+      '2027-07-17': '제헌절', '2027-07-19': '대체휴일',
+      '2027-08-15': '광복절', '2027-08-16': '대체휴일',
+      '2027-09-14': '추석연휴', '2027-09-15': '추석', '2027-09-16': '추석연휴',
+      '2027-10-03': '개천절', '2027-10-04': '대체휴일', '2027-10-09': '한글날', '2027-10-11': '대체휴일',
+      '2027-12-25': '성탄절', '2027-12-27': '대체휴일'
+    };
+
+    var ov = {};                       /* 사용자가 고친 날짜만 { c:코드|''(비움), m:메모, u:시각 } */
+    var curMonth = '2027-01';
+    var OPEN = false, PUSHED = false, SHEET_PUSHED = false;
+    var EDIT_D = null, FORM_C = '';
+    var ref = null;
+
+    /* ---------- 날짜 도우미 ---------- */
+    function parseYm(ym) { var p = ym.split('-'); return { y: Number(p[0]), m: Number(p[1]) }; }
+    function daysIn(ym) { var p = parseYm(ym); return new Date(p.y, p.m, 0).getDate(); }
+    function keyOf(ym, d) { return ym + '-' + pad2(d); }
+    function shiftMonth(ym, delta) { var p = parseYm(ym); var t = new Date(p.y, p.m - 1 + delta, 1); return t.getFullYear() + '-' + pad2(t.getMonth() + 1); }
+    function addDays(dt, n) { return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + n); }
+    function fmtMD(d) { var p = d.split('-'); return Number(p[1]) + '/' + Number(p[2]); }
+    function fmtLong(d) { var p = d.split('-'); var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); return (Number(p[1])) + '월 ' + (Number(p[2])) + '일 ' + DOW[dt.getDay()] + '요일'; }
+    function clsOf(c) { return CODE_BY[c] ? CODE_BY[c].cls : 'c-none'; }
+    function shortOf(c) { var x = CODE_BY[c]; return x && x.short ? x.short : c; }
+
+    /* ---------- 기본 + 덮어쓰기 합치기 ---------- */
+    function normEntry(v) {
+      if (v == null) return null;
+      if (typeof v === 'string') v = { c: v };
+      if (typeof v !== 'object') return null;
+      var c = String(v.c == null ? '' : v.c).trim();
+      if (c && !CODE_BY[c]) return null;
+      return { c: c, m: String(v.m == null ? '' : v.m), u: Number(v.u) || 0 };
+    }
+    function codeOf(d) { if (ov[d]) return ov[d].c; return DEFAULT[d] || ''; }
+    function memoOf(d) { return ov[d] ? (ov[d].m || '') : ''; }
+
+    /* ---------- 이 폰 저장 (localStorage · 수정한 날짜만) ---------- */
+    function loadLocal() {
+      try {
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (!k || k.indexOf(LS_PREFIX) !== 0) continue;
+          var ym = k.slice(LS_PREFIX.length);
+          if (!/^\d{4}-\d{2}$/.test(ym)) continue;
+          var obj = JSON.parse(localStorage.getItem(k) || 'null');
+          if (!obj || typeof obj !== 'object') continue;
+          Object.keys(obj).forEach(function (d) {
+            if (d.slice(0, 7) !== ym || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+            var n = normEntry(obj[d]); if (n) ov[d] = n;
+          });
+        }
+      } catch (e) {}
+    }
+    function plEntry(r) { var o = { c: r.c }; if (r.m) o.m = r.m; if (r.u) o.u = r.u; return o; }
+    function saveMonthLocal(ym) {
+      try {
+        var o = {}, n = 0;
+        Object.keys(ov).forEach(function (d) { if (d.slice(0, 7) === ym) { o[d] = plEntry(ov[d]); n++; } });
+        if (n) localStorage.setItem(LS_PREFIX + ym, JSON.stringify(o));
+        else localStorage.removeItem(LS_PREFIX + ym);
+      } catch (e) {}
+    }
+    function saveLocal() {
+      var ms = {};
+      Object.keys(ov).forEach(function (d) { ms[d.slice(0, 7)] = 1; });
+      try {
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (k && k.indexOf(LS_PREFIX) === 0) ms[k.slice(LS_PREFIX.length)] = 1;
+        }
+      } catch (e) {}
+      Object.keys(ms).forEach(saveMonthLocal);
+    }
+
+    /* ---------- 가족 앱 실시간 (읽기) + 잎 경로 PUT ---------- */
+    function attach() {
+      if (ref || !signedIn || !db) return;
+      try {
+        ref = db.ref(ATT_PATH);
+        ref.on('value', function (snap) {
+          var v = snap.val() || {}, next = {};
+          if (v && typeof v === 'object') {
+            Object.keys(v).forEach(function (ym) {
+              if (!/^\d{4}-\d{2}$/.test(ym)) return;
+              var mm = v[ym]; if (!mm || typeof mm !== 'object') return;
+              Object.keys(mm).forEach(function (d) {
+                if (d.slice(0, 7) !== ym || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+                var n = normEntry(mm[d]); if (n) next[d] = n;
+              });
+            });
+          }
+          ov = next;
+          saveLocal();
+          render();
+        }, function () {});
+      } catch (e) { ref = null; }
+    }
+    function pushRemote(d, rec) {
+      if (!signedIn || !db) { paintNote(); return; }
+      try {
+        db.ref(ATT_PATH + '/' + d.slice(0, 7) + '/' + d).set(rec).catch(function () {
+          toast('가족 앱에 올리지 못했어요 · 이 폰에만 저장했어요');
+        });
+      } catch (e) {}
+    }
+    function removeRemote(d) {
+      if (!signedIn || !db) return;
+      try { db.ref(ATT_PATH + '/' + d.slice(0, 7) + '/' + d).remove().catch(function () {}); } catch (e) {}
+    }
+
+    /* ---------- 그리기 ---------- */
+    function paintNote() {
+      var el = $('#attNote'); if (!el) return;
+      var ok = !!(signedIn && db);
+      el.hidden = ok;
+      el.textContent = ok ? '' : '지금은 이 폰에만 저장돼요 · 요약 탭에서 가족 암호로 연결하면 부부가 함께 저장하고 실시간으로 봐요';
+    }
+    function pillHtml(code) {
+      if (!code) return '';
+      return '<span class="attcode ' + clsOf(code) + '">' + esc(shortOf(code)) + '</span>';
+    }
+    function ariaOf(d, hol, code, memo) {
+      return fmtLong(d) + (hol ? ' ' + hol : '') + ' · ' + (code ? code : '근무 없음') + (memo ? ' · 메모 ' + memo : '');
+    }
+
+    function renderStrip() {
+      var today = midnight(new Date()), html = '';
+      for (var i = 0; i < 5; i++) {
+        var dt = addDays(today, i), d = ymd(dt), dow = dt.getDay(), hol = HOLIDAYS[d] || '';
+        var code = codeOf(d), memo = memoOf(d);
+        var badge;
+        if (i === 0) badge = '<span class="attbadge today">오늘</span>';
+        else if (i === 1) badge = '<span class="attbadge naeil">내일</span>';
+        else if (hol) badge = '<span class="attbadge hol">' + esc(hol) + '</span>';
+        else badge = '<span class="attbadge ph" aria-hidden="true">·</span>';
+        var dowCls = dow === 0 ? ' sun' : (dow === 6 ? ' sat' : '');
+        var holCls = (hol && dow !== 0 && dow !== 6) ? ' hol' : '';
+        html += '<button class="attday' + (i === 0 ? ' today' : '') + '" type="button" data-attdate="' + d + '" aria-label="' + esc(ariaOf(d, hol, code, memo)) + '">' +
+          badge + '<span class="attdate' + dowCls + holCls + '">' + fmtMD(d) + '</span>' +
+          '<span class="attdow' + dowCls + holCls + '">' + DOW[dow] + '</span>' + pillHtml(code) +
+          (memo ? '<i class="attmemo" aria-hidden="true"></i>' : '') + '</button>';
+      }
+      $('#att5Grid').innerHTML = html;
+    }
+
+    function monthCounts(ym) {
+      var n = daysIn(ym), q = { work: 0, off: 0, by: {} };
+      for (var d = 1; d <= n; d++) {
+        var c = codeOf(keyOf(ym, d));
+        if (!c || !CODE_BY[c]) continue;
+        if (CODE_BY[c].g === 'work') q.work++; else q.off++;
+        q.by[c] = (q.by[c] || 0) + 1;
+      }
+      return q;
+    }
+
+    function renderMonth() {
+      var ym = curMonth, p = parseYm(ym);
+      $('#attPrev').disabled = ym <= MONTH_MIN;
+      $('#attNext').disabled = ym >= MONTH_MAX;
+      $('#attMonthLabel').textContent = p.y + '년 ' + p.m + '월 근무표';
+      var q = monthCounts(ym);
+      $('#attCalSum').textContent = '근무 ' + q.work + '일 · 휴무 ' + q.off + '일';
+      var first = new Date(p.y, p.m - 1, 1).getDay(), n = daysIn(ym), tk = todayKey();
+      var html = '';
+      for (var b = 0; b < first; b++) html += '<div class="attcell blank" aria-hidden="true"></div>';
+      for (var dd = 1; dd <= n; dd++) {
+        var d = keyOf(ym, dd), dow = new Date(p.y, p.m - 1, dd).getDay(), hol = HOLIDAYS[d] || '';
+        var code = codeOf(d), memo = memoOf(d);
+        var numCls = dow === 0 ? ' sun' : (dow === 6 ? ' sat' : '');
+        if (hol && dow !== 0 && dow !== 6) numCls += ' hol';
+        html += '<button class="attcell' + (d === tk ? ' today' : '') + '" type="button" data-attdate="' + d + '" aria-label="' + esc(ariaOf(d, hol, code, memo)) + '">' +
+          '<span class="attn' + numCls + '">' + dd + '</span>' + pillHtml(code) +
+          (memo ? '<i class="attmemo" aria-hidden="true"></i>' : '') + '</button>';
+      }
+      $('#attCalGrid').innerHTML = html;
+      var legs = CODES.filter(function (c) { return q.by[c.k]; }).map(function (c) {
+        return '<span class="attleg">' + esc(c.k) + ' <b>' + q.by[c.k] + '일</b></span>';
+      });
+      $('#attCalLegend').innerHTML = legs.length ? legs.join('') : '<span class="attleg-none">이 달에는 아직 근무표가 없어요</span>';
+    }
+
+    function render() {
+      if (!OPEN) return;
+      paintNote();
+      renderStrip();
+      renderMonth();
+    }
+
+    /* 처음 여는 달 — 이번 달 남은 근무표가 적고 다음 달이 더 채워져 있으면 다음 달부터 보여 줍니다 (12/29 → 2027년 1월) */
+    function defaultMonth() {
+      var tk = todayKey(), cur = tk.slice(0, 7);
+      if (cur < MONTH_MIN) return MONTH_MIN;
+      if (cur > MONTH_MAX) return MONTH_MAX;
+      var nx = shiftMonth(cur, 1);
+      if (nx <= MONTH_MAX) {
+        var c1 = 0, c2 = 0, d, n1 = daysIn(cur), n2 = daysIn(nx);
+        for (d = 1; d <= n1; d++) { var k1 = keyOf(cur, d); if (k1 >= tk && codeOf(k1)) c1++; }
+        for (d = 1; d <= n2; d++) { if (codeOf(keyOf(nx, d))) c2++; }
+        if (c1 < 5 && c2 > c1) return nx;
+      }
+      return cur;
+    }
+
+    /* ---------- 인앱 뷰 열기 · 닫기 ---------- */
+    function openView(noPush) {
+      if (OPEN) return;
+      OPEN = true;
+      curMonth = defaultMonth();
+      view.hidden = false;
+      document.body.classList.add('atton');
+      bodyEl.scrollTop = 0;
+      render();
+      if (noPush) return;
+      try {
+        history.pushState({ attView: 1 }, '', location.pathname + location.search + '#attendance');
+        PUSHED = true;
+      } catch (e) { PUSHED = false; }
+    }
+    function closeView(fromPop) {
+      if (!OPEN) return;
+      if (!sheet.hidden) closeSheet(true);
+      OPEN = false;
+      view.hidden = true;
+      document.body.classList.remove('atton');
+      if (!PUSHED) {
+        if (location.hash === '#attendance') {
+          try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+        }
+        return;
+      }
+      PUSHED = false;
+      if (fromPop !== true) { try { history.back(); } catch (e) {} }
+    }
+
+    /* ---------- 날짜 고치기 시트 ---------- */
+    function buildCodes() {
+      $('#attCodes').innerHTML = CODES.map(function (c) {
+        return '<button class="attcbtn ' + c.cls + '" type="button" data-attcode="' + esc(c.k) + '" aria-pressed="false">' + esc(c.k) + '</button>';
+      }).join('');
+    }
+    function paintCodes() {
+      $$('#attCodes .attcbtn').forEach(function (b) {
+        var on = b.getAttribute('data-attcode') === FORM_C;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    function paintHint() {
+      var el = $('#attHint'); if (!el) return;
+      var def = DEFAULT[EDIT_D] || '', o = ov[EDIT_D], txt;
+      if (def) {
+        txt = '기본 근무표 · ' + def + (o ? (o.c ? ' (바꾼 날)' : ' (비운 날)') : '');
+      } else {
+        txt = '기본 근무표에 없는 날이에요 · 코드를 고르면 이 날짜가 추가돼요';
+      }
+      el.textContent = txt;
+      el.hidden = !txt;
+    }
+    function openSheet(d) {
+      EDIT_D = d;
+      FORM_C = codeOf(d);
+      var hol = HOLIDAYS[d] || '';
+      $('#attSheetTitle').textContent = fmtLong(d) + (hol ? ' · ' + hol : '');
+      $('#attMemo').value = memoOf(d);
+      paintCodes(); paintHint();
+      $('#attClear').disabled = !ov[d] && !DEFAULT[d];
+      sheet.hidden = false;
+      if (SHEET_PUSHED) return;
+      try {
+        history.pushState({ attSheet: 1 }, '', location.pathname + location.search + location.hash);
+        SHEET_PUSHED = true;
+      } catch (e) { SHEET_PUSHED = false; }
+    }
+    function closeSheet(fromPop) {
+      if (sheet.hidden) { SHEET_PUSHED = false; return; }
+      sheet.hidden = true;
+      EDIT_D = null;
+      if (!SHEET_PUSHED) return;
+      SHEET_PUSHED = false;
+      if (fromPop !== true) { try { history.back(); } catch (e) {} }
+    }
+
+    window.addEventListener('popstate', function (e) {
+      if (!OPEN) return;
+      var st = e.state || null;
+      if (SHEET_PUSHED && !(st && st.attSheet)) { SHEET_PUSHED = false; closeSheet(true); return; }
+      if (PUSHED && !(st && st.attView)) { PUSHED = false; closeView(true); }
+    });
+
+    /* ---------- 버튼 · 입력 ---------- */
+    $('#attBack').addEventListener('click', function () { closeView(false); });
+    $('#attPrev').addEventListener('click', function () {
+      var n = shiftMonth(curMonth, -1);
+      if (n < MONTH_MIN) return;
+      curMonth = n; renderMonth();
+    });
+    $('#attNext').addEventListener('click', function () {
+      var n = shiftMonth(curMonth, 1);
+      if (n > MONTH_MAX) return;
+      curMonth = n; renderMonth();
+    });
+    $('#attGoMonth').addEventListener('click', function () {
+      var el = $('#attCalCard');
+      if (!el) return;
+      try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { try { el.scrollIntoView(); } catch (e2) {} }
+    });
+    bodyEl.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-attdate]');
+      if (!b) return;
+      openSheet(b.getAttribute('data-attdate'));
+    });
+    $('#attCodes').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-attcode]');
+      if (!b) return;
+      var k = b.getAttribute('data-attcode');
+      FORM_C = (FORM_C === k) ? '' : k;
+      paintCodes();
+    });
+    $$('[data-attclose]').forEach(function (b) {
+      b.addEventListener('click', function () { closeSheet(false); });
+    });
+
+    $('#attClear').addEventListener('click', function () {
+      if (!EDIT_D) return;
+      var d = EDIT_D, now = Date.now();
+      if (DEFAULT[d]) {
+        ov[d] = { c: '', m: '', u: now };
+        saveMonthLocal(d.slice(0, 7));
+        pushRemote(d, { c: '', u: now });
+      } else {
+        delete ov[d];
+        saveMonthLocal(d.slice(0, 7));
+        removeRemote(d);
+      }
+      closeSheet(false);
+      render();
+      toast('날짜를 비웠어요');
+    });
+
+    $('#attForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!EDIT_D) return;
+      if (!FORM_C) { toast('근무 코드를 골라 주세요'); return; }
+      var memo = String($('#attMemo').value || '').trim();
+      var now = Date.now();
+      var rec = { c: FORM_C, u: now };
+      if (memo) rec.m = memo;
+      ov[EDIT_D] = { c: FORM_C, m: memo, u: now };
+      saveMonthLocal(EDIT_D.slice(0, 7));
+      pushRemote(EDIT_D, rec);
+      closeSheet(false);
+      render();
+      toast('근무표를 저장했어요');
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !OPEN) return;
+      if (!sheet.hidden) closeSheet(false); else closeView(false);
+    });
+
+    /* 테라스 「근무표」 캡슐 → 근무표 인앱 뷰 */
+    $$('[data-att]').forEach(function (b) {
+      b.addEventListener('click', function (e) { e.preventDefault(); openView(false); });
+    });
+
+    /* 자정 · 화면 복귀 · 포커스 때 오늘 기준으로 다시 (5일 카드가 하루씩 밀림) */
+    var lastToday = todayKey();
+    function checkDay() {
+      var t = todayKey();
+      if (t === lastToday) return;
+      lastToday = t;
+      if (OPEN) render();
+    }
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) checkDay(); });
+    window.addEventListener('focus', checkDay);
+    (function scheduleMidnight() {
+      var now = new Date();
+      var nx = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 3);
+      setTimeout(function () { checkDay(); scheduleMidnight(); }, Math.max(1000, nx - now));
+    })();
+
+    /* ---------- 시작 ---------- */
+    buildCodes();
+    loadLocal();
+    attBootHook = function () {
+      attach();
+      paintNote();
+      saveLocal();
+      render();
+    };
+    if (signedIn && db) attach();
+    if (location.hash === '#attendance') openView(true);
+  })();
+
   /* ---------- 안드로이드 뒤로가기: 탭 한 단계씩 ----------
      맨 마지막에 걸어 시트(루틴·기프티콘)·인앱 뷰어의 popstate가 먼저 닫히게 합니다. */
   window.addEventListener('popstate', function (e) {
     var st = e.state || history.state;
     /* 시트·인앱 뷰어가 자기 칸을 밀어 둔 경우 — 그 칸이 빠졌으니 화면은 각자 닫았습니다 */
-    if (st && (st.hapingGuard || st.trDetail || st.trSheet || st.otCal || st.otModal || st.gfModal || st.officeApp || st.wbDetail || st.growthView || st.grSheet)) {
+    if (st && (st.hapingGuard || st.trDetail || st.trSheet || st.otCal || st.otModal || st.gfModal || st.officeApp || st.wbDetail || st.growthView || st.grSheet || st.attView || st.attSheet)) {
       if (st.hapingGuard) NAV_GUARD = true;
       return;
     }

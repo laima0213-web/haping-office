@@ -1648,3 +1648,120 @@ body.gron .toast{z-index:2800}
 .grcancel{flex:1 1 0;background:#F3EEE6;color:#5B6A63;padding:12px 0;font-size:14px;font-weight:700 !important}
 .grsave{flex:1.6 1 0;background:#1C4B3B;color:#fff;padding:12px 0;font-size:14.5px}
 .grbtns button:active{transform:scale(.98)}
+
+/* ============================================================
+   🗓️ 명성님 근무표 — 출근부 인앱 뷰 (v85 · 테라스 '근무표' 핀 → #attendance)
+   배경 #F6EFE6 · 카드 #FFFDF9 · 테두리 #EFE6D9 · 오늘 #4E9F8B
+   근무(조·만·중·조출) / 휴무(휴·주휴·연·경조·의무휴업)
+   ============================================================ */
+.attview{position:fixed;inset:0;z-index:2055;display:flex;flex-direction:column;background:#F6EFE6;
+  color:#46372C;padding-top:env(safe-area-inset-top)}
+.attview[hidden]{display:none}
+.attbar{position:relative;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  width:100%;max-width:520px;margin:0 auto;padding:10px 14px 10px;border-bottom:1px solid #EAE0D2}
+.attback{flex:0 0 auto;border:0;background:none;padding:7px 2px;font-size:13.5px;font-weight:700;color:#2F6B58;letter-spacing:-.3px;line-height:1}
+.attback:active{opacity:.55}
+.atttitle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:18.5px;font-weight:800;color:#3A2D24;letter-spacing:-.5px;white-space:nowrap;pointer-events:none}
+.attbar-sp{flex:0 0 auto;width:52px}
+.attbody{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;width:100%;max-width:520px;margin:0 auto;
+  padding:12px 14px calc(30px + env(safe-area-inset-bottom))}
+.attnote{margin:0 0 10px;padding:8px 11px;border-radius:12px;background:#FFF5E4;border:1px solid #F2E0C2;color:#8A6B44;font-size:12px;line-height:1.35}
+.attnote[hidden]{display:none}
+.attcard{background:#FFFDF9;border-radius:22px;border:1px solid #EFE6D9;box-shadow:0 4px 14px rgba(90,70,50,.06);padding:13px 13px 14px;margin:0 0 12px}
+/* --- 앞으로 5일 --- */
+.att5-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 2px 10px}
+.att5-title{margin:0;font-size:16.5px;font-weight:800;color:#3A2D24;letter-spacing:-.4px;line-height:1.15}
+.att5-toggle{flex:0 0 auto;border:1px solid #E9DEC9;background:#FBF7F1;color:#6B5748;border-radius:999px;padding:6px 11px 7px;font-size:11.5px;font-weight:700;letter-spacing:-.2px;line-height:1;white-space:nowrap}
+.att5-toggle:active{transform:scale(.96)}
+.att5-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.attday{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-width:0;min-height:88px;
+  border:1.5px solid #F0E6D8;background:#FBF7F1;border-radius:16px;padding:7px 2px 8px;line-height:1.1;color:#46372C;
+  transition:transform .12s ease,background .15s ease}
+.attday:active{transform:scale(.96)}
+.attday.today{border:2px solid #4E9F8B;background:#F1FAF6;padding:6.5px 1.5px 7.5px}
+.attbadge{display:inline-block;font-size:9.5px;font-weight:700;line-height:1;padding:3px 6px 3.5px;border-radius:999px;white-space:nowrap;letter-spacing:-.3px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.attbadge.today{background:#4E9F8B;color:#fff}
+.attbadge.naeil{background:#E9DEC9;color:#6B5748}
+.attbadge.hol{background:#FBE4E2;color:#C95B50}
+.attbadge.ph{visibility:hidden;padding-left:0;padding-right:0}
+.attdate{margin-top:3px;font-size:13.5px;font-weight:700;letter-spacing:-.3px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.attdow{font-size:10.5px;font-weight:700;color:#8C7A6B;letter-spacing:-.1px}
+.attdate.sun,.attdow.sun,.attdate.hol,.attdow.hol{color:#D46559}
+.attdate.sat,.attdow.sat{color:#3C79AD}
+.attcode{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:800;line-height:1;padding:5px 8px 5.5px;border-radius:999px;letter-spacing:-.25px;white-space:nowrap}
+.attmemo{position:absolute;top:5px;right:5px;width:5px;height:5px;border-radius:50%;background:#E08C4A}
+/* --- 코드 알약 색 --- */
+.c-jo{background:#E2F1FC;color:#2D6E9E}
+.c-man{background:#FCEAD9;color:#B86327}
+.c-jung{background:#DDF1EA;color:#2B7A66}
+.c-jochul{background:#E3E8FB;color:#3F55A0}
+.c-hyu{background:#EAEAEA;color:#5E5E5E}
+.c-juhyu{background:#E4E7E5;color:#4E6259}
+.c-yeon{background:#E6F5E8;color:#3D8049}
+.c-gyeongjo{background:#FBE7EE;color:#B2506E}
+.c-uimu{background:#EFE8FA;color:#6A4CA6}
+.c-none{background:transparent;border:1px dashed #DDD3C6;color:#B9AC9D}
+/* --- 월간 근무표 --- */
+.attcal-head{display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;margin:2px 1px 8px}
+.attcal-nav{display:flex;align-items:center;gap:1px;min-width:0}
+.attarrow{flex:0 0 28px;width:28px;height:28px;border:0;background:none;color:#6B5748;font-size:19px;line-height:1;padding:0;border-radius:50%}
+.attarrow:active{background:#F3ECE2}
+.attarrow:disabled{opacity:.22;pointer-events:none}
+.attmonth{font-size:16.5px;font-weight:800;color:#3A2D24;letter-spacing:-.45px;white-space:nowrap;padding:0 2px}
+.attcal-sum{margin-left:auto;font-size:12px;font-weight:700;color:#7C695A;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.1px}
+.attcal-dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:0 0 5px;font-size:11px;font-weight:700;text-align:center;line-height:1.3}
+.attcal-dow span{color:#9A8877}
+.attcal-dow span:first-child{color:#D46559}
+.attcal-dow span:last-child{color:#3C79AD}
+.attcal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.attcell{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-width:0;min-height:52px;
+  border:1px solid #F0E6D8;background:#FBF7F1;border-radius:11px;padding:5px 1px 6px;line-height:1.05;color:#46372C;
+  transition:transform .12s ease}
+.attcell:active{transform:scale(.96)}
+.attcell.blank{border:0;background:none;pointer-events:none;visibility:hidden}
+.attcell.today{border:2px solid #4E9F8B;background:#F1FAF6;padding:4px 0 5px}
+.attn{font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.25px}
+.attn.sun,.attn.hol{color:#D46559}
+.attn.sat{color:#3C79AD}
+.attcell .attcode{margin-top:5px;font-size:10.5px;padding:4px 5px 4.5px}
+.attcell .attmemo{top:5px;right:5px;width:4.5px;height:4.5px}
+.attcal-legend{display:flex;flex-wrap:wrap;gap:5px;margin:11px 0 0;padding-top:10px;border-top:1px dashed #E9DEC9}
+.attleg{display:inline-flex;align-items:center;gap:4px;background:#FBF7F1;border:1px solid #F0E6D8;border-radius:999px;padding:4px 9px 5px;font-size:10.5px;font-weight:700;color:#6B5748;white-space:nowrap;line-height:1;letter-spacing:-.2px}
+.attleg b{font-weight:800;color:#46372C;font-variant-numeric:tabular-nums}
+.attleg i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:1px}
+.attleg-none{font-size:11.5px;color:#A39586;padding:1px 2px}
+.attfoot{text-align:center;font-size:11.5px;color:#A39586;margin:2px 0 0}
+body.atton{overflow:hidden}
+body.atton .toast{z-index:2800}
+@media (max-width:360px){
+  .attbody{padding-left:12px;padding-right:12px}
+  .attcard{padding:12px 11px 13px}
+  .attday{min-height:84px;padding-left:1px;padding-right:1px}
+  .attcell{min-height:49px}
+}
+/* --- 근무표 날짜 고치기 시트 --- */
+.attsheet{position:fixed;inset:0;z-index:2305;display:flex;align-items:flex-end;justify-content:center}
+.attsheet[hidden]{display:none}
+.attsheet-bg{position:absolute;inset:0;background:rgba(40,35,28,.36)}
+.attsheet-card{position:relative;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;background:#FFFDF9;border-radius:22px 22px 0 0;
+  padding:15px 17px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.14)}
+.attsheet-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px}
+.attsheet-h b{font-size:17px;font-weight:800;color:#3A2D24;letter-spacing:-.4px}
+.attsheet-x{flex:0 0 auto;width:30px;height:30px;border:0;background:#F3ECE2;border-radius:50%;font-size:16px;line-height:1;color:#8A7A6B}
+.attflabel{display:block;margin:11px 0 7px;font-size:12px;font-weight:700;color:#8A7A6B;letter-spacing:-.1px}
+.attcodes{display:flex;flex-wrap:wrap;gap:7px}
+.attcbtn{border:2px solid transparent;border-radius:999px;font-size:13.5px;font-weight:800;padding:9px 13px 10px;line-height:1;letter-spacing:-.25px;white-space:nowrap;
+  transition:transform .12s ease,box-shadow .15s ease}
+.attcbtn:active{transform:scale(.95)}
+.attcbtn.on{border-color:#2F6B58;box-shadow:0 2px 8px rgba(47,107,88,.24)}
+.attin{display:block;width:100%;border:1.5px solid #E3D9CC;border-radius:14px;background:#fff;padding:10px 12px;font-size:15px;color:#3A2D24;line-height:1.3;min-height:44px;-webkit-appearance:none;appearance:none}
+.attin:focus{outline:none;border-color:#4E9F8B}
+.atthint{margin:8px 2px 0;font-size:11.5px;color:#A39586;line-height:1.35}
+.atthint[hidden]{display:none}
+.attbtns{display:flex;gap:8px;margin-top:15px}
+.attbtns button{border:0;border-radius:14px;font-weight:800}
+.attdel{flex:0 0 auto;background:#FDF1EE;color:#C0564A;padding:12px 14px;font-size:13.5px}
+.attdel:disabled{opacity:.4}
+.attcancel{flex:1 1 0;background:#F3ECE2;color:#6B5748;padding:12px 0;font-size:14px;font-weight:700 !important}
+.attsave{flex:1.6 1 0;background:#2F6B58;color:#fff;padding:12px 0;font-size:14.5px}
+.attbtns button:active{transform:scale(.98)}
