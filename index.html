@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=20261228v80">
+<link rel="stylesheet" href="styles.css?v=20261228v81">
 </head>
 <body>
 
@@ -455,11 +455,13 @@
       <h2 class="trtitle" id="tripTitle">여행</h2>
       <p class="trmeta" id="tripMeta"></p>
 
+      <!-- v81: 5탭 — 🧳 준비물을 🎒 플랜B에서 독립 (준비물 탭에 미체크/전체 숫자) -->
       <div class="trviews" role="tablist" aria-label="보기 방식">
-        <button class="trview on" type="button" data-view="time" role="tab" aria-selected="true">📋 타임라인</button>
-        <button class="trview" type="button" data-view="map" role="tab" aria-selected="false">🗺️ 지도+동선</button>
-        <button class="trview" type="button" data-view="prep" role="tab" aria-selected="false">✅ 준비 할 일</button>
-        <button class="trview" type="button" data-view="plan" role="tab" aria-selected="false">🎒 플랜B</button>
+        <button class="trview on" type="button" data-view="time" role="tab" aria-selected="true"><span class="trv-l">📋 타임라인</span></button>
+        <button class="trview" type="button" data-view="map" role="tab" aria-selected="false"><span class="trv-l">🗺️ 지도+동선</span></button>
+        <button class="trview" type="button" data-view="prep" role="tab" aria-selected="false"><span class="trv-l">✅ 준비 할 일</span></button>
+        <button class="trview" type="button" data-view="pack" role="tab" aria-selected="false"><span class="trv-l">🧳 준비물</span><span class="trv-cnt" id="packTabCnt" hidden></span></button>
+        <button class="trview" type="button" data-view="plan" role="tab" aria-selected="false"><span class="trv-l">🎒 플랜B</span></button>
       </div>
 
       <div class="trdays" id="tripDays" role="group" aria-label="며칠째"></div>
@@ -486,14 +488,14 @@
         <div id="tripTlList"></div>
       </div>
 
-      <!-- 🎒 플랜B · 준비물 -->
+      <!-- 🎒 플랜B (v81: 비·강풍 대체 일정 메모만 — 준비물은 🧳 준비물 탭으로 분리) -->
       <div class="trplan" id="tripPlan" hidden>
 
         <section class="trpcard">
           <div class="trpc-l">비·강풍</div>
           <div class="trpc-r">
             <div class="trpc-t">플랜 B <small>대체 일정</small></div>
-            <textarea class="trplan-ta" id="planBText" rows="4" maxlength="1200" placeholder="비 오면 실내 액티비티로 대체 · 레이트 체크아웃"></textarea>
+            <textarea class="trplan-ta" id="planBText" rows="6" maxlength="1200" placeholder="비 오면 실내 액티비티로 대체 · 레이트 체크아웃"></textarea>
             <div class="trpc-b">
               <span class="trpc-save" id="planBSaveNote">이 폰에 저장돼요</span>
               <button class="trpc-btn" type="button" id="planBSave">저장</button>
@@ -501,20 +503,30 @@
           </div>
         </section>
 
-        <section class="trpcard">
-          <div class="trpc-l">준비물</div>
-          <div class="trpc-r">
-            <div class="trpc-t">챙길 것 <small id="packCount"></small></div>
-            <div class="trplist" id="packList"></div>
-            <form class="trpadd" id="packForm" autocomplete="off">
-              <input type="text" id="packInput" maxlength="40" placeholder="예) 멀미약 · 아이 여권" aria-label="준비물 이름">
-              <button type="submit">추가</button>
-            </form>
-            <button class="trpfill" type="button" id="packFill">✨ 기본 준비물 채우기</button>
+        <p class="trhint">적으면 바로 저장돼요 · 비·강풍 올 때 꺼내 볼 대체 일정</p>
+      </div>
+
+      <!-- 🧳 준비물 (v81: 플랜B에서 독립한 5번째 탭 · office_trips/<id>/pack 잎 그대로 사용) -->
+      <div class="trpack" id="tripPack" hidden>
+
+        <section class="trpack-head">
+          <div class="trpack-tt">
+            <div class="trpack-sum" id="packSummary">아직 준비물이 없어요</div>
+            <div class="trpack-sub" id="packSub">아래에서 추가하거나 기본 준비물로 채워 보세요</div>
           </div>
+          <button class="trpack-reset" type="button" id="packReset" hidden>체크 초기화</button>
         </section>
 
-        <p class="trhint">체크·추가하면 바로 저장돼요 · 언제든 고칠 수 있어요</p>
+        <div class="trpklist" id="packList"></div>
+
+        <form class="trpadd" id="packForm" autocomplete="off">
+          <input type="text" id="packInput" maxlength="40" placeholder="예) 멀미약 · 아이 여권" aria-label="준비물 이름">
+          <button type="submit">추가</button>
+        </form>
+
+        <button class="trpfill" type="button" id="packFill">✨ 기본 준비물 채우기</button>
+
+        <p class="trhint">체크·추가하면 바로 저장돼요 · 캠핑 노트 준비물과 따로 관리해요</p>
       </div>
 
       <!-- ✅ D-day 준비 할 일 -->
@@ -1216,6 +1228,6 @@
 <script src="trips-seed.js?v=1"></script>
 <script src="kr-map-data.js?v=3"></script>
 <script src="wb-covers.js?v=2"></script>
-<script src="app.js?v=20261228v80"></script>
+<script src="app.js?v=20261228v81"></script>
 </body>
 </html>

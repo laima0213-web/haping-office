@@ -2461,7 +2461,7 @@
     if (!window.confirm('"' + it.n + '" 준비물을 지울까요?')) return;
     ex.pack[itemId] = { n: String(it.n || ''), d: it.d ? 1 : 0, c: Number(it.c) || Date.now(), u: Date.now(), x: 1 };
     trPackPush(id);
-    trRenderPlan();
+    trRenderPack();
   }
   function trPackFillDefault() {
     var t = trFind(TRV.id);
@@ -2476,30 +2476,72 @@
       ex.pack[nid] = { n: name, d: 0, c: now + i, u: now + i };
       n++;
     });
-    if (!n) { toast('기본 준비물은 이미 다 있어요'); trRenderPlan(); return; }
+    if (!n) { toast('기본 준비물은 이미 다 있어요'); trRenderPack(); return; }
     trPackPush(t.id);
-    trRenderPlan();
+    trRenderPack();
     toast('기본 준비물 ' + n + '개를 채웠어요 ✨');
   }
+  /* 🧳 준비물 탭 상단 숫자 — 미체크/전체 (예: 8/12) · 항목이 없으면 숨김 */
+  function trUpdatePackTab() {
+    var el = $('#packTabCnt');
+    if (!el) return;
+    var rows = TRV.id ? trPlanItems(TRV.id) : [];
+    if (!rows.length) { el.textContent = ''; el.hidden = true; return; }
+    var done = rows.filter(function (r) { return r.d; }).length;
+    el.textContent = (rows.length - done) + '/' + rows.length;
+    el.hidden = false;
+  }
+  function trPackReset() {
+    var t = trFind(TRV.id);
+    if (!t) return;
+    var ex = trExOf(t.id), n = 0;
+    Object.keys(ex.pack).forEach(function (k) {
+      var it = ex.pack[k];
+      if (it && typeof it === 'object' && !it.x && it.d) n++;
+    });
+    if (!n) { toast('체크된 준비물이 없어요'); return; }
+    if (!window.confirm('체크한 준비물 ' + n + '개를 모두 풀까요?')) return;
+    var now = Date.now();
+    Object.keys(ex.pack).forEach(function (k) {
+      var it = ex.pack[k];
+      if (it && typeof it === 'object' && !it.x && it.d) { it.d = 0; it.u = now; }
+    });
+    trPackPush(t.id);
+    trRenderPack();
+    toast('체크를 모두 풀었어요');
+  }
+  /* 🎒 플랜B 탭 — 비·강풍 대체 일정 메모만 */
   function trRenderPlan() {
     var t = trFind(TRV.id);
     if (!t) return;
     var ex = trExOf(t.id);
     var ta = $('#planBText');
     if (ta && document.activeElement !== ta) ta.value = ex.planB.text || '';
+    trPlanNote();
+  }
+  /* 🧳 준비물 탭 — 체크리스트 · 추가 · 기본 준비물 (office_trips/<id>/pack 잎 그대로) */
+  function trRenderPack() {
+    var t = trFind(TRV.id);
+    if (!t) return;
     var rows = trPlanItems(t.id);
     var done = rows.filter(function (r) { return r.d; }).length;
-    var cnt = $('#packCount');
-    if (cnt) cnt.textContent = rows.length ? (done + ' / ' + rows.length) : '';
+    var left = rows.length - done;
+    var sum = $('#packSummary');
+    if (sum) sum.innerHTML = rows.length ? ('미체크 <b>' + left + '</b> · 완료 <b>' + done + '</b>') : '아직 준비물이 없어요';
+    var sub = $('#packSub');
+    if (sub) sub.textContent = rows.length ? ('전체 ' + rows.length + '개 · 체크하면 바로 저장돼요') : '아래에서 추가하거나 기본 준비물로 채워 보세요';
+    var rst = $('#packReset');
+    if (rst) rst.hidden = done === 0;
     var box = $('#packList');
     if (box) {
-      box.innerHTML = rows.length ? rows.map(function (r) {
-        return '<div class="trpitem' + (r.d ? ' done' : '') + '">' +
-          '<button type="button" class="trpck" data-ptog="' + esc(r.id) + '" aria-pressed="' + (r.d ? 'true' : 'false') + '" aria-label="' + esc(r.n) + (r.d ? ' 체크 해제' : ' 체크') + '">' + (r.d ? '✅' : '☐') + '</button>' +
-          '<span class="trpnm">' + esc(r.n) + '</span>' +
-          '<button type="button" class="trpdel" data-pdel="' + esc(r.id) + '" aria-label="' + esc(r.n) + ' 지우기">×</button>' +
+      box.hidden = !rows.length;
+      box.innerHTML = rows.map(function (r) {
+        return '<div class="trpkrow' + (r.d ? ' done' : '') + '">' +
+          '<button type="button" class="trpkck" data-ptog="' + esc(r.id) + '" aria-pressed="' + (r.d ? 'true' : 'false') + '" aria-label="' + esc(r.n) + (r.d ? ' 체크 해제' : ' 체크') + '">✓</button>' +
+          '<button type="button" class="trpktext" data-ptog="' + esc(r.id) + '" aria-pressed="' + (r.d ? 'true' : 'false') + '">' + esc(r.n) + '</button>' +
+          '<button type="button" class="trpkdel" data-pdel="' + esc(r.id) + '" aria-label="' + esc(r.n) + ' 지우기">×</button>' +
         '</div>';
-      }).join('') : '<p class="trpempty">아직 준비물이 없어요 · 아래에 하나씩 적거나 ✨ 기본 준비물로 한 번에 채워 보세요</p>';
+      }).join('');
     }
     var fill = $('#packFill');
     if (fill) {
@@ -2507,6 +2549,7 @@
       rows.forEach(function (r) { have[r.n.toLowerCase()] = 1; });
       fill.hidden = TR_PACK_DEFAULT.every(function (name) { return have[name.toLowerCase()]; });
     }
+    trUpdatePackTab();
     trPlanNote();
   }
 
@@ -2855,18 +2898,23 @@
     if (statf) statf.hidden = TRV.view !== 'time';
     var planOn = TRV.view === 'plan';
     var prepOn = TRV.view === 'prep';
+    var packOn = TRV.view === 'pack';
     var planBox = $('#tripPlan');
     if (planBox) planBox.hidden = !planOn;
     var prepBox = $('#tripPrep');
     if (prepBox) prepBox.hidden = !prepOn;
+    var packBox = $('#tripPack');
+    if (packBox) packBox.hidden = !packOn;
     var daysBox = $('#tripDays');
-    if (daysBox) daysBox.hidden = planOn || prepOn;
+    if (daysBox) daysBox.hidden = planOn || prepOn || packOn;
     var fab = $('#tripAddPlace');
-    if (fab) fab.hidden = planOn || prepOn;
+    if (fab) fab.hidden = planOn || prepOn || packOn;
     trRenderDays();
+    trUpdatePackTab();
     if (TRV.view === 'map') trRenderMap();
     else if (TRV.view === 'time') trRenderTimeline();
     else if (prepOn) trRenderPrep();
+    else if (packOn) trRenderPack();
     else trRenderPlan();
   }
   function trRenderDays() {
@@ -3698,7 +3746,7 @@
       var t = trFind(TRV.id);
       if (!t) return;
       var tg = e.target.closest('[data-ptog]');
-      if (tg) { trPackToggle(t.id, tg.getAttribute('data-ptog')); trRenderPlan(); return; }
+      if (tg) { trPackToggle(t.id, tg.getAttribute('data-ptog')); trRenderPack(); return; }
       var dl = e.target.closest('[data-pdel]');
       if (dl) trPackDel(t.id, dl.getAttribute('data-pdel'));
     });
@@ -3711,12 +3759,14 @@
       if (!inp) return;
       if (trPackAdd(t.id, inp.value)) {
         inp.value = '';
-        trRenderPlan();
+        trRenderPack();
       }
       inp.focus();
     });
     var pfill = $('#packFill');
     if (pfill) pfill.addEventListener('click', function () { trPackFillDefault(); });
+    var preset = $('#packReset');
+    if (preset) preset.addEventListener('click', function () { trPackReset(); });
 
     /* ✅ 준비 할 일 */
     var prepBox = $('#tripPrep');
