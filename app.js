@@ -8441,7 +8441,7 @@
       }
       $('#attCalGrid').innerHTML = html;
       var legs = CODES.filter(function (c) { return q.by[c.k]; }).map(function (c) {
-        return '<span class="attleg">' + esc(c.k) + ' <b>' + q.by[c.k] + '일</b></span>';
+        return '<span class="attleg ' + c.cls + '">' + esc(c.k) + ' <b>' + q.by[c.k] + '일</b></span>';
       });
       $('#attCalLegend').innerHTML = legs.length ? legs.join('') : '<span class="attleg-none">이 달에는 아직 근무표가 없어요</span>';
     }

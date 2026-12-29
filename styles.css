@@ -1731,7 +1731,17 @@ body.gron .toast{z-index:2800}
 .attcell .attmemo{top:5px;right:5px;width:4.5px;height:4.5px}
 .attcal-legend{display:flex;flex-wrap:wrap;gap:5px;margin:11px 0 0;padding-top:10px;border-top:1px dashed #E9DEC9}
 .attleg{display:inline-flex;align-items:center;gap:4px;background:#FBF7F1;border:1px solid #F0E6D8;border-radius:999px;padding:4px 9px 5px;font-size:10.5px;font-weight:700;color:#6B5748;white-space:nowrap;line-height:1;letter-spacing:-.2px}
-.attleg b{font-weight:800;color:#46372C;font-variant-numeric:tabular-nums}
+.attleg b{font-weight:800;color:inherit;font-variant-numeric:tabular-nums}
+/* v87 — 범례 칩도 달력 코드 알약(.c-*)과 같은 파스텔 배경·글자색으로 구분 */
+.attleg.c-jo{background:#E2F1FC;border-color:#C9E2F6;color:#2D6E9E}
+.attleg.c-man{background:#FCEAD9;border-color:#F2D3B5;color:#B86327}
+.attleg.c-jung{background:#DDF1EA;border-color:#BFE4D8;color:#2B7A66}
+.attleg.c-jochul{background:#E3E8FB;border-color:#C9D2F5;color:#3F55A0}
+.attleg.c-hyu{background:#EAEAEA;border-color:#D6D6D6;color:#5E5E5E}
+.attleg.c-juhyu{background:#E4E7E5;border-color:#CDD5D1;color:#4E6259}
+.attleg.c-yeon{background:#E6F5E8;border-color:#C5E5CB;color:#3D8049}
+.attleg.c-gyeongjo{background:#FBE7EE;border-color:#F3CBD8;color:#B2506E}
+.attleg.c-uimu{background:#EFE8FA;border-color:#DCCFF3;color:#6A4CA6}
 .attleg i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:1px}
 .attleg-none{font-size:11.5px;color:#A39586;padding:1px 2px}
 .attfoot{text-align:center;font-size:11.5px;color:#A39586;margin:2px 0 0}
