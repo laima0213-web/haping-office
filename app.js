@@ -359,6 +359,8 @@
   var grBootHook = null;
   /* 🗓️ 명성님 근무표(v85) — 로그인 상태에 맞춰 실시간 수신을 붙이는 연결고리 */
   var attBootHook = null;
+  /* 🧳 준비물(v89) — 기본 준비물 목록 실시간 수신을 붙이는 연결고리 */
+  var trPackBootHook = null;
 
   function setConn(kind, text) {
     var bar = $('#connBar');
@@ -393,6 +395,7 @@
       if (gfsBootHook) gfsBootHook();
       if (grBootHook) grBootHook();
       if (attBootHook) attBootHook();
+      if (trPackBootHook) trPackBootHook();
       return;
     }
     $('#authBox').hidden = true;
@@ -413,6 +416,7 @@
       if (gfsBootHook) gfsBootHook();
       if (grBootHook) grBootHook();
       if (attBootHook) attBootHook();
+      if (trPackBootHook) trPackBootHook();
       nnCampSync(true);
       nnBudgetSync(true);
     }).catch(function () {
@@ -2349,6 +2353,78 @@
     '상비약 (해열제·밴드·멀미약)', '보조배터리', '충전기·케이블', '선크림·모자',
     '우산·우비', '물티슈·손소독', '간식·물', '비닐봉지·지퍼백'
   ];
+  /* 🧳 v89: 기본 준비물 목록은 은혜님이 직접 고쳐 저장 — 별도 잎 경로 office_pack_default (office_trips 안은 건드리지 않아요) */
+  var TR_PACK_DEF_PATH = ROOT + '/office_pack_default';
+  var TR_PACK_DEF_LS = 'haping_office_pack_default_v1';
+  var TR_PACK_DEFS = null;        /* 저장된 목록 (문자열 배열) · 없으면 TR_PACK_DEFAULT */
+  var TR_PACK_DEF_U = 0;
+  var TR_PACK_DEF_REF = null;
+  var trPackEditId = null;        /* ✏️ 이름을 고치는 중인 준비물 id */
+  var trPackDefOpen = false;      /* 기본 편집 시트가 열려 있는지 */
+
+  function trPackDefNorm(v) {
+    var list = null;
+    if (Array.isArray(v)) list = v;
+    else if (v && typeof v === 'object' && Array.isArray(v.list)) list = v.list;
+    if (!list) return null;
+    var out = [];
+    list.forEach(function (x) {
+      var n = String(x == null ? '' : x).replace(/\s+/g, ' ').trim();
+      if (n) out.push(n.slice(0, 40));
+    });
+    return out.length ? out : null;
+  }
+  function trPackDefs() {
+    return (Array.isArray(TR_PACK_DEFS) && TR_PACK_DEFS.length) ? TR_PACK_DEFS : TR_PACK_DEFAULT.slice();
+  }
+  function trPackDefLoadLocal() {
+    try {
+      var p = JSON.parse(localStorage.getItem(TR_PACK_DEF_LS) || 'null');
+      if (!p) return;
+      var l = trPackDefNorm(p);
+      if (l) { TR_PACK_DEFS = l; TR_PACK_DEF_U = Number(p && p.u) || 0; }
+    } catch (e) {}
+  }
+  function trPackDefSaveLocal() {
+    try {
+      if (TR_PACK_DEFS && TR_PACK_DEFS.length) localStorage.setItem(TR_PACK_DEF_LS, JSON.stringify({ list: TR_PACK_DEFS, u: TR_PACK_DEF_U }));
+      else localStorage.removeItem(TR_PACK_DEF_LS);
+    } catch (e) {}
+  }
+  function trPackDefPush(list, u) {
+    TR_PACK_DEFS = list.slice();
+    TR_PACK_DEF_U = Number(u) || Date.now();
+    trPackDefSaveLocal();
+    if (!signedIn || !db) return;
+    try {
+      db.ref(TR_PACK_DEF_PATH).set({ list: TR_PACK_DEFS, u: TR_PACK_DEF_U }).catch(function () {
+        toast('기본 준비물을 가족 앱에 올리지 못했어요 · 이 폰에 저장했어요');
+      });
+    } catch (e) {}
+  }
+  /* 다른 폰에서 바뀐 기본 목록도 바로 반영 (on value) — 서버에 아직 없으면 이 폰 목록을 올려요 */
+  function trPackDefAttach() {
+    if (TR_PACK_DEF_REF || !signedIn || !db) return;
+    try {
+      TR_PACK_DEF_REF = db.ref(TR_PACK_DEF_PATH);
+      TR_PACK_DEF_REF.on('value', function (snap) {
+        var v = snap.val();
+        if (v == null) {
+          if (TR_PACK_DEFS && TR_PACK_DEFS.length) trPackDefPush(TR_PACK_DEFS, TR_PACK_DEF_U || Date.now());
+          return;
+        }
+        var list = trPackDefNorm(v);
+        if (!list) return;
+        var ru = (v && typeof v === 'object' && !Array.isArray(v)) ? (Number(v.u) || 0) : 0;
+        if (TR_PACK_DEFS && TR_PACK_DEF_U > ru && ru > 0) { trPackDefPush(TR_PACK_DEFS, TR_PACK_DEF_U); return; }
+        TR_PACK_DEFS = list;
+        TR_PACK_DEF_U = ru;
+        trPackDefSaveLocal();
+        if (TRV.id && TRV.view === 'pack' && trPackDefOpen === false) trRenderPack();
+      }, function () {});
+    } catch (e) { TR_PACK_DEF_REF = null; }
+  }
+  trPackBootHook = trPackDefAttach;
 
   function trExBlank() { return { planB: { text: '', u: 0 }, pack: {} }; }
   function trExOf(id) {
@@ -2492,7 +2568,7 @@
     var have = {};
     Object.keys(ex.pack).forEach(function (k) { var it = ex.pack[k]; if (it && !it.x) have[String(it.n || '').toLowerCase()] = 1; });
     var now = Date.now(), n = 0;
-    TR_PACK_DEFAULT.forEach(function (name, i) {
+    trPackDefs().forEach(function (name, i) {
       if (have[name.toLowerCase()]) return;
       var nid = 'd' + now.toString(36) + pad2(i);
       ex.pack[nid] = { n: name, d: 0, c: now + i, u: now + i };
@@ -2561,7 +2637,10 @@
         return '<div class="trpkrow' + (r.d ? ' done' : '') + '">' +
           '<button type="button" class="trpkck" data-ptog="' + esc(r.id) + '" aria-pressed="' + (r.d ? 'true' : 'false') + '" aria-label="' + esc(r.n) + (r.d ? ' 체크 해제' : ' 체크') + '">✓</button>' +
           '<button type="button" class="trpktext" data-ptog="' + esc(r.id) + '" aria-pressed="' + (r.d ? 'true' : 'false') + '">' + esc(r.n) + '</button>' +
-          '<button type="button" class="trpkdel" data-pdel="' + esc(r.id) + '" aria-label="' + esc(r.n) + ' 지우기">×</button>' +
+          '<span class="trpkacts">' +
+            '<button type="button" class="trpkedit" data-pedit="' + esc(r.id) + '" aria-label="' + esc(r.n) + ' 이름 고치기">' + TR_PK_PENCIL + '</button>' +
+            '<button type="button" class="trpkdel" data-pdel="' + esc(r.id) + '" aria-label="' + esc(r.n) + ' 지우기">×</button>' +
+          '</span>' +
         '</div>';
       }).join('');
     }
@@ -2569,10 +2648,121 @@
     if (fill) {
       var have = {};
       rows.forEach(function (r) { have[r.n.toLowerCase()] = 1; });
-      fill.hidden = TR_PACK_DEFAULT.every(function (name) { return have[name.toLowerCase()]; });
+      fill.hidden = trPackDefs().every(function (name) { return have[name.toLowerCase()]; });
     }
     trUpdatePackTab();
     trPlanNote();
+  }
+  /* v89: 줄 오른쪽 ✏️ 수정 버튼 아이콘 (폰트 깨짐 없게 SVG) */
+  var TR_PK_PENCIL = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"></path><path d="M13.5 6.5l3 3"></path></svg>';
+  /* 🧳 v89: 준비물 이름 고치기 시트 */
+  function trPackOpenEdit(itemId) {
+    var t = trFind(TRV.id);
+    if (!t) return;
+    var ex = trExOf(t.id);
+    var it = ex.pack[itemId];
+    if (!it || it.x) return;
+    trPackEditId = itemId;
+    $('#packEditInput').value = String(it.n || '');
+    $('#packEditSheet').hidden = false;
+    document.body.style.overflow = 'hidden';
+    trSheetPush();
+    setTimeout(function () {
+      var el = $('#packEditInput');
+      if (el) { el.focus(); try { el.select(); } catch (e) {} }
+    }, 60);
+  }
+  function trHidePackEditSheet() {
+    var a = $('#packEditSheet');
+    if (a) a.hidden = true;
+    document.body.style.overflow = '';
+    trPackEditId = null;
+  }
+  function trClosePackEditSheet(fromPop) {
+    trHidePackEditSheet();
+    if (fromPop === true) return;
+    if (!TR_SHEET_PUSHED) return;
+    TR_SHEET_PUSHED = false;
+    try { history.back(); } catch (e) {}
+  }
+  /* 🧳 v89: 기본 준비물 편집 시트 — 줄마다 입력칸 · 추가 · ✕ 빼기 → 저장할 때 office_pack_default에 올려요 */
+  function trPackDefRowHtml(name, i) {
+    return '<div class="trpdrow">' +
+      '<input type="text" class="trinput trpdinput" maxlength="40" value="' + esc(name) + '" aria-label="기본 준비물 ' + (i + 1) + '" placeholder="준비물 이름">' +
+      '<button type="button" class="trpdrowdel" aria-label="이 기본 준비물 빼기">×</button>' +
+    '</div>';
+  }
+  function trPackDefSyncReset() {
+    var rst = $('#packDefReset');
+    if (!rst) return;
+    var cur = $$('#packDefList .trpdinput').map(function (el) { return String(el.value || '').replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+    rst.hidden = (cur.join('\n') === TR_PACK_DEFAULT.join('\n'));
+  }
+  function trPackDefPaint(list) {
+    var box = $('#packDefList');
+    if (!box) return;
+    var arr = (list && list.length) ? list : trPackDefs();
+    box.innerHTML = arr.map(function (n, i) { return trPackDefRowHtml(n, i); }).join('');
+    var rst = $('#packDefReset');
+    if (rst) rst.textContent = '처음 기본값 ' + TR_PACK_DEFAULT.length + '개로 되돌리기';
+    trPackDefSyncReset();
+  }
+  function trPackDefOpenSheet() {
+    trPackDefOpen = true;
+    trPackDefPaint(trPackDefs());
+    var add = $('#packDefAddInput');
+    if (add) add.value = '';
+    $('#packDefaultSheet').hidden = false;
+    document.body.style.overflow = 'hidden';
+    trSheetPush();
+  }
+  function trHidePackDefSheet() {
+    var a = $('#packDefaultSheet');
+    if (a) a.hidden = true;
+    document.body.style.overflow = '';
+    trPackDefOpen = false;
+    if (TRV.id && TRV.view === 'pack') trRenderPack();
+  }
+  function trClosePackDefSheet(fromPop) {
+    trHidePackDefSheet();
+    if (fromPop === true) return;
+    if (!TR_SHEET_PUSHED) return;
+    TR_SHEET_PUSHED = false;
+    try { history.back(); } catch (e) {}
+  }
+  function trPackDefSaveNow() {
+    var vals = [];
+    $$('#packDefList .trpdinput').forEach(function (inp) {
+      var nm = String(inp.value || '').replace(/\s+/g, ' ').trim();
+      if (nm) vals.push(nm.slice(0, 40));
+    });
+    if (!vals.length) { toast('기본 준비물을 하나 이상 넣어 주세요'); return; }
+    var seen = {}, dup = false;
+    vals.forEach(function (n) { var l = n.toLowerCase(); if (seen[l]) dup = true; seen[l] = 1; });
+    if (dup) { toast('같은 이름이 두 번 들어 있어요'); return; }
+    trPackDefPush(vals, Date.now());
+    trClosePackDefSheet();
+    if (TRV.id) trRenderPack();
+    toast('기본 준비물을 저장했어요 ✨');
+  }
+  function trPackDefAddRow() {
+    var inp = $('#packDefAddInput');
+    var box = $('#packDefList');
+    if (!inp || !box) return;
+    var nm = String(inp.value || '').replace(/\s+/g, ' ').trim();
+    if (!nm) { toast('추가할 기본 준비물을 적어 주세요'); inp.focus(); return; }
+    var dup = false;
+    $$('#packDefList .trpdinput').forEach(function (el) {
+      if (String(el.value || '').replace(/\s+/g, ' ').trim().toLowerCase() === nm.toLowerCase()) dup = true;
+    });
+    if (dup) { toast('이미 있는 준비물이에요'); inp.focus(); return; }
+    var i = $$('#packDefList .trpdrow').length;
+    box.insertAdjacentHTML('beforeend', trPackDefRowHtml(nm.slice(0, 40), i));
+    inp.value = '';
+    inp.focus();
+    var last = box.lastElementChild;
+    if (last && last.scrollIntoView) { try { last.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+    trPackDefSyncReset();
   }
 
   /* ---------- ✅ D-day 준비 할 일 (office_trips/<id>/prep 잎 경로만) ---------- */
@@ -3509,7 +3699,7 @@
     if (a) a.hidden = true;
     document.body.style.overflow = '';
   }
-  function trHideSheets() { trHideTripSheet(); trHidePlaceSheet(); trHideBudgetSheet(); trHideCostSheet(); trHideExtraSheet(); }
+  function trHideSheets() { trHideTripSheet(); trHidePlaceSheet(); trHideBudgetSheet(); trHideCostSheet(); trHideExtraSheet(); trHidePackEditSheet(); trHidePackDefSheet(); }
   /* fromPop: 뒤로가기가 이미 층을 빼 준 경우 · true 로 부르면 층은 부르는 쪽이 정리합니다 */
   function trCloseTripSheet(fromPop) {
     trHideTripSheet();
@@ -3803,8 +3993,73 @@
       if (!t) return;
       var tg = e.target.closest('[data-ptog]');
       if (tg) { trPackToggle(t.id, tg.getAttribute('data-ptog')); trRenderPack(); return; }
+      var ed = e.target.closest('[data-pedit]');
+      if (ed) { trPackOpenEdit(ed.getAttribute('data-pedit')); return; }
       var dl = e.target.closest('[data-pdel]');
       if (dl) trPackDel(t.id, dl.getAttribute('data-pdel'));
+    });
+    /* v89: 준비물 이름 고치기 시트 */
+    $$('[data-peclose]').forEach(function (el) { el.addEventListener('click', trClosePackEditSheet); });
+    var pef = $('#packEditForm');
+    if (pef) pef.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var t = trFind(TRV.id);
+      if (!t || !trPackEditId) return;
+      var inp = $('#packEditInput');
+      var nm = String(inp.value || '').replace(/\s+/g, ' ').trim();
+      if (!nm) { toast('이름을 적어 주세요'); inp.focus(); return; }
+      var ex = trExOf(t.id);
+      var it = ex.pack[trPackEditId];
+      if (!it || it.x) { trClosePackEditSheet(); return; }
+      var lower = nm.toLowerCase(), dup = false;
+      Object.keys(ex.pack).forEach(function (k) {
+        var o = ex.pack[k];
+        if (!o || o.x || k === trPackEditId) return;
+        if (String(o.n || '').toLowerCase() === lower) dup = true;
+      });
+      if (dup) { toast('이미 있는 준비물이에요'); inp.focus(); return; }
+      if (nm === String(it.n || '')) { trClosePackEditSheet(); return; }
+      it.n = nm.slice(0, 40);
+      it.u = Date.now();            /* c(순서)·d(체크)는 그대로 두고 이름·수정 시각만 */
+      trPackPush(t.id);
+      trClosePackEditSheet();
+      trRenderPack();
+      toast('준비물 이름을 고쳤어요 ✏️');
+    });
+    /* v89: ✨ 기본 준비물 편집 시트 */
+    var pdef = $('#packDefEdit');
+    if (pdef) pdef.addEventListener('click', function () { trPackDefOpenSheet(); });
+    $$('[data-pdclose]').forEach(function (el) { el.addEventListener('click', trClosePackDefSheet); });
+    var pdlist = $('#packDefList');
+    if (pdlist) {
+      pdlist.addEventListener('click', function (e) {
+        var b = e.target.closest('.trpdrowdel');
+        if (!b) return;
+        var row = b.closest('.trpdrow');
+        if (row && row.parentNode) row.parentNode.removeChild(row);
+        trPackDefSyncReset();
+      });
+      pdlist.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || !e.target.closest('.trpdinput')) return;
+        e.preventDefault();
+        trPackDefSaveNow();
+      });
+    }
+    var pdadd = $('#packDefAdd');
+    if (pdadd) pdadd.addEventListener('click', function () { trPackDefAddRow(); });
+    var pdaddin = $('#packDefAddInput');
+    if (pdaddin) pdaddin.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      trPackDefAddRow();
+    });
+    var pdsave = $('#packDefSave');
+    if (pdsave) pdsave.addEventListener('click', function () { trPackDefSaveNow(); });
+    var pdreset = $('#packDefReset');
+    if (pdreset) pdreset.addEventListener('click', function () {
+      if (!window.confirm('기본 준비물을 처음 값 ' + TR_PACK_DEFAULT.length + '개로 되돌려 입력할까요?\n아래 저장을 눌러야 적용돼요.')) return;
+      trPackDefPaint(TR_PACK_DEFAULT.slice());
+      toast('처음 기본값을 채웠어요 · 저장을 누르면 적용돼요');
     });
     var pform = $('#packForm');
     if (pform) pform.addEventListener('submit', function (e) {
@@ -5130,6 +5385,7 @@
 
   trLoadLocal();
   trExLoadLocal();
+  trPackDefLoadLocal();
   trBind();
   trRenderList();
   trNote();
