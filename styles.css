@@ -1713,15 +1713,16 @@ body.gron .toast{z-index:2800}
 .attcode{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:800;line-height:1;padding:5px 8px 5.5px;border-radius:999px;letter-spacing:-.25px;white-space:nowrap}
 .attmemo{position:absolute;top:5px;right:5px;width:5px;height:5px;border-radius:50%;background:#E08C4A}
 /* --- 코드 알약 색 --- */
+/* v91 — 조·만·조출 그대로 · 중=보라(#EFE8FA/#6A4CA6) · 쉬는 날(휴·주휴·연·경조·의무휴업)=연한 초록(#E6F5E8/#3D8049) 통일 */
 .c-jo{background:#E2F1FC;color:#2D6E9E}
 .c-man{background:#FCEAD9;color:#B86327}
-.c-jung{background:#DDF1EA;color:#2B7A66}
+.c-jung{background:#EFE8FA;color:#6A4CA6}
 .c-jochul{background:#E3E8FB;color:#3F55A0}
-.c-hyu{background:#EAEAEA;color:#5E5E5E}
-.c-juhyu{background:#E4E7E5;color:#4E6259}
+.c-hyu{background:#E6F5E8;color:#3D8049}
+.c-juhyu{background:#E6F5E8;color:#3D8049}
 .c-yeon{background:#E6F5E8;color:#3D8049}
-.c-gyeongjo{background:#FBE7EE;color:#B2506E}
-.c-uimu{background:#EFE8FA;color:#6A4CA6}
+.c-gyeongjo{background:#E6F5E8;color:#3D8049}
+.c-uimu{background:#E6F5E8;color:#3D8049}
 .c-none{background:transparent;border:1px dashed #DDD3C6;color:#B9AC9D}
 /* --- 월간 근무표 --- */
 .attcal-head{display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;margin:2px 1px 8px}
@@ -1741,15 +1742,16 @@ body.gron .toast{z-index:2800}
 .attcell:active{transform:scale(.96)}
 .attcell.blank{border:0;background:none;pointer-events:none;visibility:hidden}
 /* v90 — 코드 색을 작은 알약 대신 날짜 칸 전체에 꽉 채우기 (v87 파스텔 배경·글자색 그대로 · 진한 색 없음) */
+/* v91 — 중=보라 · 휴·주휴·연·경조·의무휴업=연한 초록 통일 (칸 전체 색 채우기 구조 그대로) */
 .attcell.c-jo{background:#E2F1FC;color:#2D6E9E}
 .attcell.c-man{background:#FCEAD9;color:#B86327}
-.attcell.c-jung{background:#DDF1EA;color:#2B7A66}
+.attcell.c-jung{background:#EFE8FA;color:#6A4CA6}
 .attcell.c-jochul{background:#E3E8FB;color:#3F55A0}
-.attcell.c-hyu{background:#EAEAEA;color:#5E5E5E}
-.attcell.c-juhyu{background:#E4E7E5;color:#4E6259}
+.attcell.c-hyu{background:#E6F5E8;color:#3D8049}
+.attcell.c-juhyu{background:#E6F5E8;color:#3D8049}
 .attcell.c-yeon{background:#E6F5E8;color:#3D8049}
-.attcell.c-gyeongjo{background:#FBE7EE;color:#B2506E}
-.attcell.c-uimu{background:#EFE8FA;color:#6A4CA6}
+.attcell.c-gyeongjo{background:#E6F5E8;color:#3D8049}
+.attcell.c-uimu{background:#E6F5E8;color:#3D8049}
 /* 오늘 — 칸 배경색을 가리지 않게 안쪽 초록 링으로 표시 */
 .attcell.today{box-shadow:inset 0 0 0 2px #4E9F8B}
 /* 전달 꼬리 날짜(1일 앞 빈칸) — 실제 지난달 날짜·코드를 연하게 깔아 주고, 이번 달 집계에는 넣지 않음 */
@@ -1772,15 +1774,16 @@ body.gron .toast{z-index:2800}
 .attleg{display:inline-flex;align-items:center;gap:4px;background:#FBF7F1;border:1px solid #F0E6D8;border-radius:999px;padding:4px 9px 5px;font-size:10.5px;font-weight:700;color:#6B5748;white-space:nowrap;line-height:1;letter-spacing:-.2px}
 .attleg b{font-weight:800;color:inherit;font-variant-numeric:tabular-nums}
 /* v87 — 범례 칩도 달력 코드 알약(.c-*)과 같은 파스텔 배경·글자색으로 구분 */
+/* v91 — 중=보라 · 휴·주휴·연·경조·의무휴업=연한 초록 통일 (달력 칸·시트 버튼과 같은 색) */
 .attleg.c-jo{background:#E2F1FC;border-color:#C9E2F6;color:#2D6E9E}
 .attleg.c-man{background:#FCEAD9;border-color:#F2D3B5;color:#B86327}
-.attleg.c-jung{background:#DDF1EA;border-color:#BFE4D8;color:#2B7A66}
+.attleg.c-jung{background:#EFE8FA;border-color:#DCCFF3;color:#6A4CA6}
 .attleg.c-jochul{background:#E3E8FB;border-color:#C9D2F5;color:#3F55A0}
-.attleg.c-hyu{background:#EAEAEA;border-color:#D6D6D6;color:#5E5E5E}
-.attleg.c-juhyu{background:#E4E7E5;border-color:#CDD5D1;color:#4E6259}
+.attleg.c-hyu{background:#E6F5E8;border-color:#C5E5CB;color:#3D8049}
+.attleg.c-juhyu{background:#E6F5E8;border-color:#C5E5CB;color:#3D8049}
 .attleg.c-yeon{background:#E6F5E8;border-color:#C5E5CB;color:#3D8049}
-.attleg.c-gyeongjo{background:#FBE7EE;border-color:#F3CBD8;color:#B2506E}
-.attleg.c-uimu{background:#EFE8FA;border-color:#DCCFF3;color:#6A4CA6}
+.attleg.c-gyeongjo{background:#E6F5E8;border-color:#C5E5CB;color:#3D8049}
+.attleg.c-uimu{background:#E6F5E8;border-color:#C5E5CB;color:#3D8049}
 .attleg i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:1px}
 .attleg-none{font-size:11.5px;color:#A39586;padding:1px 2px}
 .attfoot{text-align:center;font-size:11.5px;color:#A39586;margin:2px 0 0}
