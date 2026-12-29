@@ -8631,6 +8631,13 @@
       if (!code) return '';
       return '<span class="attcode ' + clsOf(code) + '">' + esc(shortOf(code)) + '</span>';
     }
+    /* v90 — 달력 칸 전체를 코드 색으로 채움: 칸 자체에 c-* 클래스를 주고, 칸 안에는 코드 이름(의무휴업까지)을 그대로 적는다 */
+    function cellCodeClass(code) { return code && CODE_BY[code] ? ' has-code ' + clsOf(code) : ''; }
+    function cellCodeHtml(code) {
+      if (!code) return '';
+      var k = CODE_BY[code] ? CODE_BY[code].k : code;
+      return '<span class="attcode' + (k.length >= 3 ? ' long' : '') + '">' + esc(k) + '</span>';
+    }
     function ariaOf(d, hol, code, memo) {
       return fmtLong(d) + (hol ? ' ' + hol : '') + ' · ' + (code ? code : '근무 없음') + (memo ? ' · 메모 ' + memo : '');
     }
@@ -8681,8 +8688,8 @@
         var phol = HOLIDAYS[pk] || '', pcode = codeOf(pk), pmemo = memoOf(pk);
         var pnum = pdow === 0 ? ' sun' : (pdow === 6 ? ' sat' : '');
         if (phol && pdow !== 0 && pdow !== 6) pnum += ' hol';
-        html += '<button class="attcell prev" type="button" data-attdate="' + pk + '" data-prev="1" aria-label="지난달 ' + esc(ariaOf(pk, phol, pcode, pmemo)) + '">' +
-          '<span class="attn' + pnum + '">' + pP.m + '/' + pd + '</span>' + pillHtml(pcode) +
+        html += '<button class="attcell prev' + cellCodeClass(pcode) + '" type="button" data-attdate="' + pk + '" data-prev="1" aria-label="지난달 ' + esc(ariaOf(pk, phol, pcode, pmemo)) + '">' +
+          '<span class="attn' + pnum + '">' + pP.m + '/' + pd + '</span>' + cellCodeHtml(pcode) +
           (pmemo ? '<i class="attmemo" aria-hidden="true"></i>' : '') + '</button>';
       }
       for (var dd = 1; dd <= n; dd++) {
@@ -8690,8 +8697,8 @@
         var code = codeOf(d), memo = memoOf(d);
         var numCls = dow === 0 ? ' sun' : (dow === 6 ? ' sat' : '');
         if (hol && dow !== 0 && dow !== 6) numCls += ' hol';
-        html += '<button class="attcell' + (d === tk ? ' today' : '') + '" type="button" data-attdate="' + d + '" aria-label="' + esc(ariaOf(d, hol, code, memo)) + '">' +
-          '<span class="attn' + numCls + '">' + dd + '</span>' + pillHtml(code) +
+        html += '<button class="attcell' + (d === tk ? ' today' : '') + cellCodeClass(code) + '" type="button" data-attdate="' + d + '" aria-label="' + esc(ariaOf(d, hol, code, memo)) + '">' +
+          '<span class="attn' + numCls + '">' + dd + '</span>' + cellCodeHtml(code) +
           (memo ? '<i class="attmemo" aria-hidden="true"></i>' : '') + '</button>';
       }
       $('#attCalGrid').innerHTML = html;
