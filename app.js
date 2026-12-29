@@ -8416,7 +8416,6 @@
       $('#attNext').disabled = ym >= MONTH_MAX;
       $('#attMonthLabel').textContent = p.y + '년 ' + p.m + '월 근무표';
       var q = monthCounts(ym);
-      $('#attCalSum').textContent = '근무 ' + q.work + '일 · 휴무 ' + q.off + '일';
       var first = new Date(p.y, p.m - 1, 1).getDay(), n = daysIn(ym), tk = todayKey();
       var pYm = shiftMonth(ym, -1), pP = parseYm(pYm), pn = daysIn(pYm);
       var html = '';
@@ -8440,10 +8439,16 @@
           (memo ? '<i class="attmemo" aria-hidden="true"></i>' : '') + '</button>';
       }
       $('#attCalGrid').innerHTML = html;
-      var legs = CODES.filter(function (c) { return q.by[c.k]; }).map(function (c) {
-        return '<span class="attleg ' + c.cls + '">' + esc(c.k) + ' <b>' + q.by[c.k] + '일</b></span>';
-      });
-      $('#attCalLegend').innerHTML = legs.length ? legs.join('') : '<span class="attleg-none">이 달에는 아직 근무표가 없어요</span>';
+      /* v88 — 범례를 근무/휴일 2줄로 묶어 표시 (근무 22일 · 조 13 · 만 9 / 휴일 9일 · 휴 2 · 주휴 3 · 연 2 · 의무휴업 2) */
+      var chip = function (c) {
+        return '<span class="attleg ' + c.cls + '">' + esc(c.k) + ' <b>' + q.by[c.k] + '</b></span>';
+      };
+      var workLegs = CODES.filter(function (c) { return c.g === 'work' && q.by[c.k]; }).map(chip);
+      var offLegs = CODES.filter(function (c) { return c.g === 'off' && q.by[c.k]; }).map(chip);
+      $('#attCalLegend').innerHTML = (workLegs.length || offLegs.length)
+        ? '<div class="attleg-row"><span class="attleg-label">근무 <b>' + q.work + '</b>일</span><div class="attleg-chips">' + workLegs.join('') + '</div></div>' +
+          '<div class="attleg-row"><span class="attleg-label">휴일 <b>' + q.off + '</b>일</span><div class="attleg-chips">' + offLegs.join('') + '</div></div>'
+        : '<span class="attleg-none">이 달에는 아직 근무표가 없어요</span>';
     }
 
     function render() {

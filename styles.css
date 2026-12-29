@@ -1708,7 +1708,6 @@ body.gron .toast{z-index:2800}
 .attarrow:active{background:#F3ECE2}
 .attarrow:disabled{opacity:.22;pointer-events:none}
 .attmonth{font-size:16.5px;font-weight:800;color:#3A2D24;letter-spacing:-.45px;white-space:nowrap;padding:0 2px}
-.attcal-sum{margin-left:auto;font-size:12px;font-weight:700;color:#7C695A;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.1px}
 .attcal-dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:0 0 5px;font-size:11px;font-weight:700;text-align:center;line-height:1.3}
 .attcal-dow span{color:#9A8877}
 .attcal-dow span:first-child{color:#D46559}
@@ -1729,7 +1728,12 @@ body.gron .toast{z-index:2800}
 .attn.sat{color:#3C79AD}
 .attcell .attcode{margin-top:5px;font-size:10.5px;padding:4px 5px 4.5px}
 .attcell .attmemo{top:5px;right:5px;width:4.5px;height:4.5px}
-.attcal-legend{display:flex;flex-wrap:wrap;gap:5px;margin:11px 0 0;padding-top:10px;border-top:1px dashed #E9DEC9}
+/* v88 — 월간 범례를 근무/휴일 2줄로 묶고, 각 줄에 합계 라벨 + 코드별 칩 */
+.attcal-legend{display:flex;flex-direction:column;gap:6px;margin:11px 0 0;padding-top:10px;border-top:1px dashed #E9DEC9}
+.attleg-row{display:flex;align-items:center;gap:6px;min-width:0}
+.attleg-label{flex:0 0 auto;font-size:12px;font-weight:800;color:#46372C;letter-spacing:-.25px;white-space:nowrap;line-height:1;font-variant-numeric:tabular-nums}
+.attleg-label b{font-weight:800;color:inherit}
+.attleg-chips{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0}
 .attleg{display:inline-flex;align-items:center;gap:4px;background:#FBF7F1;border:1px solid #F0E6D8;border-radius:999px;padding:4px 9px 5px;font-size:10.5px;font-weight:700;color:#6B5748;white-space:nowrap;line-height:1;letter-spacing:-.2px}
 .attleg b{font-weight:800;color:inherit;font-variant-numeric:tabular-nums}
 /* v87 — 범례 칩도 달력 코드 알약(.c-*)과 같은 파스텔 배경·글자색으로 구분 */
